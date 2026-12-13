@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>登録・週内の計画・週次の確定を管理する入口。計算と状態更新は各ドメインへ委譲する。</summary>
-public class GameSimulation
+public partial class GameSimulation
 {
     private readonly List<DevelopmentTask> _tasks = new List<DevelopmentTask>();
     private readonly List<Employee> _employees = new List<Employee>();
@@ -43,13 +43,21 @@ public class GameSimulation
     /// <summary>タスクを登録する。null・同一インスタンスの再登録は無視し、同名の別インスタンスは許可する。</summary>
     public void AddTask(DevelopmentTask task)
     {
-        if (task != null && !_tasks.Contains(task)) _tasks.Add(task);
+        if (task == null || _tasks.Contains(task)) return;
+        if (_tasks.Any(t => t.Id == task.Id))
+            throw new System.ArgumentException("タスクIDが重複しています。", nameof(task));
+        _tasks.Add(task);
+        if (task.Purpose == TaskPurpose.Improvement)
+            _improvements.Add(new ImprovementOrder(CurrentWeek, task.Type));
     }
 
     /// <summary>社員を登録する。null・同一インスタンスの再登録は無視する。</summary>
     public void AddEmployee(Employee employee)
     {
-        if (employee != null && !_employees.Contains(employee)) _employees.Add(employee);
+        if (employee == null || _employees.Contains(employee)) return;
+        if (_employees.Any(e => e.Id == employee.Id))
+            throw new System.ArgumentException("社員IDが重複しています。", nameof(employee));
+        _employees.Add(employee);
     }
 
     /// <summary>取得時点の割当のコピー。後の編集・週送りでも変わらない。</summary>
@@ -144,6 +152,7 @@ public class GameSimulation
         if (!_employees.Contains(employee)) return AllocationFailure.UnregisteredEmployee;
         if (!_tasks.Contains(task)) return AllocationFailure.UnregisteredTask;
         if (task.IsCompleted) return AllocationFailure.CompletedTask;
+        if (GetBlockers(task).Count != 0) return AllocationFailure.UnmetPrerequisite;
         return AllocationFailure.None;
     }
 
@@ -160,8 +169,21 @@ public class GameSimulation
     {
         int nextWeek = checked(CurrentWeek + 1);
         var prepared = _weekProcessor.Prepare(_allocations, Product, _tasks, _employees);
-        var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults, prepared.ProductResult);
+
+        // 抽選はコピー上で行う。障害・問い合わせ・週報を全て準備できた時だけ先へ進める。
+        var random = new WeekRandom(RandomState, DrawOverride);
+        var additions = new List<DevelopmentTask>();
+        var incidents = IncidentRules.Prepare(this, prepared, random, additions);
+        var customers = CustomerRules.Prepare(this, prepared, incidents, random, additions);
+        ValidateNewTasks(additions);
+        var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
+            prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers);
+
         prepared.Commit();
+        _tasks.AddRange(additions);
+        Incidents = incidents;
+        Customers = customers;
+        RandomState = random.State;
         _allocations.Clear();
         CurrentWeek = nextWeek;
         _history.Add(result);

@@ -7,11 +7,16 @@ using System;
 public class DevelopmentTask
 {
     /// <summary>表示名とは独立した識別子。</summary>
-    public Guid Id { get; } = Guid.NewGuid();
+    public Guid Id { get; }
     /// <summary>
     /// タスク名
     /// </summary>
     public string Name { get; }
+
+    /// <summary>必要なスキルを表すTypeと、作業の発生理由を分ける。</summary>
+    public TaskPurpose Purpose { get; }
+    public string SourceId { get; }
+    internal bool AppliesProductEffects => Purpose == TaskPurpose.Standard || Purpose == TaskPurpose.Improvement;
 
     /// <summary>
     /// 基本スキルとの対応を決める仕事の種類
@@ -40,7 +45,18 @@ public class DevelopmentTask
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">requiredProgressHoursが0以下、またはtypeが未定義の場合</exception>
     public DevelopmentTask(string name, int requiredProgressHours, TaskType type)
+        : this(Guid.NewGuid(), name, requiredProgressHours, type) { }
+
+    internal DevelopmentTask(Guid id, string name, int requiredProgressHours, TaskType type,
+        TaskPurpose purpose = TaskPurpose.Standard, string sourceId = null)
     {
+        if (id == Guid.Empty) throw new ArgumentException("タスクIDが空です。", nameof(id));
+        if (!Enum.IsDefined(typeof(TaskPurpose), purpose)) throw new ArgumentOutOfRangeException(nameof(purpose));
+        if (purpose != TaskPurpose.Standard && string.IsNullOrWhiteSpace(sourceId))
+            throw new ArgumentException("作業の発生元が必要です。", nameof(sourceId));
+        Id = id;
+        Purpose = purpose;
+        SourceId = sourceId;
         if (requiredProgressHours <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(requiredProgressHours), "RequiredProgressHoursは1以上である必要があります。");

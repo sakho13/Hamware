@@ -12,9 +12,18 @@ public sealed class WeekResult
     public long WorkedHours { get; }
     public decimal AppliedProgress { get; }
 
+    /// <summary>計画中に確定した当週の公開。障害・顧客は次週開始時点の状態。</summary>
+    public IReadOnlyList<Release> Releases { get; }
+    public IncidentState Incidents { get; }
+    public CustomerState Customers { get; }
+
     internal WeekResult(int week, IEnumerable<EmployeeWeekResult> employees,
-        IEnumerable<TaskWeekResult> tasks, ProductWeekResult product)
+        IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
+        IEnumerable<Release> releases, IncidentState incidents, CustomerState customers)
     {
+        Releases = releases.ToList().AsReadOnly();
+        Incidents = incidents;
+        Customers = customers;
         Week = week;
         Employees = employees.ToList().AsReadOnly();
         Tasks = tasks.ToList().AsReadOnly();
@@ -70,6 +79,8 @@ public sealed class TaskWeekResult
     public Guid TaskId { get; }
     public string Name { get; }
     public TaskType Type { get; }
+    public TaskPurpose Purpose { get; }
+    public string SourceId { get; }
     public int RequiredProgress { get; }
     public decimal ProgressBefore { get; }
     public decimal ProgressAfter { get; }
@@ -88,6 +99,8 @@ public sealed class TaskWeekResult
         TaskId = task.Id;
         Name = task.Name;
         Type = task.Type;
+        Purpose = task.Purpose;
+        SourceId = task.SourceId;
         RequiredProgress = task.RequiredProgressHours;
         ProgressBefore = change.Before;
         ProgressAfter = change.After;
