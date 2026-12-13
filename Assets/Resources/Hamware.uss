@@ -18,7 +18,7 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .workspace { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; }
 .team { width: 360px; margin-right: 28px; flex-shrink: 0; }
 .team .unity-scroll-view__content-container { padding-right: 4px; }
-.backlog { flex-grow: 1; min-width: 0; }
+.backlog { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .section-title { font-size: 22px; -unity-font-style: bold; margin-top: 8px; margin-bottom: 7px; }
 .employee-card { min-height: 218px; flex-shrink: 0; margin: 14px 0 0; padding: 12px 15px; align-items: stretch; border-width: 2px; border-radius: 16px; -unity-text-align: upper-left; }
 .employee-card.selected { border-color: rgb(66, 126, 86); background-color: rgb(239, 244, 227); }
@@ -28,17 +28,17 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .employee-hours { font-size: 18px; margin-top: 5px; margin-bottom: 6px; }
 .skills { font-size: 13px; color: rgb(91, 112, 93); margin-top: 10px; }
 .tip { margin-top: 18px; padding: 14px; background-color: rgb(234, 235, 221); border-radius: 12px; font-size: 15px; color: rgb(94, 109, 94); }
-.tasks { flex-grow: 1; margin-top: 10px; }
+.tasks { flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 10px; }
 .task-card { background-color: rgb(255, 254, 249); border-radius: 14px; padding: 14px 18px; margin: 0 10px 12px 0; }
 .task-heading { flex-direction: row; align-items: center; margin-bottom: 8px; }
-.task-title { flex-grow: 1; font-size: 21px; -unity-font-style: bold; }
+.task-title { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 21px; -unity-font-style: bold; }
 .badge { background-color: rgb(234, 239, 221); color: rgb(68, 103, 72); border-radius: 6px; padding: 3px 10px; font-size: 14px; }
 .task-edit { flex-direction: row; align-items: center; margin-top: 7px; }
 .assignments { flex-grow: 1; font-size: 15px; }
 .hours-input { width: 86px; height: 38px; font-size: 19px; }
 .hours-input .unity-text-input { border-radius: 7px; border-color: rgb(188, 200, 182); background-color: rgb(250, 251, 245); padding: 4px 10px; color: rgb(42, 57, 48); }
 .unit { margin: 0 10px 0 3px; }
-.completed { opacity: 0.65; }
+
 .unity-progress-bar { height: 22px; margin: 3px 0; }
 .unity-progress-bar__background { background-color: rgb(228, 232, 221); border-radius: 6px; }
 .unity-progress-bar__progress { background-color: rgb(178, 204, 146); border-radius: 6px; }
@@ -69,3 +69,30 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .cheek-left { left: 17px; }
 .cheek-right { right: 17px; }
 .mouth { position: absolute; top: 54px; left: 41px; font-size: 21px; color: rgb(92, 71, 54); }
+
+
+/* 新規ゲーム */
+.launch { align-items: center; justify-content: center; }
+.launch-content { width: 1070px; max-width: 94%; }
+.launch .header { height: 58px; margin-bottom: 6px; }
+.launch-title { font-size: 38px; -unity-font-style: bold; margin: 12px 0; }
+.choices { flex-direction: row; margin: 0 -10px 18px; }
+.choice-card { background-color: rgb(255,254,249); flex-grow: 1; flex-basis: 0; border-radius: 20px; padding: 28px; margin: 0 10px; }
+.choice-heading { flex-direction: row; align-items: center; }
+.choice-copy { font-size: 18px; margin: 16px 0 22px; flex-grow: 1; }
+.actions { flex-direction: row; align-items: center; flex-shrink: 0; margin: 8px 0 0; }
+.actions .section-title { margin-right: 22px; }
+.seed { width: 216px; height: 42px; margin: 6px 14px 6px 0; font-size: 18px; }
+.seed Label { min-width: 64px; width: 64px; }
+.launch .status { flex-grow: 0; flex-basis: auto; min-height: 40px; margin-top: 12px; color: rgb(150,65,42); }
+
+/* 週の計画 */
+.operations { width: 340px; flex-shrink: 0; margin-left: 18px; }
+.operations .unity-scroll-view__content-container { padding-right: 6px; }
+.feature { background-color: rgb(255,254,249); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.feature-title { font-size: 18px; -unity-font-style: bold; }
+.feature .primary { margin-top: 9px; padding: 6px 12px; min-height: 35px; }
+.feature .primary:disabled { background-color: rgb(231,233,224); color: rgb(82,95,85); }
+.warning { color: rgb(145,62,35); background-color: rgb(252,236,216); font-size: 15px; margin-top: 6px; border-radius: 7px; padding: 8px; }
+.urgent { border-color: rgb(191,100,61); border-width: 2px; }
+.urgent .badge { color: rgb(145,62,35); background-color: rgb(252,236,216); }

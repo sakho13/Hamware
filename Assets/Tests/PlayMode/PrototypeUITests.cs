@@ -10,6 +10,7 @@ using UnityEngine.UIElements;
 public class PrototypeUITests
 {
     private HamwareUI _ui;
+    private string _slotDirectory;
     private GameSimulation Game => _ui.Session.Simulation;
 
     [UnitySetUp]
@@ -20,6 +21,114 @@ public class PrototypeUITests
         _ui = Object.FindAnyObjectByType<HamwareUI>();
         Assert.IsNotNull(_ui);
         Assert.IsNotNull(_ui.GetComponent<UIDocument>(), "UIDocumentをシーンに保持する");
+        _slotDirectory = Path.Combine(Application.temporaryCachePath, "hamware-ui-" + System.Guid.NewGuid().ToString("N"));
+        _ui.SaveDirectory = _slotDirectory;
+        if (TestContext.CurrentContext.Test.Name == nameof(Selection_CanSwitchProducts_AndRejectsInvalidSeed))
+            yield return Capture("start.png", 1280, 720);
+        _ui.Root.Q<TextField>("seed").value = "1972";
+        Click("start-household");
+        Assert.AreEqual("household", Game.Definition.Id);
+        Assert.AreEqual(1972u, Game.Seed);
+    }
+
+    [TearDown]
+    public void RemoveTestSaves()
+    {
+        if (_slotDirectory == null || !Directory.Exists(_slotDirectory)) return;
+        foreach (var file in Directory.GetFiles(_slotDirectory)) File.Delete(file);
+        Directory.Delete(_slotDirectory);
+    }
+
+    [UnityTest]
+    public IEnumerator Selection_CanSwitchProducts_AndRejectsInvalidSeed()
+    {
+        var original = Game;
+        Click("restart");
+        _ui.Root.Q<TextField>("seed").value = "invalid";
+        Click("switch-business");
+        Assert.AreSame(original, Game);
+        StringAssert.Contains("シード", _ui.Root.Q<Label>("status").text);
+        Click("restart");
+        Click("switch-business");
+        Assert.AreEqual("business", Game.Definition.Id);
+        Assert.IsTrue(Game.Tasks.Any(t => t.Name.Contains("CSV")));
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator SaveAndReload_KeepPartialPlansSeparateFromAutoReports()
+    {
+        var task = Game.Tasks.First();
+        Allocate(Game.Employees.First(), task, 13);
+        Click("save");
+        StringAssert.Contains("手動保存しました", _ui.Root.Q<Label>("status").text);
+        AdvanceAndContinue();
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(1, Game.CurrentWeek);
+        Assert.AreEqual(13, Game.AllocatedHours);
+        Assert.IsFalse(_ui.Session.IsShowingReport);
+        Click("load-auto");
+        Click("confirm-load");
+        Assert.AreEqual(2, Game.CurrentWeek);
+        Assert.IsTrue(_ui.Session.IsShowingReport);
+        Assert.IsNotNull(_ui.Root.Q("report-content"));
+        Click("advance");
+        Assert.AreEqual(2, Game.CurrentWeek);
+        Click("continue");
+        _ui.SaveDirectory = Path.Combine(_slotDirectory, "empty");
+        var loaded = Game;
+        Click("load");
+        Click("confirm-load");
+        Assert.AreSame(loaded, Game);
+        StringAssert.Contains("読み込めません", _ui.Root.Q<Label>("status").text);
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator Publication_UnlocksRecoveryAndSupportForTheNextPlan()
+    {
+        var first = Game.Features.First();
+        var blocked = Game.Tasks.First(t => Game.GetBlockers(t).Count > 0);
+        Assert.IsFalse(_ui.Root.Q<Button>("apply-" + blocked.Id).enabledInHierarchy);
+        Assert.IsFalse(_ui.Root.Q<Button>("release-" + first.Id).enabledInHierarchy);
+        StringAssert.Contains(Game.GetBlockers(blocked).First().Name,
+            _ui.Root.Q("row-" + blocked.Id).Q<Label>(className: "warning").text);
+        for (int i = 0; i < 5 && !Game.CanRelease(first.Id, out _); i++)
+        {
+            var task = Game.Tasks.First(t => first.TaskIds.Contains(t.Id) && !t.IsCompleted);
+            foreach (var employee in Game.Employees) Allocate(employee, task, 40);
+            AdvanceAndContinue();
+        }
+        Assert.IsTrue(_ui.Root.Q<Button>("release-" + first.Id).enabledInHierarchy);
+        Click("release-" + first.Id);
+        Assert.AreEqual(1, Game.Releases.Count);
+        Assert.IsNull(_ui.Root.Q<Button>("release-" + first.Id));
+        Assert.IsFalse(Game.Incidents.Active);
+        AdvanceAndContinue();
+        Assert.IsTrue(Game.Incidents.Started);
+        Assert.AreEqual(1, Game.LastWeekResult.Releases.Count);
+        var question = Game.Customers.Inquiries.Single();
+        Assert.IsNotNull(_ui.Root.Q("row-" + Game.Incidents.TaskId));
+        Assert.IsNotNull(_ui.Root.Q("row-" + question.TaskId));
+        var recovery = Game.Tasks.Single(t => t.Id == Game.Incidents.TaskId);
+        var answer = Game.Tasks.Single(t => t.Id == question.TaskId);
+        var faq = Game.Tasks.Single(t => t.Purpose == TaskPurpose.Faq);
+        Allocate(Game.Employees[0], recovery, 40);
+        Allocate(Game.Employees[1], answer, 10);
+        Allocate(Game.Employees[1], faq, 30);
+        yield return Capture("operations.png");
+        AdvanceAndContinue();
+        Assert.IsTrue(Game.Incidents.Recovered);
+        Assert.IsTrue(Game.Customers.Inquiries.Single(q => q.Id == question.Id).Resolved);
+        Assert.IsTrue(faq.IsCompleted);
+        Click("history");
+        var lines = _ui.Root.Q("report-content").Query<Label>().ToList();
+        Assert.IsTrue(lines.Any(l => l.text.Contains("復旧済み")));
+        Assert.IsTrue(lines.Any(l => l.text.Contains("個別回答で解決")));
+        Assert.IsTrue(lines.Any(l => l.text.Contains("公開履歴")));
+        Click("continue");
+        Assert.AreEqual(1, Game.Releases.Count);
     }
 
     [UnityTest]
@@ -73,13 +182,17 @@ public class PrototypeUITests
     [UnityTest]
     public IEnumerator TwelveWeeks_KeepReportsConsistent_AndShowFatigueAndRecovery()
     {
+        Click("add-testing");
+        Click("add-architecture");
+        Click("add-testing");
+        Assert.AreEqual(2, Game.Tasks.Count(t => t.Purpose == TaskPurpose.Improvement));
         for (int week = 1; week <= 12; week++)
         {
             if (week != 7)
             {
                 var task = week == 1 ? Game.Tasks.First(t => t.Type == TaskType.Testing) :
                     week == 2 ? Game.Tasks.First(t => t.Type == TaskType.Architecture) :
-                    Game.Tasks.FirstOrDefault(t => !t.IsCompleted);
+                    Game.Tasks.FirstOrDefault(t => !t.IsCompleted && Game.GetBlockers(t).Count == 0);
                 if (task != null && !task.IsCompleted)
                     foreach (var employee in Game.Employees) Allocate(employee, task, 40);
             }
@@ -107,7 +220,8 @@ public class PrototypeUITests
             AdvanceAndContinue();
         }
         Assert.IsTrue(Game.Tasks.All(t => t.IsCompleted));
-        Assert.IsTrue(_ui.Root.Query<Button>(className: "set-hours").ToList().All(b => !b.enabledInHierarchy));
+        Assert.IsEmpty(_ui.Root.Query<Button>(className: "set-hours").ToList());
+        StringAssert.Contains(Game.Tasks.Count.ToString(), _ui.Root.Q<Foldout>().text);
         int previous = Game.CurrentWeek;
         AdvanceAndContinue();
         Assert.AreEqual(previous + 1, Game.CurrentWeek);
@@ -120,6 +234,60 @@ public class PrototypeUITests
         Assert.AreEqual(1, Game.CurrentWeek);
         Assert.IsEmpty(Game.History);
         yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator Business_OperateThroughWeek26_WithBothSaveSlots()
+    {
+        Click("restart");
+        Click("switch-business");
+        Assert.AreEqual("business", Game.Definition.Id);
+        for (int week = 1; week <= 26; ++week)
+        {
+            foreach (var feature in Game.Features)
+                if (Game.CanRelease(feature.Id, out _)) Click("release-" + feature.Id);
+            if (week == 4) Click("add-testing");
+
+            // 先に公開から復旧・個別回答まで進め、次の機能へ移る。すべての操作は画面で行う。
+            var jobs = Game.Tasks.Where(t => !t.IsCompleted && Game.GetBlockers(t).Count == 0)
+                .OrderBy(t => t.Purpose == TaskPurpose.Recovery ? 0 :
+                    t.Purpose == TaskPurpose.Answer ? 1 : t.Purpose == TaskPurpose.Improvement ? 2 :
+                    t.Purpose == TaskPurpose.Standard ? 3 : 4)
+                .Take(2).ToArray();
+            for (int i = 0; i < jobs.Length; ++i)
+                Allocate(Game.Employees[i], jobs[i], week <= 3 ? 40 : 30);
+
+            if (week == 3)
+            {
+                Assert.IsTrue(Game.Incidents.Active);
+                Assert.AreEqual(80, Game.AllocatedHours);
+                Click("save");
+                Click("restart");
+                Click("switch-household");
+                Click("load");
+                Click("confirm-load");
+                Assert.AreEqual("business", Game.Definition.Id);
+                Assert.AreEqual(80, Game.AllocatedHours);
+                Assert.AreEqual(3, Game.CurrentWeek);
+            }
+            AdvanceAndContinue();
+            if (week == 12)
+            {
+                Click("load-auto");
+                Click("confirm-load");
+                Assert.IsTrue(_ui.Session.IsShowingReport);
+                Click("continue");
+            }
+            Assert.AreEqual(week + 1, Game.CurrentWeek);
+            AssertReportMatchesGame();
+            yield return null;
+        }
+
+        Assert.AreEqual(Game.Features.Count, Game.Releases.Count);
+        Assert.IsTrue(Game.History.Any(w => w.Incidents.Recovered));
+        Assert.IsTrue(Game.History.Any(w => w.Customers.Inquiries.Any(q => q.Resolved)));
+        Assert.IsTrue(Game.Tasks.Any(t => t.Purpose == TaskPurpose.Improvement && t.IsCompleted));
+        Assert.Greater(Game.Customers.Count, 0);
     }
 
     private void AssertReportMatchesGame()
@@ -174,7 +342,18 @@ public class PrototypeUITests
             for (int i = 0; i < 10; i++) yield return null;
             foreach (var metric in _ui.Root.Query(className: "metric").ToList())
                 Assert.LessOrEqual(metric.Q(className: "small").worldBound.yMax, metric.worldBound.yMax);
-            Assert.LessOrEqual(_ui.Root.Q(className: "footer").worldBound.yMax, _ui.Root.worldBound.yMax);
+            var footer = _ui.Root.Q(className: "footer");
+            if (footer != null) Assert.LessOrEqual(footer.worldBound.yMax, _ui.Root.worldBound.yMax);
+            else
+            {
+                foreach (string key in new[] { "start-household", "start-business", "seed", "load", "load-auto" })
+                {
+                    var bounds = _ui.Root.Q(key).worldBound;
+                    Assert.Greater(bounds.width, 0f);
+                    Assert.GreaterOrEqual(bounds.yMin, 0f);
+                    Assert.LessOrEqual(bounds.yMax, _ui.Root.worldBound.yMax);
+                }
+            }
             RenderTexture.active = target;
             texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);

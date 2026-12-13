@@ -1,15 +1,45 @@
-/// <summary>試作画面の進行状態。週報を閉じるまで次の確定・計画編集を受け付けない。</summary>
+/// <summary>開始や復元は検証後に切り替える。週報確認中は計画を変更しない。</summary>
 public sealed class PrototypeSession
 {
     public GameSimulation Simulation { get; private set; }
     public bool IsShowingReport { get; private set; }
 
-    public PrototypeSession() { Restart(); }
+    public PrototypeSession() : this(PrototypeScenario.Create()) { }
 
-    /// <summary>任意のシナリオを使う画面・テスト用。計算は公開ドメインAPIへ委譲する。</summary>
     public PrototypeSession(GameSimulation simulation)
     {
         Simulation = simulation ?? throw new System.ArgumentNullException(nameof(simulation));
+    }
+
+    public bool TryStart(string productId, uint seed, out string error)
+    {
+        if (!PrototypeScenario.TryCreate(productId, seed, out var game, out error)) return false;
+        Simulation = game;
+        IsShowingReport = false;
+        return true;
+    }
+
+    public bool TryLoad(string path, out string error)
+    {
+        if (!GameSave.TryRead(path, out var game, out var reportOpen, out error)) return false;
+        Simulation = game;
+        IsShowingReport = reportOpen;
+        return true;
+    }
+
+    public bool TrySave(string path, out string error)
+        => GameSave.TryWrite(path, Simulation, IsShowingReport, out error);
+
+    public bool TryRelease(string featureId, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから公開してください。"; return false; }
+        return Simulation.TryRelease(featureId, out reason);
+    }
+
+    public bool TryAddImprovement(TaskType type, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから追加してください。"; return false; }
+        return Simulation.TryAddImprovement(type, out reason);
     }
 
     public bool TrySetHours(Employee employee, DevelopmentTask task, int hours, out PlanningFailure failure)
@@ -36,7 +66,8 @@ public sealed class PrototypeSession
 
     public void Restart()
     {
-        Simulation = PrototypeScenario.Create();
+        Simulation = Simulation.Definition == null ? PrototypeScenario.Create()
+            : ProductCatalog.Create(Simulation.Definition.Id, Simulation.Seed);
         IsShowingReport = false;
     }
 }

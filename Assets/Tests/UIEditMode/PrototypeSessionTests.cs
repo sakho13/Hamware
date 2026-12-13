@@ -76,6 +76,132 @@ public class PrototypeSessionTests
         Assert.IsFalse(session.IsShowingReport);
     }
 
+    [Test]
+    public void Start_SwitchesOnlyAfterValidation_AndKeepsSelectedDefinitionOnRestart()
+    {
+        var session = new PrototypeSession();
+        var original = session.Simulation;
+        Assert.IsTrue(session.TrySetHours(original.Employees[0], original.Tasks[0], 7, out _));
+        Assert.IsFalse(session.TryStart("missing", 15, out var error));
+        Assert.IsNotEmpty(error);
+        Assert.AreSame(original, session.Simulation);
+        Assert.AreEqual(7, original.AllocatedHours);
+        Assert.IsTrue(session.TryStart("business", 15, out _));
+        var business = session.Simulation;
+        Assert.AreNotSame(original, business);
+        session.Restart();
+        Assert.AreNotSame(business, session.Simulation);
+        Assert.AreEqual("business", session.Simulation.Definition.Id);
+        Assert.AreEqual(15u, session.Simulation.Seed);
+    }
+
+    [Test]
+    public void ReportOpen_BlocksReleaseAndImprovement_EvenIfEligible()
+    {
+        var session = new PrototypeSession();
+        var feature = PrepareFirstFeature(session);
+        var game = session.Simulation;
+        Assert.IsFalse(session.TryRelease(feature.Id, out var refusal));
+        StringAssert.Contains("週報", refusal);
+        Assert.IsFalse(session.TryAddImprovement(TaskType.Testing, out _));
+        Assert.IsEmpty(game.Releases);
+        session.ContinuePlanning();
+        Assert.IsTrue(session.TryRelease(feature.Id, out _));
+        Assert.IsTrue(session.TryAddImprovement(TaskType.Testing, out _));
+    }
+
+    private static Feature PrepareFirstFeature(PrototypeSession session)
+    {
+        var game = session.Simulation;
+        var feature = game.Features.First();
+        for (int week = 0; week < 5; week++)
+        {
+            var task = game.Tasks.First(t => feature.TaskIds.Contains(t.Id) && !t.IsCompleted);
+            foreach (var employee in game.Employees)
+                Assert.IsTrue(session.TrySetHours(employee, task, 40, out _));
+            Assert.IsTrue(session.TryAdvanceWeek());
+            if (game.CanRelease(feature.Id, out _)) break;
+            session.ContinuePlanning();
+        }
+        Assert.IsTrue(game.CanRelease(feature.Id, out _));
+        return feature;
+    }
+
+    [Test]
+    public void ServiceLabels_MatchActualIncidentAnswerAndFaqResults()
+    {
+        var session = new PrototypeSession(ProductCatalog.Create("household", 1972));
+        var game = session.Simulation;
+        var feature = PrepareFirstFeature(session);
+        session.ContinuePlanning();
+        Assert.IsTrue(session.TryRelease(feature.Id, out _));
+        Assert.IsTrue(session.TryAdvanceWeek());
+        StringAssert.Contains("新規障害", PrototypePresentation.Incident(game.Incidents, true));
+        var question = game.Customers.Inquiries.Single();
+        StringAssert.Contains("新着", PrototypePresentation.InquiryLine(question));
+        var recovery = game.Tasks.Single(t => t.Id == game.Incidents.TaskId);
+        var answer = game.Tasks.Single(t => t.Id == question.TaskId);
+        var faq = game.Tasks.Single(t => t.Purpose == TaskPurpose.Faq);
+        StringAssert.Contains("復旧", PrototypePresentation.Effect(recovery, game.Customers));
+        StringAssert.Contains(question.Source, PrototypePresentation.Effect(answer, game.Customers));
+        StringAssert.Contains(question.Topic, PrototypePresentation.Effect(faq, game.Customers));
+
+        session.ContinuePlanning();
+        Assert.IsTrue(session.TrySetHours(game.Employees[0], recovery, 40, out _));
+        Assert.IsTrue(session.TrySetHours(game.Employees[1], answer, 10, out _));
+        Assert.IsTrue(session.TrySetHours(game.Employees[1], faq, 30, out _));
+        Assert.IsTrue(session.TryAdvanceWeek());
+
+        Assert.IsTrue(faq.IsCompleted);
+        StringAssert.Contains("復旧済み", PrototypePresentation.Incident(game.Incidents, true));
+        var answered = game.Customers.Inquiries.Single(q => q.Id == question.Id);
+        StringAssert.Contains("個別回答で解決", PrototypePresentation.InquiryLine(answered));
+    }
+
+    [Test]
+    public void SaveSlots_KeepTheReportLockAndPlanningHoursIndependent()
+    {
+        var session = new PrototypeSession();
+        var game = session.Simulation;
+        string prefix = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        string manual = prefix + "-manual.sav";
+        string automatic = prefix + "-auto.sav";
+        try
+        {
+            Assert.IsTrue(session.TrySetHours(game.Employees[0], game.Tasks[0], 13, out _));
+            Assert.IsTrue(session.TrySave(manual, out var saveError), saveError);
+            Assert.IsTrue(session.TryAdvanceWeek());
+            Assert.IsTrue(session.TrySave(automatic, out var autoError), autoError);
+
+            Assert.IsTrue(session.TryLoad(manual, out var manualError), manualError);
+            Assert.AreEqual(13, session.Simulation.AllocatedHours);
+            Assert.IsFalse(session.IsShowingReport);
+            Assert.IsTrue(session.TryLoad(automatic, out var loadError), loadError);
+            Assert.IsTrue(session.IsShowingReport);
+            Assert.IsFalse(session.TryAdvanceWeek());
+            Assert.AreEqual(2, session.Simulation.CurrentWeek);
+            Assert.AreEqual(13, session.Simulation.LastWeekResult.WorkedHours);
+        }
+        finally
+        {
+            System.IO.File.Delete(manual);
+            System.IO.File.Delete(automatic);
+        }
+    }
+
+    [Test]
+    public void FailedLoad_KeepsTheCurrentReportAndGame()
+    {
+        var session = new PrototypeSession();
+        var game = session.Simulation;
+        Assert.IsTrue(session.TryAdvanceWeek());
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".sav");
+        Assert.IsFalse(session.TryLoad(path, out var error));
+        Assert.IsNotEmpty(error);
+        Assert.AreSame(game, session.Simulation);
+        Assert.IsTrue(session.IsShowingReport);
+    }
+
     [TestCase(40)]
     [TestCase(32)]
     public void RestHint_UsesTheDomainUtilization(int weeklyHours)
