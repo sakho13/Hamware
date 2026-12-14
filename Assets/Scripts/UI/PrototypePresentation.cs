@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 /// <summary>ドメインの公開値を文言・表情へ変換する。数値ルールはドメインから参照する。</summary>
 public static class PrototypePresentation
@@ -32,5 +33,50 @@ public static class PrototypePresentation
         if (profile.QualityChangePerProgressHour < 0m) effects.Add("品質が下がります");
         if (profile.QualityChangePerProgressHour > 0m) effects.Add("品質が上がります");
         return effects.Count == 0 ? "完了による負債・品質の変化はありません。" : "完了すると" + string.Join("・", effects) + "。";
+    }
+
+    public static string Kind(DevelopmentTask task)
+    {
+        switch (task.Purpose)
+        {
+            case TaskPurpose.Recovery: return "本番障害";
+            case TaskPurpose.Answer: return "個別回答";
+            case TaskPurpose.Faq: return "FAQ整備";
+            default: return Kind(task.Type);
+        }
+    }
+
+    public static string Effect(DevelopmentTask task, CustomerState customers)
+    {
+        switch (task.Purpose)
+        {
+            case TaskPurpose.Recovery:
+                return "完了するとサービスが復旧します。復旧まで翌週に持ち越します。";
+            case TaskPurpose.Answer:
+                var inquiry = customers.Inquiries.Single(q => q.TaskId == task.Id);
+                return $"{inquiry.Source}  ·  滞留 {inquiry.Age}週  ／  この問い合わせを解決します。";
+            case TaskPurpose.Faq:
+                return "「" + task.SourceId + "」の問い合わせを今後減らします。届いている分には個別回答が必要です。";
+            default:
+                return Effect(task.Type);
+        }
+    }
+
+    public static string InquiryLine(Inquiry inquiry)
+    {
+        string state = inquiry.Resolved ? "個別回答で解決" : inquiry.Age == 0 ? "新着" : $"滞留 {inquiry.Age}週";
+        return $"{inquiry.Source}  ·  {inquiry.Topic}  ／  {state}";
+    }
+
+    public static string Incident(IncidentState state, bool published)
+    {
+        if (!published) return "未公開。機能を公開すると利用が始まります。";
+        if (state.Recovered || state.Active)
+        {
+            var status = state.Recovered ? "復旧済み" : state.Started ? "新規障害" : "未復旧";
+            return $"{status}　{state.Source}（Week {state.StartedWeek} 発生）／ 直近の復旧作業 {state.WorkedHours}h";
+        }
+        return state.Risk == 0 ? "公開済み。週末に障害の発生を判定します。" :
+            $"稼働中　／　前回の障害発生確率 {state.Risk:0.##%}";
     }
 }

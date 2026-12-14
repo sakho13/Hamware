@@ -15,3 +15,9 @@ GameSimulation はゲーム全体のシミュレーション進行を管理し�
 - `TrySetAllocatedHours`で当週の割当合計を指定する。0は取消。減らした分だけ社員へ勤務時間を戻し、疲労・進捗は変更しない。`out AllocationFailure`付きのオーバーロードで拒否理由を取得できる。
 - `GetAllocations()`は不変の値スナップショットを返す。`Employees` / `Tasks` / `History`は変更できないビューで、Listへキャストしても変更できない。
 - `AdvanceWeek()`は不変の`WeekResult`を返し、`History`と`LastWeekResult`へ記録する。入力検証・進捗・完了効果・疲労の計算と結果オブジェクトの作成を反映前に済ませる。詳細は[PlanningAndReports](./PlanningAndReports.md)。
+
+## 公開後の1週間
+
+[プロダクト定義](ProductCatalog.md)から作成したゲームでは、公開は計画中に確定する。未完了の前提がある作業への割当は `UnmetPrerequisite` で拒否する。週を進めると、進捗と完了効果から決まる品質を用いて[障害](Incidents.md)、次に[問い合わせと顧客](Customers.md)を計算する。新しい仕事の工数は翌週から割り当てる。
+
+抽選は `WeekRandom` の一時コピーで行う。v1 は符号なし32ビットで `state = 1664525 × state + 1013904223` の下位32ビットを取り、2の32乗で割る。公開前の抽選はない。公開後は障害判定の対象週に1回、顧客側で毎週3回引く。週報と次週のタスクIDを検証するまで、本体の乱数状態も進捗も更新しない。履歴からの再現条件は[保存仕様](GameSave.md)を参照。

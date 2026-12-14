@@ -2,24 +2,28 @@
 
 かわいいハムスターたちが、実在する技術を使って、毎週発生する仕様変更・問い合わせ・障害などに対応しながらプロダクトを育てる開発現場シミュレーションゲーム。
 
-現在は、社員2名へ工数を配分し、週次結果を確認できる最小プレイ画面まで実装している段階。
+M2では、ハムスター社員2名に毎週の仕事を割り当て、機能の公開後も障害対応・問い合わせ・品質改善を続けられる。1ターンは1週間。24週は試験区間で、クリア条件は設けていない。
 
 ## 試作版を遊ぶ
 
-Unity 6000.5.10f1で `Assets/Scenes/Hamware.unity` を開き、Playを押す。
-メニュー `Hamware > Open Playable Prototype` からも開ける。ビルド対象の先頭シーンもHamware。
+Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/Hamware.unity` を開いて Play を押す。日本語フォントのある Windows が検証対象。
 
-1. 左側でハムスター社員を選ぶ。
-2. タスクの入力欄へ、その社員から割り当てる**合計時間**を入力し「設定」を押す。「取消」または0hで取り消せる。
-3. 「1週間進める」で計画を確認し、確定する。残した時間は休養になる。
-4. 週報で勤務時間・進捗・完了効果・疲労の変化を確認し、次週の計画へ進む。
+1. 家計簿アプリ（収支入力・月別グラフ・入力補助）か業務サービス（CSV取込・権限管理・監査ログ）を選ぶ。
+2. 社員を選び、各作業にその社員が使う合計時間を設定する。0hで取消。残した時間は休養になる。
+3. 「1週間進める」で確認して週報を読む。前提作業が終わると翌週から後続作業を選べる。
+4. 必要な作業がそろった機能を「公開する」。週末に顧客の反応が決まり、次週に復旧や個別回答の仕事が届く。テストで品質を上げ、設計改善で負債を減らし、FAQで同じ話題の問い合わせを減らせる。
+5. 割当途中は手動保存が使える。週末は週報を開いた状態で別枠に自動保存する。新規ゲームで次の週を確定すると自動保存は上書きされる。
 
-社員2名、機能開発4件、Testing / Architecture各2件の固定シナリオ。画面に表示する進捗は小数3桁までだが、計算・レポートはdecimalのまま保持する。
-週報を閉じるまで次の週を確定できない。「最初から」は確認後に状態を初期化する。
-日本語表示はOSのYu Gothic / Meiryo / Noto Sans CJK JP / Hiragino Sansを利用する。Windowsの日本語環境を試作対象とし、フォントファイルは同梱しない。
-保存・復元、イベント、プロダクト公開は後続計画の対象。品質は現在、増減を確認する指標であり、障害への影響はまだない。
+**障害まで試す手順**　シードを `1972` にして家計簿を開始する。第1週はハム田に収支の登録API、ハム川に収支の入力画面を各40h設定する。第2週に収支入力を公開し、そのまま週を進める。第3週から復旧と問い合わせ対応を試せる。
 
-割当・結果の契約は[PlanningAndReports](Assets/Docs/Domains/PlanningAndReports.md)、試作UIの責務は[PrototypeUI](Assets/Docs/PrototypeUI.md)を参照。
+| 仕様 | 対応Issue |
+|---|---|
+| [初期条件・依存関係・公開・改善](Assets/Docs/Domains/ProductCatalog.md) | [#19](https://github.com/sakho13/Hamware/issues/19)・[#20](https://github.com/sakho13/Hamware/issues/20) |
+| [品質と本番障害](Assets/Docs/Domains/Incidents.md) | [#21](https://github.com/sakho13/Hamware/issues/21) |
+| [問い合わせ・FAQ・満足度](Assets/Docs/Domains/Customers.md) | [#22](https://github.com/sakho13/Hamware/issues/22) |
+| [保存と復元](Assets/Docs/Domains/GameSave.md)・[継続プレイ検証](Assets/Docs/Domains/CampaignTests.md) | [#23](https://github.com/sakho13/Hamware/issues/23) |
+
+保存形式v1は両シナリオの画面操作に対応する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 開発の進め方
 
@@ -57,7 +61,7 @@ Unity 6000.5.10f1で `Assets/Scenes/Hamware.unity` を開き、Playを押す。
 - `Assets/Scripts/Company/` : 社員・組織に関するドメインモデル(`Employee`, `Skill`, `SkillType`)
 - `Assets/Scripts/Product/` : プロダクトの状態と負債倍率(`ProductState`, `ProductHealthCalculator`)
 - `Assets/Scripts/Simulation/` : シミュレーション進行に関するドメインモデル(`DevelopmentTask`, `WeekProcessor`, `GameSimulation`)
-- `Assets/Scripts/UI/` : 別アセンブリ`Hamware.UI`。画面・セッション・固定シナリオを持ち、`Hamware.Game`の公開APIだけを参照する
+- `Assets/Scripts/UI/` : 別アセンブリ`Hamware.UI`。画面・セッション・シナリオ選択を持ち、`Hamware.Game`の公開APIだけを参照する
 
 `Employee`が`Simulation/`ではなく`Company/`に置かれているのは意図的な構造判断で、「誰が」を表す概念と「何を進めるか」を表す概念を分離している。
 
@@ -124,30 +128,9 @@ var task = new DevelopmentTask("API実装", 40, TaskType.BackendImplementation);
 
 ## テスト
 
-`Assets/Tests/EditMode/`配下にNUnitベースのEditModeテストを配置している。
+Unity Test Runner で EditMode と PlayMode を実行し、XMLの件数と成否を確認する。`Hamware > Tests` からモードを選ぶと `Library/Hamware-EditMode.xml` または `Library/Hamware-PlayMode.xml` に結果を保存する。
 
-- `EmployeeTests.cs`
-- `SkillTests.cs`
-- `DevelopmentTaskTests.cs`
-- `GameSimulationTests.cs`
-- `TaskSkillProfileTests.cs`
-- `ProductivityCalculatorTests.cs`
-- `ProductivitySimulationTests.cs`
-- `FatigueCalculatorTests.cs`
-- `FatigueSimulationTests.cs`
-- `WeekProcessorTests.cs`
-- `ProductStateTests.cs`
-- `ProductHealthCalculatorTests.cs`
-- `TaskProductProfileTests.cs`
-- `ProductHealthSimulationTests.cs`
-- `PlanningAndReportTests.cs`：割当編集・取消、不変のレポート、確定結果との一致、失敗時の状態維持、登録順の結果
-
-`Assets/Tests/UIEditMode/PrototypeSessionTests.cs`は、二重確定と週報中の編集拒否、再開始、アセンブリ境界、ドメイン定義からの文言生成を確認する。
-
-`Assets/Tests/PlayMode/PrototypeUITests.cs`は、画面の入力・ボタンから割当、拒否理由、取消、担当変更、確認、週報、12週の進行、改善・休養、全タスク完了後の週送り、再開始を確認する。UI ToolkitのClickEventを送る操作テストであり、OSのマウス装置を経由した操作ではない。
-
-環境変数`HAMWARE_CAPTURE_DIR`へ出力先を指定すると、同テストで1600×1000と1280×720の画面画像を保存し、数値カードと主要操作が画面内に収まることも確認する。社員欄・タスク欄・週報は必要に応じてスクロールできる。
-
-ドメイン内部操作の単体テストは、`InternalsVisibleTo`でテストアセンブリにアクセスを許可している。公開APIでは社員の勤務時間を直接消費・リセットしたり、タスクの進捗を直接反映したりできない。
-
-Unity Test Runner経由で実行し、`TestResults.xml`の内容を正として合否を判断する(コンソールログのポーリングには依存しない)。
+- `Assets/Tests/EditMode/` では基礎計算、週次処理の失敗時の状態保護、依存関係・公開・顧客・復旧・保存を検証する。ドメインの内部操作にはテストアセンブリだけがアクセスできる。
+- `CampaignTests` では2シナリオそれぞれで26週の保存・再開、250週の運用、固定した3シードと3方針の24週比較を実施する。比較結果はテスト出力にCSV形式で残る。
+- `Assets/Tests/UIEditMode/` はセッションの操作制限や読込失敗時の保持、`Assets/Tests/PlayMode/` は実際のシーンで選択、割当、公開、運用、週報、再開などを検証する。業務サービスでは第3週に手動保存を読み戻し、第12週に自動保存から再開して第26週まで進める。画面テストはUI ToolkitのClickEventを使用する。
+- `HAMWARE_CAPTURE_DIR` に出力先を設定すると、PlayModeで画面を画像として保存し、主要な表示領域を確認する。

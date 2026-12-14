@@ -1,0 +1,184 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using NUnit.Framework;
+
+public class GameSaveTests
+{
+    private string _slot;
+
+    [SetUp]
+    public void Setup()
+    {
+        _slot = Path.Combine(Path.GetTempPath(), "Hamware-" + Guid.NewGuid().ToString("N"), "test.sav");
+    }
+
+    [TearDown]
+    public void Cleanup()
+    {
+        string directory = Path.GetDirectoryName(_slot);
+        if (!Directory.Exists(directory)) return;
+        File.Delete(_slot);
+        Directory.Delete(directory);
+    }
+
+    private GameSimulation RoundTrip(GameSimulation game, bool reportOpen)
+    {
+        Assert.IsTrue(GameSave.TryWrite(_slot, game, reportOpen, out var message), message);
+        Assert.IsTrue(GameSave.TryRead(_slot, out var copy, out var report, out message), message);
+        Assert.AreNotSame(game, copy);
+        Assert.AreEqual(reportOpen, report);
+        Assert.AreEqual(game.CurrentWeek, copy.CurrentWeek);
+        Assert.AreEqual(game.RandomState, copy.RandomState);
+        Assert.AreEqual(game.Product.TechnicalDebt, copy.Product.TechnicalDebt);
+        Assert.AreEqual(game.Product.Quality, copy.Product.Quality);
+        Assert.AreEqual(game.Customers.Count, copy.Customers.Count);
+        Assert.AreEqual(game.Customers.Satisfaction, copy.Customers.Satisfaction);
+        CollectionAssert.AreEqual(game.Employees.Select(e => e.AvailableHours), copy.Employees.Select(e => e.AvailableHours));
+        CollectionAssert.AreEqual(game.Tasks.Select(t => t.Id), copy.Tasks.Select(t => t.Id));
+        CollectionAssert.AreEqual(game.Tasks.Select(t => t.CompletedProgressHours), copy.Tasks.Select(t => t.CompletedProgressHours));
+        return copy;
+    }
+
+    [TestCase("household", 0u)]
+    [TestCase("business", 4294967295u)]
+    public void MidPlanAndRepeatedAutosavesPreserveDecimalProgressAndReferences(string product, uint seed)
+    {
+        var game = ProductCatalog.Create(product, seed);
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Tasks[0], 1));
+        game.AdvanceWeek();
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Tasks[0], 17));
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[1], game.Tasks[1], 24));
+        var restored = RoundTrip(game, false);
+        Assert.AreEqual(17, restored.GetAllocatedHours(restored.Employees[0], restored.Tasks[0]));
+        Assert.AreEqual(24, restored.GetAllocatedHours(restored.Employees[1], restored.Tasks[1]));
+        Assert.AreEqual(seed, restored.Seed);
+        CollectionAssert.AreEqual(game.GetPrerequisites(game.Tasks[2]), restored.GetPrerequisites(restored.Tasks[2]));
+        CollectionAssert.AreEqual(decimal.GetBits(game.Tasks[0].CompletedProgressHours),
+            decimal.GetBits(restored.Tasks[0].CompletedProgressHours));
+
+        for (int i = 0; i < 3; ++i)
+        {
+            restored.AdvanceWeek();
+            var copy = RoundTrip(restored, true);
+            Assert.AreEqual(restored.CurrentWeek - 1, copy.LastWeekResult.Week);
+            Assert.AreEqual(restored.History.Count, copy.History.Count);
+        }
+    }
+
+    [Test]
+    public void SameNameImprovementsRemainSeparateAfterLoad()
+    {
+        var game = ProductCatalog.Create("household");
+        Assert.IsTrue(game.TryAddImprovement(TaskType.Testing, out _));
+        var first = game.Tasks.Last();
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[1], first, 40));
+        game.AdvanceWeek();
+        Assert.IsTrue(first.IsCompleted);
+        Assert.IsTrue(game.TryAddImprovement(TaskType.Testing, out _));
+        var second = game.Tasks.Last();
+        Assert.AreEqual(first.Name, second.Name);
+        Assert.AreNotEqual(first.Id, second.Id);
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[1], second, 11));
+        var copy = RoundTrip(game, false);
+        Assert.IsTrue(copy.Tasks.Single(t => t.Id == first.Id).IsCompleted);
+        var current = copy.Tasks.Single(t => t.Id == second.Id);
+        Assert.AreEqual(11, copy.GetAllocatedHours(copy.Employees[1], current));
+        Assert.IsFalse(current.IsCompleted);
+    }
+
+    [Test]
+    public void CurrentWeekReleaseAndImprovementRemainPendingInWeeklyReport()
+    {
+        var game = ProductCatalog.Create("household");
+        for (int i = 0; i < 2; i++)
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[i], game.Tasks[i], 40));
+        game.AdvanceWeek();
+        RoundTrip(game, true);
+        Assert.IsTrue(game.TryAddImprovement(TaskType.Architecture, out _));
+        Assert.IsTrue(game.TryRelease(game.Features[0].Id, out _));
+        var copy = RoundTrip(game, false);
+        Assert.AreEqual(1, copy.Releases.Count);
+        Assert.AreEqual(0, copy.LastWeekResult.Releases.Count);
+        Assert.AreEqual(1, copy.AdvanceWeek().Releases.Count);
+        Assert.AreEqual(0, copy.AdvanceWeek().Releases.Count);
+        game.AdvanceWeek();
+        game.AdvanceWeek();
+        Assert.AreEqual(game.RandomState, copy.RandomState);
+        Assert.AreEqual(game.Customers.Count, copy.Customers.Count);
+        Assert.AreEqual(game.Incidents.TaskId, copy.Incidents.TaskId);
+    }
+
+    [Test]
+    public void FailedSavePreservesGoodSlotAndRejectsAmbiguousUiState()
+    {
+        var game = ProductCatalog.Create("business");
+        RoundTrip(game, false);
+        byte[] original = File.ReadAllBytes(_slot);
+        Assert.IsFalse(GameSave.TryWrite(_slot, game, true, out _));
+        game.AdvanceWeek();
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Tasks[0], 2));
+        Assert.IsFalse(GameSave.TryWrite(_slot, game, true, out _));
+        Assert.IsTrue(game.TrySetPrerequisites(game.Tasks[2], Array.Empty<Guid>()));
+        Assert.IsFalse(GameSave.TryWrite(_slot, game, false, out _));
+        Assert.IsFalse(GameSave.TryWrite(_slot, new GameSimulation(), false, out _));
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(_slot));
+        Assert.IsTrue(GameSave.TryRead(_slot, out var copy, out _, out _));
+        Assert.AreEqual(1, copy.CurrentWeek);
+    }
+
+    [Test]
+    public void InvalidPathAndTruncatedOrCorruptDataReturnNoGame()
+    {
+        AssertReadFailure();
+        var game = ProductCatalog.Create("household");
+        RoundTrip(game, false);
+        Assert.IsFalse(GameSave.TryWrite(Path.Combine(_slot, "another.sav"), game, false, out _));
+        byte[] bytes = File.ReadAllBytes(_slot);
+        bytes[10] ^= 1;
+        File.WriteAllBytes(_slot, bytes);
+        AssertReadFailure();
+        File.WriteAllBytes(_slot, bytes.Take(12).ToArray());
+        AssertReadFailure();
+    }
+
+    [TestCase("version")]
+    [TestCase("checkpoint")]
+    [TestCase("employee")]
+    [TestCase("duplicate")]
+    [TestCase("count")]
+    public void MalformedJournalIsRejectedEvenWithValidChecksum(string problem)
+    {
+        var game = ProductCatalog.Create("household");
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Tasks[0], 1));
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[1], game.Tasks[0], 1));
+        RoundTrip(game, false);
+
+        var data = File.ReadAllBytes(_slot);
+        const int checksumLength = 32;
+        const int pairBytes = 16 + 16 + 4;
+        // v1の先頭は識別子、版、シナリオID、seed、画面、週、公開・改善・割当の件数。
+        int pair = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4 + 4;
+        switch (problem)
+        {
+            case "version": data[4]++; break;
+            case "checkpoint": data[pair + pairBytes * 2] ^= 1; break;
+            case "employee": Array.Clear(data, pair, 16); break;
+            case "duplicate": Array.Copy(data, pair, data, pair + pairBytes, 16); break;
+            case "count": data[pair - 1] = 127; break;
+        }
+        using (var sha = SHA256.Create())
+            sha.ComputeHash(data, 0, data.Length - checksumLength).CopyTo(data, data.Length - checksumLength);
+        File.WriteAllBytes(_slot, data);
+        AssertReadFailure();
+    }
+
+    private void AssertReadFailure()
+    {
+        Assert.IsFalse(GameSave.TryRead(_slot, out var game, out var report, out var error));
+        Assert.IsNull(game);
+        Assert.IsFalse(report);
+        Assert.IsNotEmpty(error);
+    }
+}

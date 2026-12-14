@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+/// <summary>
+/// M2の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
+/// </summary>
+internal static class CampaignJournal
+{
+    private const int Magic = 0x534D5748; // HWMS
+    private const int Version = 1;
+    private const int MaxWeeks = 10000;
+    private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
+
+    // 同じゲームの連続した自動保存では、前回までの確定週を再実行しない。
+    // ゲーム側の履歴は追記専用。検証用の複製を呼び出し元に渡すことはない。
+    private sealed class Prefix
+    {
+        public readonly GameSimulation Game;
+        public long Offset;
+        public Prefix(GameSimulation game) { Game = game; }
+    }
+
+    private static readonly ConditionalWeakTable<GameSimulation, Prefix> Verified =
+        new ConditionalWeakTable<GameSimulation, Prefix>();
+
+    internal static byte[] ValidateForSave(GameSimulation game, bool reportOpen)
+    {
+        if (game?.Definition == null)
+            throw new InvalidDataException("プロダクト選択から開始したゲームを保存してください。");
+
+        byte[] payload = Encode(game, reportOpen);
+        Verified.TryGetValue(game, out var prefix);
+        Verified.Remove(game);
+        var verified = Replay(payload, prefix, out _);
+        if (NoPlanningActions(verified.Game)) Verified.Add(game, verified);
+        return payload;
+    }
+
+    internal static GameSimulation Restore(byte[] data, out bool reportOpen)
+        => Replay(data, null, out reportOpen).Game;
+
+    private static bool NoPlanningActions(GameSimulation game) =>
+        game.AllocatedHours == 0 &&
+        !game.Releases.Any(r => r.Week == game.CurrentWeek) &&
+        !game.Improvements.Any(i => i.Week == game.CurrentWeek);
+
+    private static Prefix Replay(byte[] data, Prefix prefix, out bool reportOpen)
+    {
+        using var stream = new MemoryStream(data, false);
+        using var input = new BinaryReader(stream, Utf8);
+        Require(input.ReadInt32() == Magic);
+        if (input.ReadInt32() != Version) throw new InvalidDataException("未対応の保存バージョンです。");
+        string id = ReadId(input);
+        Require(ProductCatalog.All.Any(p => p.Id == id));
+        uint seed = input.ReadUInt32();
+        reportOpen = input.ReadBoolean();
+        int currentWeek = ReadCount(input, MaxWeeks);
+        Require(currentWeek >= 1 && (!reportOpen || currentWeek > 1));
+        if (prefix == null) prefix = new Prefix(ProductCatalog.Create(id, seed));
+        else stream.Position = prefix.Offset;
+
+        var game = prefix.Game;
+        while (game.CurrentWeek < currentWeek)
+        {
+            ReadPlan(input, game);
+            game.AdvanceWeek();
+        }
+        prefix.Offset = stream.Position;
+        ReadPlan(input, game);
+        Require(!reportOpen || NoPlanningActions(game));
+        // 操作列も再生成するので、重複・余剰データ・非正規表現も拒否する。
+        if (!data.SequenceEqual(Encode(game, reportOpen)))
+            throw new InvalidDataException("保存内容と週次計算の結果が一致しません。");
+        return prefix;
+    }
+
+    private static void ReadPlan(BinaryReader input, GameSimulation game)
+    {
+        int releases = ReadCount(input, game.Features.Count);
+        for (int i = 0; i < releases; ++i)
+            Require(game.TryRelease(ReadId(input), out _));
+        int improvements = ReadCount(input, 2);
+        for (int i = 0; i < improvements; ++i)
+            Require(game.TryAddImprovement((TaskType)input.ReadInt32(), out _));
+
+        int assignments = ReadCount(input, game.TotalWeeklyHours);
+        for (int i = 0; i < assignments; ++i)
+        {
+            Guid employeeId = new Guid(input.ReadBytes(16));
+            Guid taskId = new Guid(input.ReadBytes(16));
+            int hours = input.ReadInt32();
+            var employee = game.Employees.SingleOrDefault(e => e.Id == employeeId);
+            var task = game.Tasks.SingleOrDefault(t => t.Id == taskId);
+            Require(employee != null && task != null && hours > 0 &&
+                game.GetAllocatedHours(employee, task) == 0 && game.TryAllocateHours(employee, task, hours));
+        }
+    }
+
+    private static byte[] Encode(GameSimulation game, bool reportOpen)
+    {
+        using var stream = new MemoryStream();
+        using var output = new BinaryWriter(stream, Utf8);
+        output.Write(Magic);
+        output.Write(Version);
+        WriteId(output, game.Definition.Id);
+        output.Write(game.Seed);
+        output.Write(reportOpen);
+        output.Write(game.CurrentWeek);
+
+        var releases = game.Releases.ToLookup(r => r.Week);
+        var improvements = game.Improvements.ToLookup(i => i.Week);
+        for (int week = 1; week <= game.CurrentWeek; ++week)
+        {
+            output.Write(releases[week].Count());
+            foreach (var release in releases[week]) WriteId(output, release.FeatureId);
+            output.Write(improvements[week].Count());
+            foreach (var order in improvements[week]) output.Write((int)order.Type);
+
+            if (week == game.CurrentWeek)
+            {
+                var plan = game.GetAllocations();
+                output.Write(plan.Count);
+                foreach (var a in plan) WriteAllocation(output, a.EmployeeId, a.TaskId, a.Hours);
+            }
+            else
+            {
+                var tasks = game.History[week - 1].Tasks;
+                output.Write(tasks.Sum(t => t.Contributions.Count));
+                foreach (var task in tasks)
+                    foreach (var c in task.Contributions)
+                        WriteAllocation(output, c.EmployeeId, task.TaskId, c.WorkedHours);
+            }
+        }
+
+        WriteCheckpoint(output, game);
+        output.Flush();
+        return stream.ToArray();
+    }
+
+    private static void WriteAllocation(BinaryWriter output, Guid employee, Guid task, int hours)
+    {
+        output.Write(employee.ToByteArray());
+        output.Write(task.ToByteArray());
+        output.Write(hours);
+    }
+
+    // チェックポイントは照合専用。ファイル由来の値をドメインのフィールドへ直接代入しない。
+    private static void WriteCheckpoint(BinaryWriter output, GameSimulation game)
+    {
+        output.Write(game.RandomState);
+        output.Write(game.Product.TechnicalDebt);
+        output.Write(game.Product.Quality);
+        output.Write(game.Employees.Count);
+        foreach (var e in game.Employees)
+        {
+            output.Write(e.Id.ToByteArray());
+            output.Write(e.Name);
+            output.Write(e.WeeklyAvailableHours);
+            output.Write(e.AvailableHours);
+            output.Write(e.Fatigue);
+            output.Write(e.Skills.Count);
+            foreach (var s in e.Skills.OrderBy(s => s.Type))
+            {
+                output.Write((int)s.Type);
+                output.Write(s.Level);
+            }
+        }
+        output.Write(game.Tasks.Count);
+        foreach (var t in game.Tasks)
+        {
+            output.Write(t.Id.ToByteArray());
+            output.Write(t.Name);
+            output.Write((int)t.Type);
+            output.Write((int)t.Purpose);
+            output.Write(t.SourceId ?? "");
+            output.Write(t.RequiredProgressHours);
+            output.Write(t.CompletedProgressHours);
+            var prerequisites = game.GetPrerequisites(t);
+            output.Write(prerequisites.Count);
+            foreach (var id in prerequisites) output.Write(id.ToByteArray());
+        }
+        output.Write(game.Features.Count);
+        foreach (var feature in game.Features)
+        {
+            output.Write(feature.Id);
+            output.Write(feature.Benefit);
+            output.Write(feature.TaskIds.Count);
+            foreach (var id in feature.TaskIds) output.Write(id.ToByteArray());
+        }
+
+        var incident = game.Incidents;
+        output.Write(incident.Id ?? "");
+        output.Write(incident.FeatureId ?? "");
+        output.Write(incident.TaskId.ToByteArray());
+        output.Write(incident.StartedWeek);
+        output.Write(incident.Recovered);
+        output.Write(incident.Started);
+        output.Write(incident.WorkedHours);
+        output.Write(incident.Risk);
+        output.Write(game.Customers.Count);
+        output.Write(game.Customers.Satisfaction);
+        output.Write(game.Customers.Inquiries.Count);
+        foreach (var inquiry in game.Customers.Inquiries)
+        {
+            output.Write(inquiry.Id);
+            output.Write(inquiry.TaskId.ToByteArray());
+            output.Write(inquiry.Source);
+            output.Write(inquiry.Topic);
+            output.Write(inquiry.Age);
+            output.Write(inquiry.Resolved);
+        }
+    }
+
+    // 入力側が指定する文字列長は1バイトに限定。週数・行数も上限を先に検証する。
+    private static void WriteId(BinaryWriter output, string id)
+    {
+        byte[] bytes = Utf8.GetBytes(id);
+        output.Write(checked((byte)bytes.Length));
+        output.Write(bytes);
+    }
+
+    private static string ReadId(BinaryReader input) => Utf8.GetString(input.ReadBytes(input.ReadByte()));
+
+    private static int ReadCount(BinaryReader input, int max)
+    {
+        int count = input.ReadInt32();
+        Require(count >= 0 && count <= max);
+        return count;
+    }
+
+    private static void Require(bool condition)
+    {
+        if (!condition) throw new InvalidDataException("セーブデータの参照か操作記録が不正です。");
+    }
+}

@@ -12,7 +12,7 @@ using System.Collections.Generic;
 public class Employee
 {
     /// <summary>名前と独立した、生存期間中変わらない識別子。</summary>
-    public Guid Id { get; } = Guid.NewGuid();
+    public Guid Id { get; }
     private readonly Dictionary<SkillType, Skill> _skills = new Dictionary<SkillType, Skill>();
 
     /// <summary>
@@ -55,7 +55,13 @@ public class Employee
     /// <param name="initialFatigue">初期疲労値(0〜100)。省略時は0。</param>
     /// <exception cref="ArgumentOutOfRangeException">weeklyAvailableHoursが0以下、またはinitialFatigueが範囲外の場合</exception>
     public Employee(string name, int weeklyAvailableHours, IEnumerable<Skill> initialSkills = null, decimal initialFatigue = 0m)
+        : this(Guid.NewGuid(), name, weeklyAvailableHours, initialSkills, initialFatigue) { }
+
+    internal Employee(Guid id, string name, int weeklyAvailableHours,
+        IEnumerable<Skill> initialSkills = null, decimal initialFatigue = 0m)
     {
+        if (id == Guid.Empty) throw new ArgumentException("社員IDが空です。", nameof(id));
+        Id = id;
         if (weeklyAvailableHours <= 0)
         {
             throw new ArgumentOutOfRangeException(

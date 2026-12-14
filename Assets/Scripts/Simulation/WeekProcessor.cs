@@ -56,10 +56,10 @@ internal sealed class WeekProcessor
             decimal calculated = contributions.Sum(c => c.CalculatedProgress);
             var progress = task.PrepareProgress(calculated);
             changes.Add(progress);
-            bool completed = progress.Result.CompletedThisWeek;
+            bool applyEffects = progress.Result.CompletedThisWeek && task.AppliesProductEffects;
             taskResults.Add(new TaskWeekResult(task, contributions, calculated, progress.Result,
-                completed ? task.RequiredProgressHours * productProfile.TechnicalDebtChangePerProgressHour : 0m,
-                completed ? task.RequiredProgressHours * productProfile.QualityChangePerProgressHour : 0m));
+                applyEffects ? task.RequiredProgressHours * productProfile.TechnicalDebtChangePerProgressHour : 0m,
+                applyEffects ? task.RequiredProgressHours * productProfile.QualityChangePerProgressHour : 0m));
         }
 
         var productChange = product.PrepareChanges(taskResults.Sum(t => t.TechnicalDebtChange), taskResults.Sum(t => t.QualityChange));

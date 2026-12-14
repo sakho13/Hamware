@@ -1,0 +1,239 @@
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+/// <summary>ゲームの選択・復元と、プロダクト公開後の運用画面。</summary>
+public sealed partial class HamwareUI
+{
+    private bool _choosing;
+    public string SaveDirectory { get; set; }
+    private string ManualPath => Path.Combine(SaveDirectory, "hamware-manual.sav");
+    private string AutoPath => Path.Combine(SaveDirectory, "hamware-auto.sav");
+
+    private void DrawStart(VisualElement page)
+    {
+        page.AddToClassList("launch");
+        var content = Box("launch-content");
+        page.Add(content);
+        var header = Box("header");
+        header.Add(Text("HAMWARE", "logo"));
+        content.Add(header);
+        content.Add(Text("どんなサービスを育てますか？", "launch-title"));
+        content.Add(Text("2人のチームで毎週の仕事を計画。機能を公開したら、利用者の声や本番障害にも対応しましょう。", "modal-copy"));
+        var choices = Box("choices");
+        var seed = SeedInput(1);
+        foreach (var definition in ProductCatalog.All)
+        {
+            bool business = definition.IsBusiness;
+            var card = Box("choice-card");
+            var heading = Box("choice-heading");
+            heading.Add(Hamster(0, business ? 1 : 0));
+            var name = Box("employee-info");
+            name.Add(Text(business ? "ToB   ／   法人向け" : "ToC   ／   個人向け", "muted"));
+            name.Add(Text(definition.Name, "employee-name"));
+            heading.Add(name);
+            card.Add(heading);
+            card.Add(Text(business
+                ? "CSV取込、権限管理、監査ログを整備。各社からの具体的な要望に応えます。"
+                : "日々の入力を手軽にして、家計の変化をグラフで表示。利用者が増えると質問も増えます。", "choice-copy"));
+            card.Add(ActionButton("このサービスで始める →", "start-" + definition.Id,
+                () => Begin(definition.Id, seed), "primary"));
+            choices.Add(card);
+        }
+        content.Add(choices);
+        var controls = Box("actions");
+        controls.Add(seed);
+        controls.Add(Text("同じシードと同じ操作で出来事を再現できます。", "muted"));
+        content.Add(controls);
+        var resume = Box("actions");
+        resume.Add(Text("続きから", "section-title"));
+        AddLoadButtons(resume);
+        content.Add(resume);
+        var status = Text(_message, "status");
+        status.name = "status";
+        content.Add(status);
+    }
+
+    private static TextField SeedInput(uint value)
+    {
+        var field = new TextField("シード") { name = "seed", value = value.ToString(), maxLength = 10 };
+        field.AddToClassList("seed");
+        return field;
+    }
+
+    private void ConfirmRestart()
+    {
+        var card = Modal("新しいゲームを始めますか？");
+        card.Add(Text("保存していない変更は失われます。自動保存は次の週の確定時に上書きされます。", "modal-copy"));
+        var seed = SeedInput(Game.Seed);
+        card.Add(seed);
+        foreach (var definition in ProductCatalog.All)
+        {
+            bool current = definition.Id == Game.Definition.Id;
+            card.Add(ActionButton(current ? definition.Name + " でやり直す" : definition.Name + " に切り替える",
+                current ? "confirm-restart" : "switch-" + definition.Id, () => Begin(definition.Id, seed),
+                current ? "primary" : null));
+        }
+        card.Add(ActionButton("今のゲームを続ける", "close-modal", CloseModal, "quiet"));
+    }
+
+    private void Begin(string productId, TextField seed)
+    {
+        if (!uint.TryParse(seed.value, out var value) || value == 0)
+        {
+            _message = "シードは 1 ～ 4294967295 の整数で指定してください。";
+            Render();
+            return;
+        }
+        if (!Session.TryStart(productId, value, out _message))
+        {
+            Render();
+            return;
+        }
+        EnterGame("社員を選び、仕事に時間を割り当てましょう。残した時間は休養になります。");
+    }
+
+    private void EnterGame(string message)
+    {
+        _choosing = false;
+        _selected = 0;
+        _scroll = Vector2.zero;
+        _message = message;
+        Render();
+    }
+
+    private void AddLoadButtons(VisualElement parent)
+    {
+        parent.Add(ActionButton("手動分を読込", "load", () => LoadSlot(false), "quiet"));
+        parent.Add(ActionButton("自動分を読込", "load-auto", () => LoadSlot(true), "quiet"));
+    }
+
+    private void LoadSlot(bool automatic)
+    {
+        string slot = automatic ? "自動保存" : "手動保存";
+        void Load()
+        {
+            if (Session.TryLoad(automatic ? AutoPath : ManualPath, out var error))
+                EnterGame(slot + "から再開しました。");
+            else
+            {
+                _message = slot + "から" + error;
+                Render();
+            }
+        }
+        if (_choosing) { Load(); return; }
+        var card = Modal(slot + "から再開しますか？");
+        card.Add(Text("現在の未保存の変更は失われます。", "modal-copy"));
+        card.Add(ActionButton("読み込む", "confirm-load", Load, "primary"));
+        card.Add(ActionButton("計画に戻る", "close-modal", CloseModal, "quiet"));
+    }
+
+    private void SaveManual()
+    {
+        void Save()
+        {
+            RememberTaskScroll();
+            _message = Session.TrySave(ManualPath, out var error)
+                ? $"Week {Game.CurrentWeek} の計画を手動保存しました。"
+                : error;
+            Render();
+        }
+        if (!File.Exists(ManualPath)) { Save(); return; }
+        var card = Modal("前回の手動保存を上書きしますか？");
+        card.Add(ActionButton("上書きする", "confirm-save", Save, "primary"));
+        card.Add(ActionButton("計画に戻る", "close-modal", CloseModal, "quiet"));
+    }
+
+    private void RememberTaskScroll()
+    {
+        _scroll = Root.Q<ScrollView>("tasks").scrollOffset;
+    }
+
+    private void AddWork(TaskType type)
+    {
+        if (Session.TryAddImprovement(type, out _message))
+        {
+            var added = Game.Tasks.Last(t => t.Purpose == TaskPurpose.Improvement && t.Type == type);
+            _message = "「" + added.Name + "」を追加しました。";
+            Render();
+            var list = Root.Q<ScrollView>("tasks");
+            list.schedule.Execute(() => list.ScrollTo(list.Q("row-" + added.Id)));
+        }
+        else Render();
+    }
+
+    private ScrollView Operations()
+    {
+        var view = new ScrollView { name = "operations" };
+        view.AddToClassList("operations");
+        view.Add(Text("サービスの状況", "section-title"));
+        view.Add(Text(PrototypePresentation.Incident(Game.Incidents, Game.Releases.Count != 0),
+            Game.Incidents.Active ? "warning" : "muted"));
+        view.Add(Text("機能の公開", "section-title"));
+        foreach (var feature in Game.Features)
+        {
+            var published = Game.Releases.FirstOrDefault(r => r.FeatureId == feature.Id);
+            var card = Box("feature");
+            card.Add(Text(feature.Name, "feature-title"));
+            if (published != null)
+                card.Add(Text($"Week {published.Week} に公開済み", "small"));
+            else
+            {
+                bool ready = Game.CanRelease(feature.Id, out var reason);
+                card.Add(Text(ready ? "必要な作業が完了しました。" : reason, "small"));
+                var button = ActionButton("公開する", "release-" + feature.Id, () =>
+                {
+                    RememberTaskScroll();
+                    if (Session.TryRelease(feature.Id, out _message))
+                        _message = "「" + feature.Name + "」を公開しました。週を進めると顧客の反応が届きます。";
+                    Render();
+                }, "primary");
+                button.SetEnabled(ready);
+                card.Add(button);
+            }
+            view.Add(card);
+        }
+        view.Add(Text("顧客からの声", "section-title"));
+        DrawCustomers(view, Game.Customers);
+        return view;
+    }
+
+    private static void DrawCustomers(VisualElement view, CustomerState customers)
+    {
+        view.Add(Text(customers.Summary, "muted"));
+        foreach (var inquiry in customers.Inquiries)
+            view.Add(Text(PrototypePresentation.InquiryLine(inquiry), "small"));
+    }
+
+    private void DrawOperationsReport(ScrollView view, WeekResult report)
+    {
+        view.Add(Text("今週の公開と次週の運用", "section-title"));
+        view.Add(Text(report.Releases.Count == 0 ? "新たな公開はありません。" :
+            "公開した機能　" + string.Join("、", report.Releases.Select(r => r.Name)), "report-line"));
+        var releases = Game.Releases.Where(r => r.Week <= report.Week).ToList();
+        if (releases.Count > 0)
+            view.Add(Text("公開履歴　" + string.Join("　／　", releases.Select(r => $"W{r.Week} {r.Name}")), "small"));
+        view.Add(Text(PrototypePresentation.Incident(report.Incidents, releases.Count > 0),
+            report.Incidents.Active ? "warning" : "report-line"));
+        var state = report.Customers;
+        view.Add(Text($"{(Game.Definition.IsBusiness ? "法人顧客" : "利用者")} {state.Count:N0}  ／  満足度 {N(state.Satisfaction)}", "report-line"));
+        DrawCustomers(view, state);
+        view.Add(Text("次週の公開候補と前提作業", "section-title"));
+        // 前週の再表示では今週すでに公開した機能も当時の公開候補として扱う。
+        foreach (var feature in Game.Features.Where(f => releases.All(r => r.FeatureId != f.Id)))
+        {
+            bool publishedLater = Game.Releases.Any(r => r.FeatureId == feature.Id);
+            var ready = Game.CanRelease(feature.Id, out var reason);
+            view.Add(Text(feature.Name + "　／　" + (publishedLater || ready ? "公開可能" : reason), "small"));
+        }
+        if (releases.Count == Game.Features.Count) view.Add(Text("全機能を公開済みです。", "small"));
+        foreach (var task in Game.Tasks.Where(t => !t.IsCompleted && t.Purpose == TaskPurpose.Standard))
+        {
+            var blockers = Game.GetBlockers(task);
+            if (blockers.Count > 0)
+                view.Add(Text($"{task.Name} は割当不可。先に完了する仕事　" + string.Join("、", blockers.Select(b => b.Name)), "small"));
+        }
+        view.Add(Text("プロダクトの変化", "section-title"));
+    }
+}
