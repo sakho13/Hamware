@@ -56,6 +56,64 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Recruitment_CompareInterviewHireAndResumeWithoutDuplicatingStaff()
+    {
+        Click("recruit");
+        Assert.AreEqual(3, _ui.Root.Query(className: "candidate").ToList().Count);
+        _ui.Root.Q<IntegerField>("interview-hours-engineer").value = 9;
+        Click("interview-engineer");
+        StringAssert.Contains("0〜8h", _ui.Root.Q<Label>("recruit-status").text);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        _ui.Root.Q<IntegerField>("interview-hours-engineer").value = 3;
+        Click("interview-engineer");
+        Click("interviewer-" + Game.Employees[1].Id);
+        Assert.AreEqual(5, _ui.Root.Q<IntegerField>("interview-hours-engineer").value);
+        Click("interview-engineer");
+        Click("interview-pm");
+        Assert.AreEqual(16, Game.AllocatedHours);
+        Click("close-recruit");
+        Click("advance");
+        Click("confirm-week");
+        StringAssert.Contains("面談完了", _ui.Root.Q<Label>("recruit-result-engineer").text);
+        Click("continue");
+        Allocate(Game.Employees[0], Game.Tasks[0], 37);
+        Click("recruit");
+        Assert.IsFalse(_ui.Root.Q<Button>("hire-engineer").enabledInHierarchy);
+        StringAssert.Contains("4h", _ui.Root.Q("candidate-engineer").Q<Label>(className: "warning").text);
+        Click("interviewer-" + Game.Employees[1].Id);
+        Click("hire-engineer");
+        Click("cancel-hire-engineer");
+        Assert.AreEqual(2, Game.RemainingHireSlots);
+        Click("hire-engineer");
+        Assert.AreEqual(2, Game.Employees.Count);
+        Assert.AreEqual("41 / 80 h", _ui.Root.Q<Label>(className: "metric-value").text);
+        StringAssert.Contains("残り1枠", _ui.Root.Q<Button>("recruit").text);
+        yield return Capture("recruitment.png");
+        yield return Capture("recruitment-1280x720.png", 1280, 720);
+        Click("hire-pm");
+        StringAssert.Contains("採用枠", _ui.Root.Q("candidate-cs").Q<Label>(className: "warning").text);
+        Click("close-recruit");
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(35, Game.AvailableHours);
+        Click("advance");
+        Click("confirm-week");
+        StringAssert.Contains("Week 3", _ui.Root.Q<Label>("recruit-result-engineer").text);
+        yield return Capture("recruitment-report.png");
+        Click("continue");
+        Click("load-auto");
+        Click("confirm-load");
+        Click("continue");
+        Assert.AreEqual(4, Game.Employees.Count);
+        Assert.AreEqual(160, Game.TotalWeeklyHours);
+        var starter = Game.Employees[2];
+        Allocate(starter, Game.Tasks[1], 10);
+        Assert.AreEqual(30, starter.AvailableHours);
+        yield return Capture("recruitment-team.png", 1280, 720);
+    }
+
+    [UnityTest]
     public IEnumerator PracticeAppearsOnReportAndCardOnceAfterReload()
     {
         var task = Game.Tasks[1];

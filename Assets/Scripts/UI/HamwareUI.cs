@@ -124,6 +124,11 @@ public sealed partial class HamwareUI : MonoBehaviour
         for (int i = 0; i < Game.Employees.Count; i++) AddEmployee(team, i);
         team.Add(Text(PrototypePresentation.RestHint(Game.Employees[_selected].WeeklyAvailableHours), "tip"));
         workspace.Add(team);
+        if (_selected > 0)
+        {
+            var selectedCard = team.Q("employee-" + Game.Employees[_selected].Id);
+            team.schedule.Execute(() => team.ScrollTo(selectedCard));
+        }
         var backlog = Box("backlog");
         var title = Text($"{Game.Employees[_selected].Name}の工数を配分", "section-title");
         title.name = "allocation-title";
@@ -132,6 +137,11 @@ public sealed partial class HamwareUI : MonoBehaviour
         var improvements = Box("actions");
         improvements.Add(ActionButton("＋ テストを追加", "add-testing", () => AddWork(TaskType.Testing)));
         improvements.Add(ActionButton("＋ 設計改善を追加", "add-architecture", () => AddWork(TaskType.Architecture)));
+        improvements.Add(ActionButton($"採用  残り{Game.RemainingHireSlots}枠", "recruit", () =>
+        {
+            RememberTaskScroll();
+            ShowRecruitment();
+        }, "recruit-button"));
         backlog.Add(improvements);
         var scroll = new ScrollView { name = "tasks" };
         scroll.AddToClassList("tasks");
@@ -183,7 +193,8 @@ public sealed partial class HamwareUI : MonoBehaviour
         var card = ActionButton("", "employee-" + employee.Id, () => { RememberTaskScroll(); _selected = index; Render(); }, "employee-card");
         if (index == _selected) card.AddToClassList("selected");
         var top = Box("employee-top");
-        top.Add(Hamster(employee.Fatigue, index));
+        int candidateIndex = Game.Candidates.ToList().FindIndex(c => c.EmployeeId == employee.Id);
+        top.Add(Hamster(employee.Fatigue, candidateIndex < 0 ? index : candidateIndex + 2));
         var info = Box("employee-info");
         info.Add(Text(employee.Name, "employee-name"));
         info.Add(Text($"残り {employee.AvailableHours} / {employee.WeeklyAvailableHours} h", "employee-hours"));
@@ -207,6 +218,9 @@ public sealed partial class HamwareUI : MonoBehaviour
     {
         var hamster = Box("hamster");
         if (variant == 1) hamster.AddToClassList("gray");
+        if (variant == 2) hamster.AddToClassList("chestnut");
+        if (variant == 3) hamster.AddToClassList("cream");
+        if (variant == 4) hamster.AddToClassList("silver");
         if (fatigue >= PrototypePresentation.SleepyFaceThreshold) hamster.AddToClassList("sleepy");
         foreach (string css in new[] { "ear-left", "ear-right", "face", "cheek-left", "cheek-right", "eye-left", "eye-right" })
             hamster.Add(Box(css));
@@ -282,6 +296,8 @@ public sealed partial class HamwareUI : MonoBehaviour
         if (Session.IsShowingReport) return;
         var card = Modal($"Week {Game.CurrentWeek} を確定しますか？");
         card.Add(Text($"割当 {Game.AllocatedHours}h ／ 未割当 {Game.AvailableHours}h\n未割当の時間は休養になります。確定後、この週の割当は変更できません。", "modal-copy"));
+        foreach (var candidate in Game.Candidates.Where(c => Game.HiringOwner(c.Id) != null))
+            card.Add(Text($"{candidate.Name} が翌週から加入します。", "growth-note"));
         card.Add(ActionButton("この計画で1週間進める", "confirm-week", () =>
         {
             try
@@ -312,6 +328,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         var scroll = new ScrollView { name = "report-content" };
         scroll.Add(Text($"実勤務 {report.WorkedHours}h    →    反映した進捗 {N(report.AppliedProgress)}h相当", "report-summary"));
         if (continueRequired) scroll.Add(Text(_message, "small"));
+        DrawRecruitmentReport(scroll, report);
         DrawOperationsReport(scroll, report);
         var p = report.Product;
         scroll.Add(Text($"技術的負債  {N(p.TechnicalDebtBefore)} → {N(p.TechnicalDebtAfter)}    ／    品質  {N(p.QualityBefore)} → {N(p.QualityAfter)}", "report-metrics"));
@@ -328,10 +345,12 @@ public sealed partial class HamwareUI : MonoBehaviour
                 scroll.Add(Text(PrototypePresentation.GrowthSources(gain), "small"));
             }
         }
-        scroll.Add(Text("進んだ仕事", "section-title"));
+        if (report.Tasks.Count == 0 || report.Tasks.Any(t => t.Purpose != TaskPurpose.Interview && t.Purpose != TaskPurpose.Hiring))
+            scroll.Add(Text("進んだ仕事", "section-title"));
         if (report.Tasks.Count == 0) scroll.Add(Text("今週は休養。仕事の進捗・品質・負債は変わりません。", "report-line"));
         foreach (var task in report.Tasks)
         {
+            if (task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring) continue;
             scroll.Add(Text($"{(task.CompletedThisWeek ? "[完了] " : "")}{task.Name}  ·  {N(task.ProgressBefore)} → {N(task.ProgressAfter)} / {task.RequiredProgress} h相当", "report-line"));
             foreach (var c in task.Contributions)
                 scroll.Add(Text($"  {c.EmployeeName}：{c.WorkedHours}h × スキル{N(c.SkillMultiplier)} × 疲労{N(c.FatigueMultiplier)} × 負債{N(c.DebtMultiplier)} = {N(c.CalculatedProgress)}h相当", "small"));

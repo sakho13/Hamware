@@ -63,7 +63,7 @@ public sealed class WorkContribution
     public decimal FatigueMultiplier { get; }
     public decimal DebtMultiplier { get; }
     public decimal CalculatedProgress { get; }
-    internal WorkContribution(Employee employee, TaskSkillProfile profile, int hours, decimal debtMultiplier)
+    internal WorkContribution(Employee employee, TaskSkillProfile profile, int hours, decimal debtMultiplier, bool fixedTime = false)
     {
         if (employee == null) throw new ArgumentNullException(nameof(employee));
         if (hours < 0) throw new ArgumentOutOfRangeException(nameof(hours));
@@ -71,6 +71,13 @@ public sealed class WorkContribution
         EmployeeId = employee.Id;
         EmployeeName = employee.Name;
         WorkedHours = hours;
+        // 面談と採用手続きは実時間で終了する。担当者の疲労と経験値は通常どおり計算する。
+        if (fixedTime)
+        {
+            SkillMultiplier = FatigueMultiplier = DebtMultiplier = 1m;
+            CalculatedProgress = hours;
+            return;
+        }
         SkillMultiplier = calculator.CalculateSkillMultiplier(employee, profile);
         FatigueMultiplier = FatigueCalculator.CalculateProductivityMultiplier(employee.Fatigue);
         DebtMultiplier = debtMultiplier;

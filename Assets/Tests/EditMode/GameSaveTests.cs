@@ -64,6 +64,76 @@ public class GameSaveTests
         }
     }
 
+    [Test]
+    public void R09SaveRetainsGrowthAndUnfinishedPlanBeforeFirstInterview()
+    {
+        // PR #37 のv2。業務サービスで第1週に15h勤務、第2週に13h割り当てて手動保存。
+        const string compressed =
+            "H4sIAEtoIGsC//MI9w1mYmBg4EgqLc7MSy0u3sIO5IFEGBkQgBGKmcA89i0gLiNcDYTPj6aeCU09E5p6XiABsgxZHwh4o/GZ" +
+            "sNjN+bi5/3HzgudTNmgAuRoMmIAVqosFqpMZCcPE2KB8dJCJwmNkkEPjowN+AvK0BkzYQ+fp9rmgkJHGEToM0JBgRAopFqgc" +
+            "CzR0mBiGPmBD8iMshHicg8Oe9k97sW+PY4AnPMIMgFiAdQo3Qi87SgqE6RaFaH3cPP1x85rHzZMfNy993LyHAdkYbIAZzRiJ" +
+            "l80rnu/d9LRj6ePGdc9WrHw5c8KLFWtfrOiAxQ5DABZTGLF4hwWNLw0x7XFz4+Om5Y+bmx83rQda8XTd/BeLWxkJGY7uTFZ0" +
+            "3z+fvfjZ/N2Pm9c+btoANPbFihkvezYxETIW3Y1s6G5GM/bZkjnPtyx6PmX3y7mL4AY54En9+NwMzvnJxWXIahnxlE2sRfk5" +
+            "qcXMSGUHvuBmTSxNySyBlVGsBDxKavp1wyJ2cIJoUKzFzraLp/7/Ppm38lJ7kPKHJ+cqFk3g7598kXmhCQDSrA8m1gUAAA==";
+        Directory.CreateDirectory(Path.GetDirectoryName(_slot));
+        using (var gz = new System.IO.Compression.GZipStream(new MemoryStream(Convert.FromBase64String(compressed)),
+            System.IO.Compression.CompressionMode.Decompress))
+        using (var file = File.Create(_slot)) gz.CopyTo(file);
+        Assert.IsTrue(GameSave.TryRead(_slot, out var game, out var report, out var error), error);
+        Assert.IsFalse(report);
+        Assert.AreEqual(2, game.CurrentWeek);
+        Assert.AreEqual(13, game.AllocatedHours);
+        Assert.AreEqual(15m, game.LastWeekResult.Employees.SelectMany(e => e.Growth).Sum(g => g.Earned));
+        Assert.AreEqual(2, game.RemainingHireSlots);
+        Assert.IsTrue(game.TrySetInterviewHours(game.Employees[0], "pm", 8, out _));
+        var restored = RoundTrip(game, false);
+        restored.AdvanceWeek();
+        Assert.IsTrue(restored.Candidates.Single(c => c.Id == "pm").Interviewed);
+        Assert.AreEqual(21, restored.LastWeekResult.WorkedHours);
+    }
+
+    [TestCase("household")]
+    [TestCase("business")]
+    public void InterviewReservationAndJoiningAreRestoredExactlyOnce(string product)
+    {
+        var g = ProductCatalog.Create(product, 12345);
+        Assert.IsTrue(g.TrySetInterviewHours(g.Employees[0], "cs", 3, out _));
+        g.AdvanceWeek();
+        g = RoundTrip(g, true);
+        Assert.AreEqual(3, g.Candidates.Last().InterviewedHours);
+        Assert.IsTrue(g.TrySetInterviewHours(g.Employees[1], "cs", 5, out _));
+        Assert.IsTrue(g.TrySetInterviewHours(g.Employees[0], "pm", 8, out _));
+        g = RoundTrip(g, false);
+        Assert.AreEqual(5, g.PlannedInterviewHours("cs", g.Employees[1]));
+        g.AdvanceWeek();
+        Assert.IsTrue(g.TryHire(g.Employees[1], "cs", out _));
+        Assert.IsTrue(g.TryHire(g.Employees[0], "pm", out _));
+        var control = g;
+        g = RoundTrip(g, false);
+        Assert.AreSame(g.Employees[1], g.HiringOwner("cs"));
+        Assert.AreEqual(2, g.Employees.Count);
+        Assert.AreEqual(72, g.AvailableHours);
+        Assert.AreEqual(0, g.RemainingHireSlots);
+        control.AdvanceWeek();
+        g.AdvanceWeek();
+        g = RoundTrip(RoundTrip(g, true), true);
+        Assert.AreEqual(4, g.Employees.Count);
+        Assert.AreEqual(160, g.AvailableHours);
+        Assert.AreEqual(2, g.Candidates.Count(c => c.Joined));
+        Assert.AreEqual(2, g.LastWeekResult.Tasks.Count(t => t.Purpose == TaskPurpose.Hiring));
+        CollectionAssert.AreEqual(control.Employees.Select(e => e.Id), g.Employees.Select(e => e.Id));
+        foreach (var game in new[] { g, control })
+        {
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[3], game.Tasks[0], 17));
+            game.AdvanceWeek();
+        }
+        g = RoundTrip(g, true);
+        Assert.AreEqual(control.RandomState, g.RandomState);
+        Assert.AreEqual(control.Tasks[0].CompletedProgressHours, g.Tasks[0].CompletedProgressHours);
+        Assert.AreEqual(control.Employees[3].GetExperience(SkillType.Backend), g.Employees[3].GetExperience(SkillType.Backend));
+        Assert.AreEqual(4, g.Employees.Count);
+    }
+
     [SetUp]
     public void Setup()
     {
@@ -201,6 +271,7 @@ public class GameSaveTests
 
     [TestCase("version")]
     [TestCase("checkpoint")]
+    [TestCase("recruitment")]
     [TestCase("employee")]
     [TestCase("duplicate")]
     [TestCase("count")]
@@ -214,11 +285,12 @@ public class GameSaveTests
         var data = File.ReadAllBytes(_slot);
         const int checksumLength = 32;
         const int pairBytes = 16 + 16 + 4;
-        // v2の先頭は識別子、版、シナリオID、seed、画面、週、成長開始週、公開・改善・割当の件数。
+        // v3の先頭は識別子、版、シナリオID、seed、画面、週、成長開始週、公開・改善・割当の件数。
         int pair = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4 + 4 + 4;
         switch (problem)
         {
             case "version": data[4]++; break;
+            case "recruitment": data[data.Length - checksumLength - 1] ^= 1; break;
             case "checkpoint": data[pair + pairBytes * 2] ^= 1; break;
             case "employee": Array.Clear(data, pair, 16); break;
             case "duplicate": Array.Copy(data, pair, data, pair + pairBytes, 16); break;
