@@ -71,6 +71,17 @@ public class CampaignTests
         Assert.AreEqual(expected.Customers.Satisfaction, actual.Customers.Satisfaction);
         CollectionAssert.AreEqual(expected.Employees.Select(e => (e.Id, e.AvailableHours, e.Fatigue)),
             actual.Employees.Select(e => (e.Id, e.AvailableHours, e.Fatigue)));
+        foreach (var employee in expected.Employees)
+        {
+            var restored = actual.Employees.Single(e => e.Id == employee.Id);
+            foreach (SkillType type in System.Enum.GetValues(typeof(SkillType)))
+            {
+                employee.TryGetSkill(type, out var skill);
+                restored.TryGetSkill(type, out var copy);
+                Assert.AreEqual(skill?.Level, copy?.Level);
+                Assert.AreEqual(employee.GetExperience(type), restored.GetExperience(type));
+            }
+        }
         CollectionAssert.AreEqual(expected.Tasks.Select(t => (t.Id, t.Purpose, t.SourceId, t.CompletedProgressHours)),
             actual.Tasks.Select(t => (t.Id, t.Purpose, t.SourceId, t.CompletedProgressHours)));
         CollectionAssert.AreEqual(expected.Releases.Select(r => (r.FeatureId, r.Week)),

@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// M2の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1（M2）およびv2（実務経験）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 1;
+    private const int Version = 2;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -54,15 +54,26 @@ internal static class CampaignJournal
         using var stream = new MemoryStream(data, false);
         using var input = new BinaryReader(stream, Utf8);
         Require(input.ReadInt32() == Magic);
-        if (input.ReadInt32() != Version) throw new InvalidDataException("未対応の保存バージョンです。");
+        int version = input.ReadInt32();
+        if (version != 1 && version != Version) throw new InvalidDataException("未対応の保存バージョンです。");
         string id = ReadId(input);
         Require(ProductCatalog.All.Any(p => p.Id == id));
         uint seed = input.ReadUInt32();
         reportOpen = input.ReadBoolean();
         int currentWeek = ReadCount(input, MaxWeeks);
         Require(currentWeek >= 1 && (!reportOpen || currentWeek > 1));
-        if (prefix == null) prefix = new Prefix(ProductCatalog.Create(id, seed));
-        else stream.Position = prefix.Offset;
+        int growthStart = version == 1 ? currentWeek : ReadCount(input, currentWeek);
+        Require(growthStart >= 1);
+        if (prefix == null)
+        {
+            prefix = new Prefix(ProductCatalog.Create(id, seed));
+            prefix.Game.SetGrowthStartForReplay(growthStart);
+        }
+        else
+        {
+            Require(prefix.Game.GrowthStartWeek == growthStart);
+            stream.Position = prefix.Offset;
+        }
 
         var game = prefix.Game;
         while (game.CurrentWeek < currentWeek)
@@ -74,7 +85,7 @@ internal static class CampaignJournal
         ReadPlan(input, game);
         Require(!reportOpen || NoPlanningActions(game));
         // 操作列も再生成するので、重複・余剰データ・非正規表現も拒否する。
-        if (!data.SequenceEqual(Encode(game, reportOpen)))
+        if (!data.SequenceEqual(Encode(game, reportOpen, version)))
             throw new InvalidDataException("保存内容と週次計算の結果が一致しません。");
         return prefix;
     }
@@ -101,16 +112,17 @@ internal static class CampaignJournal
         }
     }
 
-    private static byte[] Encode(GameSimulation game, bool reportOpen)
+    private static byte[] Encode(GameSimulation game, bool reportOpen, int version = Version)
     {
         using var stream = new MemoryStream();
         using var output = new BinaryWriter(stream, Utf8);
         output.Write(Magic);
-        output.Write(Version);
+        output.Write(version);
         WriteId(output, game.Definition.Id);
         output.Write(game.Seed);
         output.Write(reportOpen);
         output.Write(game.CurrentWeek);
+        if (version >= 2) output.Write(game.GrowthStartWeek);
 
         var releases = game.Releases.ToLookup(r => r.Week);
         var improvements = game.Improvements.ToLookup(i => i.Week);
@@ -137,7 +149,7 @@ internal static class CampaignJournal
             }
         }
 
-        WriteCheckpoint(output, game);
+        WriteCheckpoint(output, game, version);
         output.Flush();
         return stream.ToArray();
     }
@@ -150,7 +162,7 @@ internal static class CampaignJournal
     }
 
     // チェックポイントは照合専用。ファイル由来の値をドメインのフィールドへ直接代入しない。
-    private static void WriteCheckpoint(BinaryWriter output, GameSimulation game)
+    private static void WriteCheckpoint(BinaryWriter output, GameSimulation game, int version)
     {
         output.Write(game.RandomState);
         output.Write(game.Product.TechnicalDebt);
@@ -168,6 +180,12 @@ internal static class CampaignJournal
             {
                 output.Write((int)s.Type);
                 output.Write(s.Level);
+            }
+            if (version >= 2)
+            {
+                // 未習得で経験だけを持つものも含め、列挙値の順で照合する。
+                foreach (SkillType type in Enum.GetValues(typeof(SkillType)))
+                    output.Write(e.GetExperience(type));
             }
         }
         output.Write(game.Tasks.Count);

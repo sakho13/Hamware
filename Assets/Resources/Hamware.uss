@@ -26,7 +26,7 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .employee-info { flex-grow: 1; margin-left: 9px; }
 .employee-name { font-size: 24px; -unity-font-style: bold; }
 .employee-hours { font-size: 18px; margin-top: 5px; margin-bottom: 6px; }
-.skills { font-size: 13px; color: rgb(91, 112, 93); margin-top: 10px; }
+.skills { font-size: 14px; color: rgb(62, 79, 65); margin-top: 10px; white-space: normal; }
 .tip { margin-top: 18px; padding: 14px; background-color: rgb(234, 235, 221); border-radius: 12px; font-size: 15px; color: rgb(94, 109, 94); }
 .tasks { flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 10px; }
 .task-card { background-color: rgb(255, 254, 249); border-radius: 14px; padding: 14px 18px; margin: 0 10px 12px 0; }
@@ -96,3 +96,5 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .warning { color: rgb(145,62,35); background-color: rgb(252,236,216); font-size: 15px; margin-top: 6px; border-radius: 7px; padding: 8px; }
 .urgent { border-color: rgb(191,100,61); border-width: 2px; }
 .urgent .badge { color: rgb(145,62,35); background-color: rgb(252,236,216); }
+.growth-note { font-size: 15px; color: rgb(36, 95, 64); margin-top: 8px; white-space: normal; }
+.employee-card .small { white-space: normal; }

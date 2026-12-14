@@ -121,11 +121,13 @@ public class IncidentRulesTests
         decimal fatigue = employee.Fatigue;
         int remaining = employee.AvailableHours;
         int allocated = game.GetAllocatedHours(employee, test);
+        decimal xp = employee.GetExperience(SkillType.Testing);
         // 2回目は障害タスクの準備後、顧客の抽選で失敗させる。
         int draws = 0;
         game.DrawOverride = () => ++draws == failingDraw ? throw new InvalidOperationException("抽選失敗") : 0m;
         Assert.Throws<InvalidOperationException>(() => game.AdvanceWeek());
         Assert.AreEqual(failingDraw, draws);
+        Assert.AreEqual(xp, employee.GetExperience(SkillType.Testing));
 
         Assert.AreEqual(week, game.CurrentWeek);
         Assert.AreEqual(week - 1, game.History.Count);

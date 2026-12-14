@@ -14,3 +14,7 @@ WeekProcessorはGameSimulationから呼ばれる内部の週次プロセッサ�
 GameSimulationはPrepareとCommitの間にWeekResultを確保する。入力検証や計算・レポート構築の失敗で一部の状態だけを更新しない。内部のProcessは従来どおりタスクとプロダクトのみを処理する呼出しで、社員の勤務時間・疲労を更新しない。
 
 補正式・係数・週次順序は[ProductHealth](./ProductHealth.md)、変更結果の契約は[PlanningAndReports](./PlanningAndReports.md)を参照。表示用の丸めは加えない。
+
+## 週末の成長
+
+全タスクを週初の能力で計算した後、社員ごとに各業務の勤務記録から[成長](Skill.md)を準備する。抽選や検証の失敗時に経験値だけが加算されることはない。確定したレベルは翌週から有効。旧形式のセーブを再生するときは成長開始週より前の経験値を付与しない。

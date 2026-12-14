@@ -13,7 +13,13 @@ public class Employee
 {
     /// <summary>名前と独立した、生存期間中変わらない識別子。</summary>
     public Guid Id { get; }
-    private readonly Dictionary<SkillType, Skill> _skills = new Dictionary<SkillType, Skill>();
+    private Dictionary<SkillType, Skill> _skills = new Dictionary<SkillType, Skill>();
+    private Dictionary<SkillType, decimal> _experience = new Dictionary<SkillType, decimal>();
+    private long _skillRevision;
+
+    /// <summary>次のレベルに向けて蓄積した経験値。未習得でも保持する。</summary>
+    public decimal GetExperience(SkillType type)
+        => _experience.TryGetValue(type, out var points) ? points : 0m;
 
     /// <summary>
     /// 社員名
@@ -130,17 +136,36 @@ public class Employee
     }
 
     /// <summary>社員自身が疲労と勤務時間の変更を計算し、確定に使う結果を用意する。</summary>
-    internal PreparedChange<EmployeeWeekResult> PrepareWeekCompletion()
+    internal PreparedChange<EmployeeWeekResult> PrepareWeekCompletion(
+        IReadOnlyList<TaskWeekResult> work = null)
     {
         int availableBefore = AvailableHours;
         decimal fatigueBefore = Fatigue;
         int workedHours = WeeklyAvailableHours - availableBefore;
         decimal fatigueAfter = FatigueCalculator.CalculateNextFatigue(fatigueBefore, workedHours, WeeklyAvailableHours);
-        var result = new EmployeeWeekResult(Id, Name, workedHours, fatigueBefore, fatigueAfter);
+        long revision = _skillRevision;
+        var growth = work == null ? Array.Empty<SkillGrowth>() : SkillGrowth.Calculate(this, work);
+        var skills = _skills;
+        var experience = _experience;
+        if (growth.Count > 0)
+        {
+            skills = new Dictionary<SkillType, Skill>(_skills);
+            experience = new Dictionary<SkillType, decimal>(_experience);
+            foreach (var gain in growth)
+            {
+                if (gain.LeveledUp) skills[gain.Type] = new Skill(gain.Type, gain.LevelAfter.Value);
+                if (gain.ExperienceAfter > 0m) experience[gain.Type] = gain.ExperienceAfter;
+                else experience.Remove(gain.Type);
+            }
+        }
+        var result = new EmployeeWeekResult(Id, Name, workedHours, fatigueBefore, fatigueAfter, growth);
         return new PreparedChange<EmployeeWeekResult>(result,
-            () => AvailableHours == availableBefore && Fatigue == fatigueBefore,
+            () => AvailableHours == availableBefore && Fatigue == fatigueBefore && _skillRevision == revision,
             () =>
             {
+                _skills = skills;
+                _experience = experience;
+                if (growth.Count > 0) _skillRevision++;
                 Fatigue = result.FatigueAfter;
                 ResetWeeklyHours();
             });
@@ -149,8 +174,7 @@ public class Employee
     /// <summary>
     /// 基本スキルを追加する。
     /// 同一SkillTypeのスキルが既に存在する場合はレベルを上書き更新する(upsert)。
-    /// 将来的なスキル成長(レベルアップ)は、このメソッドで新しいレベルのSkillを
-    /// 再登録することで表現する想定(成長処理自体は本メソッドの対象外)。
+    /// 明示的なレベル変更では、その種類の経験値をリセットする。同じレベルの再登録では維持する。
     /// skillがnullの場合は何もしない。
     /// </summary>
     public void AddSkill(Skill skill)
@@ -160,7 +184,10 @@ public class Employee
             return;
         }
 
+        if (!_skills.TryGetValue(skill.Type, out var previous) || previous.Level != skill.Level)
+            _experience.Remove(skill.Type);
         _skills[skill.Type] = skill;
+        _skillRevision++;
     }
 
     /// <summary>

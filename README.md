@@ -2,7 +2,7 @@
 
 かわいいハムスターたちが、実在する技術を使って、毎週発生する仕様変更・問い合わせ・障害などに対応しながらプロダクトを育てる開発現場シミュレーションゲーム。
 
-M2では、ハムスター社員2名に毎週の仕事を割り当て、機能の公開後も障害対応・問い合わせ・品質改善を続けられる。1ターンは1週間。24週は試験区間で、クリア条件は設けていない。
+ハムスター社員2名に毎週の仕事を割り当て、機能の公開後も障害対応・問い合わせ・品質改善を続けられる。業務を任せると、社員の関連スキルが週末に成長する。1ターンは1週間。24週は試験区間で、クリア条件は設けていない。
 
 ## 試作版を遊ぶ
 
@@ -22,8 +22,9 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [品質と本番障害](Assets/Docs/Domains/Incidents.md) | [#21](https://github.com/sakho13/Hamware/issues/21) |
 | [問い合わせ・FAQ・満足度](Assets/Docs/Domains/Customers.md) | [#22](https://github.com/sakho13/Hamware/issues/22) |
 | [保存と復元](Assets/Docs/Domains/GameSave.md)・[継続プレイ検証](Assets/Docs/Domains/CampaignTests.md) | [#23](https://github.com/sakho13/Hamware/issues/23) |
+| [実務による基本スキルの成長](Assets/Docs/Domains/Skill.md) | [#24](https://github.com/sakho13/Hamware/issues/24) |
 
-保存形式v1は両シナリオの画面操作に対応する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v2は両シナリオの画面操作とスキル成長に対応する。M2のv1も読み込める。過去の結果は保持し、再開した計画週から経験値を付ける。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 開発の進め方
 
@@ -76,7 +77,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | `SkillType` | 基本スキルの種類を表すenum(Frontend / Backend / Database / Infrastructure / Testing / Security / Architecture / Planning / Management / Communication / Sales / CustomerSupport) |
 | `FatigueCalculator` | 稼働率による疲労増減と疲労による生産性倍率を返す、副作用のない計算クラス |
 
-`Employee.AddSkill`は同一`SkillType`のスキルを上書き更新(upsert)する。将来的なスキル成長(レベルアップ)は、より高いレベルの`Skill`を再登録することで表現する想定(成長処理自体は未実装)。
+`Employee.AddSkill`は同一`SkillType`のスキルを上書き更新(upsert)する。同一レベルなら経験値を保ち、明示的なレベル変更ではその種類の経験値をリセットする。
 
 ### Simulation
 
@@ -99,6 +100,12 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | `ProductState` | プロダクト全体の技術的負債と品質を保持し、初期値検証・増減時の上下限制御を行う |
 | `ProductHealthCalculator` | 技術的負債から進捗倍率を返す、副作用のない計算クラス |
 
+### 実務による成長（R09、Issue #24）
+
+- 週末に実勤務1hにつき1 XPを業務の関連スキルへ重みどおりに配分する。例えばバックエンド開発10hならBackendに7、Databaseに2、Testingに1。疲労や技術的負債が増えても、同じ実勤務で得る経験は変わらない。
+- 未習得から順に40、80、120、160、200 XPで次のレベルへ進む。余りは引き継ぎ、Lv5では超過分を破棄する。全業務の生産性に新レベルを使うのは翌週から。社員カードと週報で成長の内訳を確認できる。
+- 調整箇所は `SkillGrowth.Threshold` と既存の `TaskSkillProfiles`。詳細は[成長規則](Assets/Docs/Domains/Skill.md)と[保存形式](Assets/Docs/Domains/GameSave.md)を参照。採用、研修、職種別の上限、個別技術、スキルツリーは対象外。
+
 ### 基本スキルによる生産性
 
 `DevelopmentTask`の生成時にはタスク種別が必須となる。
@@ -119,7 +126,7 @@ var task = new DevelopmentTask("API実装", 40, TaskType.BackendImplementation);
 
 - 社員は勤務の稼働率に応じて疲労が蓄積・回復し、疲労が高いほど進捗が下がる。基本スキル自体の値は変えない。
 - 全タスクの進捗反映後に疲労を更新し、当週の負荷は翌週から効く。無割当の社員も回復する。
-- 疲労の値域・増減式・数値例・精度と調整方法は[Fatigue](Assets/Docs/Domains/Fatigue.md)を参照。残業、休暇、スキル成長は対象外。
+- 疲労の値域・増減式・数値例・精度と調整方法は[Fatigue](Assets/Docs/Domains/Fatigue.md)を参照。残業、休暇は対象外。
 
 ### 技術的負債と品質
 
