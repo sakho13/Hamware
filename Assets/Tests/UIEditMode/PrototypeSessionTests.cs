@@ -6,6 +6,27 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void ReportBlocksInterviewsHiringAndCancellation()
+    {
+        var g = ProductCatalog.Create("household");
+        var session = new PrototypeSession(g);
+        var e = g.Employees[0];
+        Assert.IsTrue(session.TrySetInterviewHours(e, "engineer", 8, out _));
+        Assert.IsTrue(session.TryAdvanceWeek());
+        Assert.IsFalse(session.TrySetInterviewHours(e, "pm", 8, out var reason));
+        StringAssert.Contains("週報", reason);
+        Assert.IsFalse(session.TryHire(e, "engineer", out reason));
+        StringAssert.Contains("週報", reason);
+        Assert.IsFalse(session.TryCancelHire("engineer", out reason));
+        StringAssert.Contains("週報", reason);
+        Assert.AreEqual(80, g.AvailableHours);
+        session.ContinuePlanning();
+        Assert.IsTrue(session.TryHire(e, "engineer", out _));
+        Assert.IsTrue(session.TryCancelHire("engineer", out _));
+        Assert.AreEqual(80, g.AvailableHours);
+    }
+
+    [Test]
     public void GrowthTextShowsPracticeBeforeUnlockAndTheNextThreshold()
     {
         var game = ProductCatalog.Create("household", 1972);

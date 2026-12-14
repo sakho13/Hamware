@@ -2,7 +2,7 @@
 
 かわいいハムスターたちが、実在する技術を使って、毎週発生する仕様変更・問い合わせ・障害などに対応しながらプロダクトを育てる開発現場シミュレーションゲーム。
 
-ハムスター社員2名に毎週の仕事を割り当て、機能の公開後も障害対応・問い合わせ・品質改善を続けられる。業務を任せると、社員の関連スキルが週末に成長する。1ターンは1週間。24週は試験区間で、クリア条件は設けていない。
+ハムスター社員2名でスタートし、最大4名まで採用できる。毎週の仕事を割り当て、機能の公開後も障害対応・問い合わせ・品質改善を続けられる。業務を任せると、社員の関連スキルが週末に成長する。1ターンは1週間。24週は試験区間で、クリア条件は設けていない。
 
 ## 試作版を遊ぶ
 
@@ -23,8 +23,9 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [問い合わせ・FAQ・満足度](Assets/Docs/Domains/Customers.md) | [#22](https://github.com/sakho13/Hamware/issues/22) |
 | [保存と復元](Assets/Docs/Domains/GameSave.md)・[継続プレイ検証](Assets/Docs/Domains/CampaignTests.md) | [#23](https://github.com/sakho13/Hamware/issues/23) |
 | [実務による基本スキルの成長](Assets/Docs/Domains/Skill.md) | [#24](https://github.com/sakho13/Hamware/issues/24) |
+| [候補比較・面談・採用](Assets/Docs/Domains/Recruitment.md) | [#25](https://github.com/sakho13/Hamware/issues/25) |
 
-保存形式v2は両シナリオの画面操作とスキル成長に対応する。M2のv1も読み込める。過去の結果は保持し、再開した計画週から経験値を付ける。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v3は両シナリオでスキル成長と採用に対応する。M2のv1とR09のv2も読み込める。v1の経験値は再開した計画週から付与し、v2の経験値は引き継ぐ。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 開発の進め方
 
@@ -39,7 +40,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 
 `Employee`や`DevelopmentTask`のような各ドメインオブジェクトは、自分自身の状態を自分で管理する。
 
-- `Employee`は自分の週あたり残り利用可能工数(`AvailableHours`)を持つ。公開の工数消費・返却は`GameSimulation.TryAllocateHours` / `TrySetAllocatedHours`経由に限定する。リセットは社員の週末処理内からのみ行う
+- `Employee`は自分の週あたり残り利用可能工数(`AvailableHours`)を持つ。通常業務の工数は`GameSimulation.TryAllocateHours` / `TrySetAllocatedHours`で管理する。採用活動は専用操作で検証し、同じ割当処理を使う。リセットは社員の週末処理内からのみ行う
 - `Employee`は自分が保有する基本スキル(`Skill`の集合)も自分で管理する(`AddSkill`)
 - `Employee`は疲労(`Fatigue`)を保持し、週末に消費勤務時間から疲労更新と勤務時間のリセットを行う(`CompleteWeek`)
 - `DevelopmentTask`は自分の補正後の累積進捗工数(`CompletedProgressHours`)を自分で持つ
@@ -72,7 +73,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 
 | クラス | 役割 |
 |---|---|
-| `Employee` | 社員。名前・週あたり利用可能工数・保有スキル・疲労を持つ。職種は固定属性としては持たない(将来的な採用テンプレート/表示ラベルとして別概念で扱う想定) |
+| `Employee` | 社員。名前・週あたり利用可能工数・保有スキル・疲労を持つ。職種は固定属性としては持たない。採用時の表示ラベルは候補者側で管理する |
 | `Skill` | 基本スキルを表す値オブジェクト。種類(`SkillType`)とレベル(1〜5)を持ち、生成後は不変 |
 | `SkillType` | 基本スキルの種類を表すenum(Frontend / Backend / Database / Infrastructure / Testing / Security / Architecture / Planning / Management / Communication / Sales / CustomerSupport) |
 | `FatigueCalculator` | 稼働率による疲労増減と疲労による生産性倍率を返す、副作用のない計算クラス |
@@ -100,11 +101,17 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | `ProductState` | プロダクト全体の技術的負債と品質を保持し、初期値検証・増減時の上下限制御を行う |
 | `ProductHealthCalculator` | 技術的負債から進捗倍率を返す、副作用のない計算クラス |
 
+### 採用（R10、Issue #25）
+
+「採用」から候補3人の初期スキルを比較する。面談は合計8hで、分担や週をまたぐ計画が可能。面談が終わった翌週以降に、1人の担当者が4hを使って採用を決める。週末に加入が確定し、翌週から週40h働ける。採用枠は合計2人。面談と採用の時間は開発に使える時間から差し引く。
+
+例として第1週にハム森の面談を8h、第2週に採用を4h設定すると、第3週にチームは3人・120hになる。候補の肩書きで担当業務や成長が制限されることはない。係数と対象外の機能は[採用仕様](Assets/Docs/Domains/Recruitment.md)を参照。
+
 ### 実務による成長（R09、Issue #24）
 
 - 週末に実勤務1hにつき1 XPを業務の関連スキルへ重みどおりに配分する。例えばバックエンド開発10hならBackendに7、Databaseに2、Testingに1。疲労や技術的負債が増えても、同じ実勤務で得る経験は変わらない。
 - 未習得から順に40、80、120、160、200 XPで次のレベルへ進む。余りは引き継ぎ、Lv5では超過分を破棄する。全業務の生産性に新レベルを使うのは翌週から。社員カードと週報で成長の内訳を確認できる。
-- 調整箇所は `SkillGrowth.Threshold` と既存の `TaskSkillProfiles`。詳細は[成長規則](Assets/Docs/Domains/Skill.md)と[保存形式](Assets/Docs/Domains/GameSave.md)を参照。採用、研修、職種別の上限、個別技術、スキルツリーは対象外。
+- 調整箇所は `SkillGrowth.Threshold` と既存の `TaskSkillProfiles`。詳細は[成長規則](Assets/Docs/Domains/Skill.md)と[保存形式](Assets/Docs/Domains/GameSave.md)を参照。研修、職種別の上限、個別技術、スキルツリーは対象外。
 
 ### 基本スキルによる生産性
 

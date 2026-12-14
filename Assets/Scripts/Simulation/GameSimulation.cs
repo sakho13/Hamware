@@ -54,7 +54,7 @@ public partial class GameSimulation
     public void AddTask(DevelopmentTask task)
     {
         if (task == null || _tasks.Contains(task)) return;
-        if (_tasks.Any(t => t.Id == task.Id))
+        if (AllWork.Any(t => t.Id == task.Id))
             throw new System.ArgumentException("タスクIDが重複しています。", nameof(task));
         _tasks.Add(task);
         if (task.Purpose == TaskPurpose.Improvement)
@@ -74,7 +74,7 @@ public partial class GameSimulation
     public IReadOnlyList<AllocationSnapshot> GetAllocations()
     {
         var result = new List<AllocationSnapshot>();
-        foreach (var task in _tasks)
+        foreach (var task in AllWork)
         {
             if (!_allocations.TryGetValue(task, out var hours)) continue;
             foreach (var employee in _employees)
@@ -119,6 +119,12 @@ public partial class GameSimulation
     {
         failure = ValidateTarget(employee, task, hours);
         if (failure != AllocationFailure.None) return false;
+        return SetHoursCore(employee, task, hours, out failure);
+    }
+
+    private bool SetHoursCore(Employee employee, DevelopmentTask task, int hours, out AllocationFailure failure)
+    {
+        failure = AllocationFailure.None;
         int previous = GetAllocatedHours(employee, task);
         int delta = hours - previous;
         if (delta > employee.AvailableHours)
@@ -178,7 +184,8 @@ public partial class GameSimulation
     public WeekResult AdvanceWeek()
     {
         int nextWeek = checked(CurrentWeek + 1);
-        var prepared = _weekProcessor.Prepare(_allocations, Product, _tasks, _employees,
+        var joining = PrepareNewEmployees();
+        var prepared = _weekProcessor.Prepare(_allocations, Product, AllWork.ToList(), _employees,
             awardExperience: CurrentWeek >= GrowthStartWeek);
 
         // 抽選はコピー上で行う。障害・問い合わせ・週報を全て準備できた時だけ先へ進める。
@@ -192,6 +199,8 @@ public partial class GameSimulation
 
         prepared.Commit();
         _tasks.AddRange(additions);
+        // 当週の社員別実績を確定した後で、次週の社員一覧にだけ加える。
+        _employees.AddRange(joining);
         Incidents = incidents;
         Customers = customers;
         RandomState = random.State;

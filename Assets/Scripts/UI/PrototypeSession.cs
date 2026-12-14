@@ -54,6 +54,24 @@ public sealed class PrototypeSession
         return success;
     }
 
+    public bool TrySetInterviewHours(Employee employee, string id, int hours, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから面談時間を設定してください。"; return false; }
+        return Simulation.TrySetInterviewHours(employee, id, hours, out reason);
+    }
+
+    public bool TryHire(Employee employee, string id, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから採用してください。"; return false; }
+        return Simulation.TryHire(employee, id, out reason);
+    }
+
+    public bool TryCancelHire(string id, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから採用予定を変更してください。"; return false; }
+        return Simulation.TryCancelHire(id, out reason);
+    }
+
     public bool TryAdvanceWeek()
     {
         if (IsShowingReport) return false;

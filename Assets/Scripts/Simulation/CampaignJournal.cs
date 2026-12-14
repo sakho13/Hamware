@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1（M2）およびv2（実務経験）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1（M2）・v2（実務経験）・v3（採用）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 2;
+    private const int Version = 3;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -55,7 +55,7 @@ internal static class CampaignJournal
         using var input = new BinaryReader(stream, Utf8);
         Require(input.ReadInt32() == Magic);
         int version = input.ReadInt32();
-        if (version != 1 && version != Version) throw new InvalidDataException("未対応の保存バージョンです。");
+        if (version < 1 || version > Version) throw new InvalidDataException("未対応の保存バージョンです。");
         string id = ReadId(input);
         Require(ProductCatalog.All.Any(p => p.Id == id));
         uint seed = input.ReadUInt32();
@@ -78,11 +78,11 @@ internal static class CampaignJournal
         var game = prefix.Game;
         while (game.CurrentWeek < currentWeek)
         {
-            ReadPlan(input, game);
+            ReadPlan(input, game, version);
             game.AdvanceWeek();
         }
         prefix.Offset = stream.Position;
-        ReadPlan(input, game);
+        ReadPlan(input, game, version);
         Require(!reportOpen || NoPlanningActions(game));
         // 操作列も再生成するので、重複・余剰データ・非正規表現も拒否する。
         if (!data.SequenceEqual(Encode(game, reportOpen, version)))
@@ -90,7 +90,7 @@ internal static class CampaignJournal
         return prefix;
     }
 
-    private static void ReadPlan(BinaryReader input, GameSimulation game)
+    private static void ReadPlan(BinaryReader input, GameSimulation game, int version)
     {
         int releases = ReadCount(input, game.Features.Count);
         for (int i = 0; i < releases; ++i)
@@ -99,6 +99,7 @@ internal static class CampaignJournal
         for (int i = 0; i < improvements; ++i)
             Require(game.TryAddImprovement((TaskType)input.ReadInt32(), out _));
 
+        var work = version >= 3 ? game.AllWork : game.Tasks;
         int assignments = ReadCount(input, game.TotalWeeklyHours);
         for (int i = 0; i < assignments; ++i)
         {
@@ -106,9 +107,9 @@ internal static class CampaignJournal
             Guid taskId = new Guid(input.ReadBytes(16));
             int hours = input.ReadInt32();
             var employee = game.Employees.SingleOrDefault(e => e.Id == employeeId);
-            var task = game.Tasks.SingleOrDefault(t => t.Id == taskId);
+            var task = work.SingleOrDefault(t => t.Id == taskId);
             Require(employee != null && task != null && hours > 0 &&
-                game.GetAllocatedHours(employee, task) == 0 && game.TryAllocateHours(employee, task, hours));
+                game.GetAllocatedHours(employee, task) == 0 && game.ReplayWork(employee, task, hours));
         }
     }
 
@@ -231,6 +232,30 @@ internal static class CampaignJournal
             output.Write(inquiry.Topic);
             output.Write(inquiry.Age);
             output.Write(inquiry.Resolved);
+        }
+        if (version >= 3)
+        {
+            output.Write(game.RemainingHireSlots);
+            output.Write(game.Candidates.Count);
+            foreach (var c in game.Candidates)
+            {
+                WriteId(output, c.Id);
+                output.Write(c.Template);
+                output.Write(c.Name);
+                output.Write(c.EmployeeId.ToByteArray());
+                output.Write(c.Interview.Id.ToByteArray());
+                output.Write(c.Hiring.Id.ToByteArray());
+                output.Write(c.Skills.Count);
+                foreach (var skill in c.Skills)
+                {
+                    output.Write((int)skill.Type);
+                    output.Write(skill.Level);
+                }
+                output.Write(c.InterviewedHours);
+                output.Write(game.PlannedInterviewHours(c.Id));
+                output.Write((game.HiringOwner(c.Id)?.Id ?? Guid.Empty).ToByteArray());
+                output.Write(c.Joined);
+            }
         }
     }
 

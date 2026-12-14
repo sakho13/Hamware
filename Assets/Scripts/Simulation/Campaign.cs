@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum TaskPurpose { Standard, Improvement, Recovery, Answer, Faq }
+public enum TaskPurpose { Standard, Improvement, Recovery, Answer, Faq, Interview, Hiring }
 
 /// <summary>今週の計画に加えた改善。保存時に追加順も維持する。</summary>
 public sealed class ImprovementOrder
@@ -34,6 +34,7 @@ public partial class GameSimulation
             throw new InvalidOperationException("開始済みのゲームは再初期化できません。");
         Definition = definition ?? throw new ArgumentNullException(nameof(definition));
         Seed = RandomState = seed;
+        InitializeRecruitment();
     }
 
     // IDはセーブ内で一意。追加順で再構成でき、名前の変更・重複や抽選順に左右されない。
@@ -49,7 +50,7 @@ public partial class GameSimulation
     private void ValidateNewTasks(List<DevelopmentTask> additions)
     {
         if (additions.Count == 0) return;
-        var ids = new HashSet<Guid>(_tasks.Select(t => t.Id));
+        var ids = new HashSet<Guid>(AllWork.Select(t => t.Id));
         foreach (var task in additions)
             if (!ids.Add(task.Id)) throw new InvalidOperationException("次週のタスクIDが重複しています。");
     }

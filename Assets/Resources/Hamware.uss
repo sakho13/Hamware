@@ -98,3 +98,22 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .urgent .badge { color: rgb(145,62,35); background-color: rgb(252,236,216); }
 .growth-note { font-size: 15px; color: rgb(36, 95, 64); margin-top: 8px; white-space: normal; }
 .employee-card .small { white-space: normal; }
+
+.recruit-button { background-color: rgb(227, 241, 222); color: rgb(36, 95, 64); }
+.recruitment { width: 1190px; max-width: 95%; }
+.recruitment .modal-title { margin-bottom: 2px; }
+.recruitment ScrollView { flex-shrink: 1; margin-top: 12px; }
+.recruitment .actions { margin-bottom: 12px; }
+.recruitment .actions Button { padding: 8px 12px; }
+.candidate-row { flex-direction: row; align-items: stretch; }
+.candidate { flex-grow: 1; flex-basis: 0; padding: 16px 20px; margin: 4px 6px; background-color: rgb(246, 247, 238); border-color: rgb(215, 222, 205); border-width: 1px; border-radius: 16px; }
+.candidate-name { margin-left: 16px; align-items: flex-start; }
+.skill-row { flex-direction: row; align-items: center; margin: 3px 0; }
+.candidate .growth-note { margin-top: 16px; font-size: 17px; -unity-font-style: bold; }
+.candidate Button { margin-top: 10px; }
+.candidate .task-edit Button { margin: 0 0 0 8px; flex-grow: 1; padding: 6px; }
+.candidate .primary:disabled { background-color: rgb(227, 230, 217); color: rgb(77, 89, 75); }
+#recruit-status { margin: 14px 6px; }
+.chestnut .face, .chestnut .ear-left, .chestnut .ear-right { background-color: rgb(221, 163, 119); border-color: rgb(221, 163, 119); }
+.cream .face, .cream .ear-left, .cream .ear-right { background-color: rgb(247, 221, 157); border-color: rgb(247, 221, 157); }
+.silver .face, .silver .ear-left, .silver .ear-right { background-color: rgb(181, 201, 202); border-color: rgb(181, 201, 202); }
