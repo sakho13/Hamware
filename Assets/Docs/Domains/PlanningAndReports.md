@@ -35,3 +35,7 @@ WeekResultの内容：
 Historyは全結果の読取専用ビュー、LastWeekResultは最新結果。[保存と復元](GameSave.md)では確定週の操作から週報を再構成する。GameSimulationは画面状態を持たず、連続して週を進められる。
 
 Hamware.GameはUnityEngineに依存しないアセンブリ。内部の状態変更APIはドメインテストだけへ公開し、表示層には公開しない。
+
+## 実務経験
+
+`EmployeeWeekResult.Growth` にスキル別のレベルと経験値の前後、獲得量、根拠のタスクID・名称・勤務時間・重みを保持する。週報は確定済みの記録だけを参照する。レベル上限を超えた分は獲得量から除外し、内訳に超過分を表示する。

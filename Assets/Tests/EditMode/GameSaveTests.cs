@@ -8,6 +8,62 @@ public class GameSaveTests
 {
     private string _slot;
 
+    [Test]
+    public void LegacyReportResumesGrowthOnlyFromFirstUnfinishedWeek()
+    {
+        // M2 (PR #36) で家計簿、seed 1972、社員0が入力画面を2週連続40h担当して保存。
+        const string legacy =
+            "SFdNUwEAAAAJaG91c2Vob2xktAcAAAEDAAAAAAAAAAAAAAABAAAAAQAAAAIAAAAAAAe0AAAAAQIAAAABAAAAAAAHtAAAAAEo" +
+            "AAAAAAAAAAAAAAABAAAAAQAAAAIAAAAAAAe0AAAAAQIAAAABAAAAAAAHtAAAAAEoAAAAAAAAAAAAAAAAAAAAtAcAAAoAAAAA" +
+            "AAAAAAAAAAAAAABGAAAAAAAAAAAAAAAAAAAAAgAAAAEAAAACAAAAAAAHtAAAAAEJ44OP44Og55SwKAAAACgAAADQBwAAAAAA" +
+            "AAAAAAAAAAIABQAAAAEAAAAEAAAAAgAAAAMAAAADAAAAAwAAAAQAAAACAAAABgAAAAMAAAACAAAAAgAAAAAAB7QAAAABCeOD" +
+            "j+ODoOW3nSgAAAAoAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAAAAAABAAAAAEAAAABAAAABAAAAAQAAAAGAAAAAgAAAAsAAAAD" +
+            "AAAABQAAAAEAAAABAAAAAAAHtAAAAAES5Y+O5pSv44Gu55m76YyyQVBJAQAAAAAAAAAAKAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+            "AAAAAgAAAAEAAAAAAAe0AAAAARXlj47mlK/jga7lhaXlipvnlLvpnaIAAAAAAAAAAAAoAAAAoGEVFgAAAAAAAAAAAAAHAAAA" +
+            "AAADAAAAAQAAAAAAB7QAAAABGOiyu+ebruWIpeOBruaciOasoembhuioiAIAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+            "AQAAAAEAAAABAAAAAAAHtAAAAAEEAAAAAQAAAAAAB7QAAAABGOaciOWIpeOCsOODqeODleOBruaPj+eUuwAAAAAAAAAAAFAA" +
+            "AAAAAAAAAAAAAAAAAAAAAAAAAgAAAAMAAAABAAAAAAAHtAAAAAECAAAAAQAAAAAAB7QAAAABBQAAAAEAAAAAAAe0AAAAASzl" +
+            "haXliptVWOOCkuaUueWWhO+8iOWxpeattOOBi+OCieWGjeWFpeWKm++8iQAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+            "AgAAAAEAAAABAAAAAAAHtAAAAAECAAAAAQAAAAAAB7QAAAABAwAAAAVlbnRyeQwAAAACAAAAAQAAAAEAAAAAAAe0AAAAAQIA" +
+            "AAABAAAAAAAHtAAAAAEFY2hhcnQIAAAAAgAAAAMAAAABAAAAAAAHtAAAAAEEAAAAAQAAAAAAB7QAAAABAnV4BQAAAAEAAAAF" +
+            "AAAAAQAAAAAAB7QAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARgAAAAAAAAAA" +
+            "AAAAAAAAAAAAAADtOARLwMEhNYnQqYguXam7fERz1ayH/bTcY364O7MfSw==";
+        Directory.CreateDirectory(Path.GetDirectoryName(_slot));
+        File.WriteAllBytes(_slot, Convert.FromBase64String(legacy));
+        Assert.IsTrue(GameSave.TryRead(_slot, out var game, out var report, out var message), message);
+        Assert.IsTrue(report);
+        Assert.AreEqual(3, game.CurrentWeek);
+        Assert.AreEqual(37.05m, game.Tasks[1].CompletedProgressHours);
+        Assert.IsTrue(game.History.SelectMany(w => w.Employees).All(e => e.Growth.Count == 0));
+        Assert.IsFalse(game.Employees[0].TryGetSkill(SkillType.Frontend, out _));
+        game = RoundTrip(game, true);
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Tasks[1], 40));
+        game.AdvanceWeek();
+        var copy = RoundTrip(game, true);
+        Assert.IsTrue(copy.Employees[0].TryGetSkill(SkillType.Frontend, out var skill));
+        Assert.AreEqual(1, skill.Level);
+        Assert.AreEqual(0m, copy.Employees[0].GetExperience(SkillType.Frontend));
+        var growth = copy.History.SelectMany(w => w.Employees).SelectMany(e => e.Growth).Single();
+        Assert.AreEqual(40m, growth.Earned);
+        Assert.AreEqual(copy.Tasks[1].Id, growth.Sources.Single().TaskId);
+    }
+
+    [Test]
+    public void RestoringUnlearnedFractionalExperienceDoesNotGrantItAgain()
+    {
+        var game = ProductCatalog.Create("household", 1972);
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[1], game.Tasks[0], 3));
+        game.AdvanceWeek();
+        for (int i = 0; i < 3; i++)
+        {
+            game = RoundTrip(game, true);
+            Assert.AreEqual(0.6m, game.Employees[1].GetExperience(SkillType.Database));
+            Assert.IsFalse(game.Employees[1].TryGetSkill(SkillType.Database, out _));
+            Assert.AreEqual(0.6m, game.LastWeekResult.Employees.SelectMany(e => e.Growth)
+                .Single(g => g.Type == SkillType.Database).Earned);
+        }
+    }
+
     [SetUp]
     public void Setup()
     {
@@ -158,8 +214,8 @@ public class GameSaveTests
         var data = File.ReadAllBytes(_slot);
         const int checksumLength = 32;
         const int pairBytes = 16 + 16 + 4;
-        // v1の先頭は識別子、版、シナリオID、seed、画面、週、公開・改善・割当の件数。
-        int pair = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4 + 4;
+        // v2の先頭は識別子、版、シナリオID、seed、画面、週、成長開始週、公開・改善・割当の件数。
+        int pair = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4 + 4 + 4;
         switch (problem)
         {
             case "version": data[4]++; break;

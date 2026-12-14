@@ -35,6 +35,38 @@ public static class PrototypePresentation
         return effects.Count == 0 ? "完了による負債・品質の変化はありません。" : "完了すると" + string.Join("・", effects) + "。";
     }
 
+    public static string SkillSummary(Employee employee)
+    {
+        var lines = new List<string>();
+        foreach (SkillType type in System.Enum.GetValues(typeof(SkillType)))
+        {
+            employee.TryGetSkill(type, out var skill);
+            decimal xp = employee.GetExperience(type);
+            if (skill == null && xp == 0m) continue;
+            string status = skill == null ? "習得中" : $"Lv{skill.Level}";
+            string progress = skill?.Level == Skill.MaxLevel ? "MAX" :
+                $"{xp:0.##}/{SkillGrowth.Threshold(skill?.Level)} XP";
+            lines.Add($"{type}  {status}  {progress}");
+        }
+        return string.Join("\n", lines);
+    }
+
+    public static string GrowthLine(SkillGrowth gain)
+    {
+        string change = gain.LevelBefore == null ? "未習得" : $"Lv{gain.LevelBefore}";
+        if (gain.LeveledUp) change += $" → Lv{gain.LevelAfter}";
+        string next = gain.LevelAfter == Skill.MaxLevel ? "MAX" :
+            $"{gain.ExperienceAfter:0.##}/{SkillGrowth.Threshold(gain.LevelAfter)} XP";
+        return $"{gain.Type}  +{gain.Earned:0.##} XP  ·  {change}  ({next})";
+    }
+
+    public static string GrowthSources(SkillGrowth gain)
+    {
+        var parts = gain.Sources.Select(s => $"{s.TaskName} {s.Hours}h × {s.Weight:0.##}");
+        var capped = gain.Sources.Sum(s => s.Points) - gain.Earned;
+        return string.Join(" ＋ ", parts) + (capped > 0m ? $"（上限超過 {capped:0.##} XP）" : "");
+    }
+
     public static string Kind(DevelopmentTask task)
     {
         switch (task.Purpose)

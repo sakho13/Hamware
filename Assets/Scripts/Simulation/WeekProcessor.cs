@@ -27,7 +27,8 @@ internal sealed class WeekProcessor
     /// <exception cref="ArgumentOutOfRangeException">勤務時間が負の場合。</exception>
     /// <exception cref="OverflowException">進捗・完了効果の合計がdecimalの範囲を超える場合。</exception>
     internal PreparedWeek Prepare(IReadOnlyDictionary<DevelopmentTask, Dictionary<Employee, int>> allocations,
-        ProductState product, IReadOnlyList<DevelopmentTask> taskOrder = null, IReadOnlyList<Employee> employees = null)
+        ProductState product, IReadOnlyList<DevelopmentTask> taskOrder = null, IReadOnlyList<Employee> employees = null,
+        bool awardExperience = true)
     {
         if (allocations == null) throw new ArgumentNullException(nameof(allocations));
         if (product == null) throw new ArgumentNullException(nameof(product));
@@ -68,7 +69,7 @@ internal sealed class WeekProcessor
         {
             foreach (var employee in employees)
             {
-                var completion = employee.PrepareWeekCompletion();
+                var completion = employee.PrepareWeekCompletion(awardExperience ? taskResults : null);
                 changes.Add(completion);
                 employeeResults.Add(completion.Result);
             }

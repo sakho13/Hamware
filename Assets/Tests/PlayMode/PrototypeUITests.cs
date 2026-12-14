@@ -56,6 +56,33 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator PracticeAppearsOnReportAndCardOnceAfterReload()
+    {
+        var task = Game.Tasks[1];
+        Allocate(Game.Employees[0], task, 40);
+        Click("advance");
+        Click("confirm-week");
+        for (int i = 0; i < 2; i++)
+        {
+            yield return null;
+            var report = _ui.Root.Q("report-content");
+            StringAssert.Contains("未習得 → Lv1", report.Q<Label>(className: "growth-note").text);
+            Assert.IsTrue(report.Query<Label>().ToList().Any(l => l.text.Contains(task.Name + " 40h × 1")));
+            Click("continue");
+            var employee = Game.Employees[0];
+            var card = _ui.Root.Q("employee-" + employee.Id);
+            StringAssert.Contains("Frontend  Lv1  0/80 XP", card.Q<Label>(className: "skills").text);
+            StringAssert.Contains("+40 XP", card.Q<Label>(className: "growth-note").text);
+            Assert.AreEqual(0m, employee.GetExperience(SkillType.Frontend));
+            if (i == 0)
+            {
+                Click("load-auto");
+                Click("confirm-load");
+            }
+        }
+    }
+
+    [UnityTest]
     public IEnumerator SaveAndReload_KeepPartialPlansSeparateFromAutoReports()
     {
         var task = Game.Tasks.First();

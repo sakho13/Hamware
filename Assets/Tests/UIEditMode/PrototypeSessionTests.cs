@@ -6,6 +6,25 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void GrowthTextShowsPracticeBeforeUnlockAndTheNextThreshold()
+    {
+        var game = ProductCatalog.Create("household", 1972);
+        var employee = game.Employees[0];
+        var task = game.Tasks[1];
+        Assert.IsTrue(game.TryAllocateHours(employee, task, 15));
+        game.AdvanceWeek();
+        StringAssert.Contains("Frontend  習得中  15/40 XP", PrototypePresentation.SkillSummary(employee));
+        Assert.IsTrue(game.TryAllocateHours(employee, task, 30));
+        game.AdvanceWeek();
+        var gain = game.LastWeekResult.Employees.SelectMany(e => e.Growth).Single();
+        StringAssert.Contains("未習得 → Lv1", PrototypePresentation.GrowthLine(gain));
+        StringAssert.Contains("5/80 XP", PrototypePresentation.SkillSummary(employee));
+        StringAssert.Contains(task.Name + " 30h × 1", PrototypePresentation.GrowthSources(gain));
+        employee.AddSkill(new Skill(SkillType.Frontend, 5));
+        StringAssert.Contains("Lv5  MAX", PrototypePresentation.SkillSummary(employee));
+    }
+
+    [Test]
     public void UIAssembly_CannotAccessDomainInternals()
     {
         var game = typeof(GameSimulation).Assembly;

@@ -40,13 +40,17 @@ public sealed class EmployeeWeekResult
     public int WorkedHours { get; }
     public decimal FatigueBefore { get; }
     public decimal FatigueAfter { get; }
-    internal EmployeeWeekResult(Guid employeeId, string name, int workedHours, decimal fatigueBefore, decimal fatigueAfter)
+    public IReadOnlyList<SkillGrowth> Growth { get; }
+
+    internal EmployeeWeekResult(Guid employeeId, string name, int workedHours, decimal fatigueBefore,
+        decimal fatigueAfter, IReadOnlyList<SkillGrowth> growth)
     {
         EmployeeId = employeeId;
         Name = name;
         WorkedHours = workedHours;
         FatigueBefore = fatigueBefore;
         FatigueAfter = fatigueAfter;
+        Growth = growth;
     }
 }
 

@@ -15,6 +15,16 @@ public partial class GameSimulation
     public ProductState Product { get; }
     /// <summary>これから計画・確定する週番号。1ターンは1週間。</summary>
     public int CurrentWeek { get; private set; } = 1;
+
+    // v1の過去週には成長を遡及させない。再生開始前にだけ設定する。
+    internal int GrowthStartWeek { get; private set; } = 1;
+
+    internal void SetGrowthStartForReplay(int week)
+    {
+        if (CurrentWeek != 1 || week < 1) throw new System.InvalidOperationException("成長開始週が不正です。");
+        GrowthStartWeek = week;
+    }
+
     /// <summary>全社員の当週の残り実勤務時間。</summary>
     public int AvailableHours => _employees.Sum(e => e.AvailableHours);
     /// <summary>当週の割当済み実勤務時間。補正後の進捗とは異なる。</summary>
@@ -168,7 +178,8 @@ public partial class GameSimulation
     public WeekResult AdvanceWeek()
     {
         int nextWeek = checked(CurrentWeek + 1);
-        var prepared = _weekProcessor.Prepare(_allocations, Product, _tasks, _employees);
+        var prepared = _weekProcessor.Prepare(_allocations, Product, _tasks, _employees,
+            awardExperience: CurrentWeek >= GrowthStartWeek);
 
         // 抽選はコピー上で行う。障害・問い合わせ・週報を全て準備できた時だけ先へ進める。
         var random = new WeekRandom(RandomState, DrawOverride);

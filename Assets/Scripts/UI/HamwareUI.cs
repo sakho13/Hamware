@@ -192,7 +192,14 @@ public sealed partial class HamwareUI : MonoBehaviour
         card.Add(top);
         card.Add(Text($"疲労  {N(employee.Fatigue)} / 100", "small"));
         card.Add(new ProgressBar { value = (float)employee.Fatigue, title = "" });
-        card.Add(Text(string.Join("   ", employee.Skills.Select(s => $"{s.Type} {s.Level}")), "skills"));
+        card.Add(Text(PrototypePresentation.SkillSummary(employee), "skills"));
+        var last = Game.LastWeekResult?.Employees.FirstOrDefault(e => e.EmployeeId == employee.Id);
+        if (last != null && last.Growth.Count > 0)
+        {
+            var highlight = last.Growth.OrderByDescending(g => g.LeveledUp).ThenByDescending(g => g.Earned).First();
+            card.Add(Text("前週  " + PrototypePresentation.GrowthLine(highlight), "growth-note"));
+            card.Add(Text(PrototypePresentation.GrowthSources(highlight), "small"));
+        }
         team.Add(card);
     }
 
@@ -310,8 +317,17 @@ public sealed partial class HamwareUI : MonoBehaviour
         scroll.Add(Text($"技術的負債  {N(p.TechnicalDebtBefore)} → {N(p.TechnicalDebtAfter)}    ／    品質  {N(p.QualityBefore)} → {N(p.QualityAfter)}", "report-metrics"));
         scroll.Add(Text($"完了効果の合計：負債 {Signed(p.RequestedTechnicalDebtChange)}、品質 {Signed(p.RequestedQualityChange)}\n上下限適用後の変化：負債 {Signed(p.AppliedTechnicalDebtChange)}、品質 {Signed(p.AppliedQualityChange)}", "small"));
         scroll.Add(Text("チームの様子", "section-title"));
+        if (report.Employees.Any(e => e.Growth.Count > 0))
+            scroll.Add(Text("実勤務1hで関連スキルに合計1 XP。新しいレベルは翌週から有効です。", "small"));
         foreach (var employee in report.Employees)
+        {
             scroll.Add(Text($"{employee.Name}  ·  実勤務 {employee.WorkedHours}h  ·  疲労 {N(employee.FatigueBefore)} → {N(employee.FatigueAfter)}", "report-line"));
+            foreach (var gain in employee.Growth)
+            {
+                scroll.Add(Text(PrototypePresentation.GrowthLine(gain), "growth-note"));
+                scroll.Add(Text(PrototypePresentation.GrowthSources(gain), "small"));
+            }
+        }
         scroll.Add(Text("進んだ仕事", "section-title"));
         if (report.Tasks.Count == 0) scroll.Add(Text("今週は休養。仕事の進捗・品質・負債は変わりません。", "report-line"));
         foreach (var task in report.Tasks)
