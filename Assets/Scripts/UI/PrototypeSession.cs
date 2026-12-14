@@ -54,6 +54,24 @@ public sealed class PrototypeSession
         return success;
     }
 
+    public bool TryChooseInitialStack(string id, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから構成を選択してください。"; return false; }
+        return Simulation.TryChooseInitialStack(id, out reason);
+    }
+
+    public bool TryMigrate(string id, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから移行を計画してください。"; return false; }
+        return Simulation.TryMigrate(id, out reason);
+    }
+
+    public bool TryAddMonitoring(out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから監視を計画してください。"; return false; }
+        return Simulation.TryAddMonitoring(out reason);
+    }
+
     public bool TrySetInterviewHours(Employee employee, string id, int hours, out string reason)
     {
         if (IsShowingReport) { reason = "週報を閉じてから面談時間を設定してください。"; return false; }

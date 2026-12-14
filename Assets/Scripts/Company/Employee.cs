@@ -16,6 +16,8 @@ public class Employee
     private Dictionary<SkillType, Skill> _skills = new Dictionary<SkillType, Skill>();
     private Dictionary<SkillType, decimal> _experience = new Dictionary<SkillType, decimal>();
     private long _skillRevision;
+    private Dictionary<TechnologyId, int> _practice = new Dictionary<TechnologyId, int>();
+    public int TechnologyHours(TechnologyId id) => _practice.TryGetValue(id, out var hours) ? hours : 0;
 
     /// <summary>次のレベルに向けて蓄積した経験値。未習得でも保持する。</summary>
     public decimal GetExperience(SkillType type)
@@ -145,6 +147,13 @@ public class Employee
         decimal fatigueAfter = FatigueCalculator.CalculateNextFatigue(fatigueBefore, workedHours, WeeklyAvailableHours);
         long revision = _skillRevision;
         var growth = work == null ? Array.Empty<SkillGrowth>() : SkillGrowth.Calculate(this, work);
+        var practice = work == null ? Array.Empty<TechnologyPractice>() : TechnologyPractice.Calculate(this, work);
+        var nextPractice = _practice;
+        if (practice.Count > 0)
+        {
+            nextPractice = new Dictionary<TechnologyId, int>(_practice);
+            foreach (var gain in practice) nextPractice[gain.Technology] = gain.After;
+        }
         var skills = _skills;
         var experience = _experience;
         if (growth.Count > 0)
@@ -158,14 +167,15 @@ public class Employee
                 else experience.Remove(gain.Type);
             }
         }
-        var result = new EmployeeWeekResult(Id, Name, workedHours, fatigueBefore, fatigueAfter, growth);
+        var result = new EmployeeWeekResult(Id, Name, workedHours, fatigueBefore, fatigueAfter, growth, practice);
         return new PreparedChange<EmployeeWeekResult>(result,
             () => AvailableHours == availableBefore && Fatigue == fatigueBefore && _skillRevision == revision,
             () =>
             {
                 _skills = skills;
                 _experience = experience;
-                if (growth.Count > 0) _skillRevision++;
+                _practice = nextPractice;
+                if (growth.Count > 0 || practice.Count > 0) _skillRevision++;
                 Fatigue = result.FatigueAfter;
                 ResetWeeklyHours();
             });

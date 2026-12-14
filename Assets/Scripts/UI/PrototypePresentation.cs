@@ -71,6 +71,8 @@ public static class PrototypePresentation
     {
         switch (task.Purpose)
         {
+            case TaskPurpose.Migration: return "構成移行";
+            case TaskPurpose.Monitoring: return "監視導入";
             case TaskPurpose.Recovery: return "本番障害";
             case TaskPurpose.Answer: return "個別回答";
             case TaskPurpose.Faq: return "FAQ整備";
@@ -82,6 +84,10 @@ public static class PrototypePresentation
     {
         switch (task.Purpose)
         {
+            case TaskPurpose.Migration:
+                return "完了した翌週から新しい構成で稼働します。公開機能は引き継ぎます。";
+            case TaskPurpose.Monitoring:
+                return "完了した翌週から障害の原因を表示します。";
             case TaskPurpose.Recovery:
                 return "完了するとサービスが復旧します。復旧まで翌週に持ち越します。";
             case TaskPurpose.Answer:
@@ -100,13 +106,34 @@ public static class PrototypePresentation
         return $"{inquiry.Source}  ·  {inquiry.Topic}  ／  {state}";
     }
 
-    public static string Incident(IncidentState state, bool published)
+    public static string TechnologyName(TechnologyId technology)
+    {
+        switch (technology)
+        {
+            case TechnologyId.NodeJs: return "Node.js";
+            case TechnologyId.PostgreSql: return "PostgreSQL";
+            default: return technology.ToString();
+        }
+    }
+
+    public static string PracticeSummary(Employee employee)
+    {
+        var lines = new List<string>();
+        foreach (TechnologyId id in System.Enum.GetValues(typeof(TechnologyId)))
+        {
+            int h = employee.TechnologyHours(id);
+            if (h > 0) lines.Add($"{TechnologyName(id)}   {h}h   ×{TechnologyPractice.Rate(h):0.##}");
+        }
+        return string.Join("\n", lines);
+    }
+
+    public static string Incident(IncidentState state, bool published, bool monitoring = false)
     {
         if (!published) return "未公開。機能を公開すると利用が始まります。";
         if (state.Recovered || state.Active)
         {
             var status = state.Recovered ? "復旧済み" : state.Started ? "新規障害" : "未復旧";
-            return $"{status}　{state.Source}（Week {state.StartedWeek} 発生）／ 直近の復旧作業 {state.WorkedHours}h";
+            return $"{status}　{state.Source}（Week {state.StartedWeek} 発生）／ 直近の復旧作業 {state.WorkedHours}h\n{state.Diagnosis(monitoring)}";
         }
         return state.Risk == 0 ? "公開済み。週末に障害の発生を判定します。" :
             $"稼働中　／　前回の障害発生確率 {state.Risk:0.##%}";

@@ -1,6 +1,6 @@
 # 本番障害と復旧
 
-[Issue #21](https://github.com/sakho13/Hamware/issues/21) の対象は、公開済みサービスで起こるAPIエラー。障害の種類や原因の調査、監視投資は対象外。
+[Issue #21](https://github.com/sakho13/Hamware/issues/21) の対象は、公開済みサービスで起こるAPIエラー。[監視の導入](Technology.md)により原因の詳細を確認できる。
 
 ## 判定のタイミング
 
@@ -13,7 +13,7 @@
 
 `IncidentRules.Probability` の計算式は `0.02 + (100 − 品質) × 0.003`。品質0で32%、70で11%、100で2%となる。たとえば品質70で40時間相当のテストを完了すると、他の完了効果がなければ品質78となり、その週末の発生確率は8.6%に下がる。これらはゲーム用の初期設定値。
 
-復旧の必要進捗は `IncidentRules.RecoveryHours` で16時間相当に設定。社員の勤務枠を通常の開発と共有し、`BackendImplementation` のスキル・疲労・負債補正を受ける。`TaskPurpose.Recovery` の完了効果は障害の解決であり、通常の開発で生じる負債・品質の変動は適用しない。
+復旧の必要進捗は `IncidentRules.RecoveryHours` で16時間相当に設定。社員の勤務枠を通常の開発と共有し、`BackendImplementation` のスキル・疲労・負債補正に加えて、構成別の復旧倍率とAPI技術の習熟倍率を受ける。`TaskPurpose.Recovery` の完了効果は障害の解決であり、通常の開発で生じる負債・品質の変動は適用しない。
 
 ## 週報と再開
 

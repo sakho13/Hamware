@@ -24,8 +24,9 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [保存と復元](Assets/Docs/Domains/GameSave.md)・[継続プレイ検証](Assets/Docs/Domains/CampaignTests.md) | [#23](https://github.com/sakho13/Hamware/issues/23) |
 | [実務による基本スキルの成長](Assets/Docs/Domains/Skill.md) | [#24](https://github.com/sakho13/Hamware/issues/24) |
 | [候補比較・面談・採用](Assets/Docs/Domains/Recruitment.md) | [#25](https://github.com/sakho13/Hamware/issues/25) |
+| [技術構成・習熟・監視](Assets/Docs/Domains/Technology.md) | [#26](https://github.com/sakho13/Hamware/issues/26) |
 
-保存形式v3は両シナリオでスキル成長と採用に対応する。M2のv1とR09のv2も読み込める。v1の経験値は再開した計画週から付与し、v2の経験値は引き継ぐ。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v4は両シナリオで採用・技術構成・習熟に対応する。v1〜v3も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から技術習熟を記録する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 開発の進め方
 
@@ -101,6 +102,17 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | `ProductState` | プロダクト全体の技術的負債と品質を保持し、初期値検証・増減時の上下限制御を行う |
 | `ProductHealthCalculator` | 技術的負債から進捗倍率を返す、副作用のない計算クラス |
 
+### 技術構成と習熟（R11、Issue #26）
+
+第1週の工数割当前に「技術構成」を開く。どちらの構成も画面にはReactを使う。以下はゲーム内の調整値で、実製品の性能や料金を表すものではない。
+
+| 構成 | API・DB開発 | 復旧 | 監視導入 | この構成への移行 |
+| --- | ---: | ---: | ---: | ---: |
+| Node.js + PostgreSQL（初期値） | ×1.0 | ×1.0 | 12h | 48h |
+| Firebase | ×1.2 | ×0.8 | 20h | 32h |
+
+第2週以降は移行作業に実勤務を割り当てる。移行中は元の構成で開発と運用を続け、完了の翌週に切り替える。監視導入後は障害の原因が分かる。技術別の習熟は担当社員の実勤務40hごとに＋5%、上限＋20%。基本スキルとは別に、翌週から対象業務に掛かる。[適用範囲・係数と保存の注意点](Assets/Docs/Domains/Technology.md)を参照。
+
 ### 採用（R10、Issue #25）
 
 「採用」から候補3人の初期スキルを比較する。面談は合計8hで、分担や週をまたぐ計画が可能。面談が終わった翌週以降に、1人の担当者が4hを使って採用を決める。週末に加入が確定し、翌週から週40h働ける。採用枠は合計2人。面談と採用の時間は開発に使える時間から差し引く。
@@ -111,7 +123,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 
 - 週末に実勤務1hにつき1 XPを業務の関連スキルへ重みどおりに配分する。例えばバックエンド開発10hならBackendに7、Databaseに2、Testingに1。疲労や技術的負債が増えても、同じ実勤務で得る経験は変わらない。
 - 未習得から順に40、80、120、160、200 XPで次のレベルへ進む。余りは引き継ぎ、Lv5では超過分を破棄する。全業務の生産性に新レベルを使うのは翌週から。社員カードと週報で成長の内訳を確認できる。
-- 調整箇所は `SkillGrowth.Threshold` と既存の `TaskSkillProfiles`。詳細は[成長規則](Assets/Docs/Domains/Skill.md)と[保存形式](Assets/Docs/Domains/GameSave.md)を参照。研修、職種別の上限、個別技術、スキルツリーは対象外。
+- 調整箇所は `SkillGrowth.Threshold` と既存の `TaskSkillProfiles`。詳細は[成長規則](Assets/Docs/Domains/Skill.md)と[保存形式](Assets/Docs/Domains/GameSave.md)を参照。研修、職種別の上限、スキルツリーは対象外。
 
 ### 基本スキルによる生産性
 

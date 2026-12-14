@@ -103,6 +103,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         brand.Add(Text($"{Game.Definition.Name}   ／   {(Game.Definition.IsBusiness ? "法人向け" : "個人向け")}   ·   シード {Game.Seed}", "muted"));
         header.Add(brand);
         header.Add(Text($"WEEK {Game.CurrentWeek:00}", "week"));
+        header.Add(ActionButton("技術構成", "technology", OpenTechnology, "recruit-button"));
         header.Add(ActionButton("手動保存", "save", SaveManual));
         AddLoadButtons(header);
         header.Add(ActionButton("新規ゲーム", "restart", ConfirmRestart, "quiet"));
@@ -204,6 +205,8 @@ public sealed partial class HamwareUI : MonoBehaviour
         card.Add(Text($"疲労  {N(employee.Fatigue)} / 100", "small"));
         card.Add(new ProgressBar { value = (float)employee.Fatigue, title = "" });
         card.Add(Text(PrototypePresentation.SkillSummary(employee), "skills"));
+        string practice = PrototypePresentation.PracticeSummary(employee);
+        if (practice.Length > 0) card.Add(Text("技術習熟\n" + practice, "practice"));
         var last = Game.LastWeekResult?.Employees.FirstOrDefault(e => e.EmployeeId == employee.Id);
         if (last != null && last.Growth.Count > 0)
         {
@@ -240,6 +243,14 @@ public sealed partial class HamwareUI : MonoBehaviour
         heading.Add(Text(task.Name, "task-title"));
         heading.Add(Text(blockers.Count > 0 ? "前提待ち" : PrototypePresentation.Kind(task), "badge"));
         row.Add(heading);
+        var technology = Game.Stack.TechnologyFor(task);
+        if (technology.HasValue)
+        {
+            int hours = employee.TechnologyHours(technology.Value);
+            row.Add(Text($"{PrototypePresentation.TechnologyName(technology.Value)}   構成 ×{N(Game.Stack.RateFor(task))}   習熟 ×{N(TechnologyPractice.Rate(hours))}", "tech-note"));
+        }
+        if (task.IsTechnicalWork)
+            row.Add(Text($"実勤務で進行   ／   追加できる時間はあと {Game.RemainingTechnicalHours(task)}h", "tech-note"));
         row.Add(new ProgressBar
         {
             value = (float)(task.CompletedProgressHours / task.RequiredProgressHours * 100m),
@@ -328,6 +339,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         var scroll = new ScrollView { name = "report-content" };
         scroll.Add(Text($"実勤務 {report.WorkedHours}h    →    反映した進捗 {N(report.AppliedProgress)}h相当", "report-summary"));
         if (continueRequired) scroll.Add(Text(_message, "small"));
+        DrawTechnologyReport(scroll, report);
         DrawRecruitmentReport(scroll, report);
         DrawOperationsReport(scroll, report);
         var p = report.Product;
@@ -353,10 +365,20 @@ public sealed partial class HamwareUI : MonoBehaviour
             if (task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring) continue;
             scroll.Add(Text($"{(task.CompletedThisWeek ? "[完了] " : "")}{task.Name}  ·  {N(task.ProgressBefore)} → {N(task.ProgressAfter)} / {task.RequiredProgress} h相当", "report-line"));
             foreach (var c in task.Contributions)
-                scroll.Add(Text($"  {c.EmployeeName}：{c.WorkedHours}h × スキル{N(c.SkillMultiplier)} × 疲労{N(c.FatigueMultiplier)} × 負債{N(c.DebtMultiplier)} = {N(c.CalculatedProgress)}h相当", "small"));
+            {
+                if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring)
+                {
+                    scroll.Add(Text($"  {c.EmployeeName}   実勤務 {c.WorkedHours}h", "small"));
+                    continue;
+                }
+                string tech = c.Technology.HasValue
+                    ? $" × 構成{N(c.StackMultiplier)} × {PrototypePresentation.TechnologyName(c.Technology.Value)}習熟{N(c.PracticeMultiplier)}"
+                    : "";
+                scroll.Add(Text($"  {c.EmployeeName}   {c.WorkedHours}h × スキル{N(c.SkillMultiplier)} × 疲労{N(c.FatigueMultiplier)} × 負債{N(c.DebtMultiplier)}{tech} = {N(c.CalculatedProgress)}h相当", "small"));
+            }
             if (task.DiscardedProgress > 0)
                 scroll.Add(Text($"  完了上限による余り {N(task.DiscardedProgress)}h相当（勤務時間は返却されません）", "small"));
-            if (task.CompletedThisWeek)
+            if (task.CompletedThisWeek && task.Purpose != TaskPurpose.Migration && task.Purpose != TaskPurpose.Monitoring)
                 scroll.Add(Text($"  完了効果：負債 {Signed(task.TechnicalDebtChange)} ／ 品質 {Signed(task.QualityChange)}", "small"));
         }
         card.Add(scroll);
@@ -374,6 +396,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         if (failure.IsReportOpen) return "週報を確認し、次週の計画へ進んでください。";
         switch (failure.AllocationReason)
         {
+            case AllocationFailure.ExceedsTechnicalWork: return "移行・監視の残り時間を超えています。他の担当者の割当も確認してください。";
             case AllocationFailure.UnmetPrerequisite: return "前提となる仕事を先に完了してください。";
             case AllocationFailure.InvalidHours: return "時間は0以上の整数で入力してください。";
             case AllocationFailure.InsufficientHours: return "残り時間を超えています。他の割当を減らすか、入力時間を減らしてください。";

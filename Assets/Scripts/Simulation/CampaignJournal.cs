@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1（M2）・v2（実務経験）・v3（採用）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1（M2）・v2（実務経験）・v3（採用）・v4（技術）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 3;
+    private const int Version = 4;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -47,7 +47,7 @@ internal static class CampaignJournal
     private static bool NoPlanningActions(GameSimulation game) =>
         game.AllocatedHours == 0 &&
         !game.Releases.Any(r => r.Week == game.CurrentWeek) &&
-        !game.Improvements.Any(i => i.Week == game.CurrentWeek);
+        !game.WorkOrders.Any(i => i.Week == game.CurrentWeek);
 
     private static Prefix Replay(byte[] data, Prefix prefix, out bool reportOpen)
     {
@@ -64,14 +64,20 @@ internal static class CampaignJournal
         Require(currentWeek >= 1 && (!reportOpen || currentWeek > 1));
         int growthStart = version == 1 ? currentWeek : ReadCount(input, currentWeek);
         Require(growthStart >= 1);
+        int technologyStart = version >= 4 ? ReadCount(input, currentWeek) : currentWeek;
+        var initial = version >= 4 ? TechnologyStack.Find(ReadId(input)) : TechnologyStack.Sql;
+        Require(technologyStart >= growthStart && initial != null);
+        // 第1週の未割当状態は、手動保存後にも初期構成を選び直せる。
+        if (prefix != null && prefix.Game.InitialStack != initial) prefix = null;
         if (prefix == null)
         {
             prefix = new Prefix(ProductCatalog.Create(id, seed));
             prefix.Game.SetGrowthStartForReplay(growthStart);
+            prefix.Game.SetTechnologyForReplay(technologyStart, initial);
         }
         else
         {
-            Require(prefix.Game.GrowthStartWeek == growthStart);
+            Require(prefix.Game.GrowthStartWeek == growthStart && prefix.Game.TechnologyStartWeek == technologyStart);
             stream.Position = prefix.Offset;
         }
 
@@ -95,9 +101,25 @@ internal static class CampaignJournal
         int releases = ReadCount(input, game.Features.Count);
         for (int i = 0; i < releases; ++i)
             Require(game.TryRelease(ReadId(input), out _));
-        int improvements = ReadCount(input, 2);
-        for (int i = 0; i < improvements; ++i)
-            Require(game.TryAddImprovement((TaskType)input.ReadInt32(), out _));
+        int orders = ReadCount(input, version >= 4 ? 4 : 2);
+        for (int i = 0; i < orders; ++i)
+        {
+            var purpose = version >= 4 ? (TaskPurpose)input.ReadByte() : TaskPurpose.Improvement;
+            switch (purpose)
+            {
+                case TaskPurpose.Improvement:
+                    Require(game.TryAddImprovement((TaskType)input.ReadInt32(), out _));
+                    break;
+                case TaskPurpose.Migration:
+                    Require(game.TryMigrate(ReadId(input), out _));
+                    break;
+                case TaskPurpose.Monitoring:
+                    Require(ReadId(input) == game.Stack.Id && game.TryAddMonitoring(out _));
+                    break;
+                default:
+                    throw new InvalidDataException("不明な作業種別です。");
+            }
+        }
 
         var work = version >= 3 ? game.AllWork : game.Tasks;
         int assignments = ReadCount(input, game.TotalWeeklyHours);
@@ -124,15 +146,25 @@ internal static class CampaignJournal
         output.Write(reportOpen);
         output.Write(game.CurrentWeek);
         if (version >= 2) output.Write(game.GrowthStartWeek);
+        if (version >= 4)
+        {
+            output.Write(game.TechnologyStartWeek);
+            WriteId(output, game.InitialStack.Id);
+        }
 
         var releases = game.Releases.ToLookup(r => r.Week);
-        var improvements = game.Improvements.ToLookup(i => i.Week);
+        var improvements = game.WorkOrders.ToLookup(i => i.Week);
         for (int week = 1; week <= game.CurrentWeek; ++week)
         {
             output.Write(releases[week].Count());
             foreach (var release in releases[week]) WriteId(output, release.FeatureId);
             output.Write(improvements[week].Count());
-            foreach (var order in improvements[week]) output.Write((int)order.Type);
+            foreach (var order in improvements[week])
+            {
+                if (version >= 4) output.Write((byte)order.Purpose);
+                if (order.Purpose == TaskPurpose.Improvement) output.Write((int)order.Type);
+                else WriteId(output, order.SourceId);
+            }
 
             if (week == game.CurrentWeek)
             {
@@ -188,6 +220,17 @@ internal static class CampaignJournal
                 foreach (SkillType type in Enum.GetValues(typeof(SkillType)))
                     output.Write(e.GetExperience(type));
             }
+        }
+        if (version >= 4)
+        {
+            WriteId(output, game.Stack.Id);
+            output.Write(game.Monitoring);
+            foreach (var employee in game.Employees)
+                foreach (TechnologyId technology in Enum.GetValues(typeof(TechnologyId)))
+                {
+                    WriteId(output, technology.ToString());
+                    output.Write(employee.TechnologyHours(technology));
+                }
         }
         output.Write(game.Tasks.Count);
         foreach (var t in game.Tasks)

@@ -22,6 +22,19 @@ public sealed class IncidentState
     /// <summary>今回確定した週に復旧へ割り当てた実勤務工数。初回提示時は0。</summary>
     public int WorkedHours { get; }
 
+    /// <summary>同じ障害の診断情報。原因は発生週から決め、監視の有無では抽選や復旧量を変えない。</summary>
+    public string Diagnosis(bool monitoring)
+    {
+        if (!Active && !Recovered) return string.Empty;
+        if (!monitoring) return "原因未特定。API監視で詳しい原因を確認できます。";
+        switch (StartedWeek % 3)
+        {
+            case 0: return "原因は保存処理のタイムアウト。書き込み待ちが集中しています。";
+            case 1: return "原因は入力検証の例外。空の値を受け取った処理で失敗しています。";
+            default: return "原因は参照処理の遅延。データ取得が制限時間を超えています。";
+        }
+    }
+
     internal IncidentState(decimal risk)
     {
         Risk = risk;

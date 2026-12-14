@@ -6,6 +6,30 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void TechnicalActionsRespectReportAndDiagnosticSnapshot()
+    {
+        var game = ProductCatalog.Create("household", 1972);
+        var session = new PrototypeSession(game);
+        Assert.IsTrue(session.TryChooseInitialStack("firebase", out _));
+        for (int i = 0; i < 2; i++) Assert.IsTrue(game.TryAllocateHours(game.Employees[i], game.Tasks[i], 40));
+        Assert.IsTrue(session.TryAdvanceWeek());
+        Assert.IsFalse(session.TryMigrate("node-pg", out var message));
+        StringAssert.Contains("週報", message);
+        Assert.IsFalse(session.TryChooseInitialStack("node-pg", out _));
+        Assert.IsFalse(session.TryAddMonitoring(out _));
+        session.ContinuePlanning();
+        Assert.IsTrue(session.TryRelease(game.Features[0].Id, out _));
+        Assert.IsTrue(session.TryAddMonitoring(out _));
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.MonitoringTask, 20));
+        Assert.IsTrue(session.TryAdvanceWeek());
+        StringAssert.Contains("Firebase", PrototypePresentation.PracticeSummary(game.Employees[0]));
+        StringAssert.Contains("×1.05", PrototypePresentation.PracticeSummary(game.Employees[0]));
+        Assert.IsTrue(game.Incidents.Active);
+        StringAssert.Contains("原因未特定", PrototypePresentation.Incident(game.Incidents, true, game.LastWeekResult.Monitoring));
+        StringAssert.Contains("タイムアウト", PrototypePresentation.Incident(game.Incidents, true, game.Monitoring));
+    }
+
+    [Test]
     public void ReportBlocksInterviewsHiringAndCancellation()
     {
         var g = ProductCatalog.Create("household");

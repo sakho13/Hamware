@@ -134,6 +134,89 @@ public class GameSaveTests
         Assert.AreEqual(4, g.Employees.Count);
     }
 
+    [Test]
+    public void R10SavePreservesHiringAndStartsPracticeAtFirstUnfinishedWeek()
+    {
+        // PR #38 のv3。第1週のAPI作業40hと面談、第2週の採用予定と画面作業12h。
+        const string compressed =
+            "H4sIAMhwIGsC//MI9w1mZmBg4MzILy1OzcjPSdnCDuQyATEjAwLA+ExgHvsWEJcRrgbC14DKo6thQeJzEDCTCc1MHhxmsiLx" +
+            "QeaDHF3ByoBi+gQpVD42+zgfN/c/bl7wfMoGkOtlgPgFM6ouVqguFqhOZiQME2OD8tGBBHIQAk0JYEDlowMNAvK0BkzYQ+fp" +
+            "9rkgl6lg0QELchaoe2EhxQINFZBp3DhCh96Ag0L9rEh+hIWQ0NP+vmdT1j9uXPd85u6XPZscAzwZkWNTA0coI5shCjfjaevS" +
+            "p12zn0/Z/XLuIhyJAgGY0YyReLFp9/PZ6552LAWa9GxOx7M1C1/ObnuxooMJpsMBiymMWDzFgm4y0DSQsU0bHjevfNw8FWR+" +
+            "fz/QmXBTAnB4E92N6F5nRePrQEIgNOJx06RnU3Y+ndbyfk/H041Ln63d8rix+3FT59O2XoiS93s64TYl4AlkfLaDXMeamldS" +
+            "VMlDpA7W5IzEohIOHL5DDzem0gqYB9E9Smrac8MRdSAncKTmpWfmpaYWcbhCGdB8+2zxOkZ43sNeHqOXpcxo+ZkJic2Bo5Rg" +
+            "YCrIZQrwhRUWm7cxoVnKhGYpExZL2WGeQSpSmfCWVcnFTM7BUEtftvcxo1nKjGYpMxZLuZFKK5BlnISixlL7mvOKIPNaHfU/" +
+            "WiULd9++v9Z5ltTsm0yL7upE3dLg3gsAZQhGEU4HAAA=";
+        Directory.CreateDirectory(Path.GetDirectoryName(_slot));
+        using (var gz = new System.IO.Compression.GZipStream(new MemoryStream(Convert.FromBase64String(compressed)),
+            System.IO.Compression.CompressionMode.Decompress))
+        using (var file = File.Create(_slot)) gz.CopyTo(file);
+        Assert.IsTrue(GameSave.TryRead(_slot, out var game, out var report, out var error), error);
+        Assert.IsFalse(report);
+        Assert.AreEqual(2, game.CurrentWeek);
+        Assert.AreEqual(16, game.AllocatedHours);
+        Assert.AreEqual(0, game.Employees[0].TechnologyHours(TechnologyId.NodeJs));
+        Assert.IsNull(game.LastWeekResult.Stack);
+        Assert.AreSame(TechnologyStack.Sql, game.Stack);
+        Assert.AreSame(game.Employees[1], game.HiringOwner("engineer"));
+        game = RoundTrip(game, false);
+        game.AdvanceWeek();
+        game = RoundTrip(game, true);
+        Assert.AreEqual(3, game.Employees.Count);
+        Assert.AreEqual(12, game.Employees[0].TechnologyHours(TechnologyId.React));
+        Assert.AreEqual(0, game.Employees[0].TechnologyHours(TechnologyId.NodeJs));
+        Assert.IsNull(game.History[0].Stack);
+    }
+
+    [TestCase("household")]
+    [TestCase("business")]
+    public void StackOrderProgressMonitoringAndPracticeReplayAndContinue(string product)
+    {
+        var g = ProductCatalog.Create(product, 1972);
+        RoundTrip(g, false);
+        Assert.IsTrue(g.TryChooseInitialStack("firebase", out _));
+        g = RoundTrip(g, false);
+        Assert.IsTrue(g.TryAllocateHours(g.Employees[0], g.Tasks[0], 40));
+        Assert.IsTrue(g.TryAllocateHours(g.Employees[1], g.Tasks[1], 40));
+        g.AdvanceWeek();
+        Assert.IsTrue(g.TryAddImprovement(TaskType.Testing, out _));
+        Assert.IsTrue(g.TryMigrate("node-pg", out _));
+        Assert.IsTrue(g.TryAddMonitoring(out _));
+        Assert.IsTrue(g.TryAddImprovement(TaskType.Architecture, out _));
+        Assert.IsTrue(g.TryAllocateHours(g.Employees[0], g.Migration, 22));
+        Assert.IsTrue(g.TryAllocateHours(g.Employees[1], g.MonitoringTask, 10));
+        Assert.IsFalse(GameSave.TryWrite(_slot, g, true, out _));
+        g = RoundTrip(g, false);
+        g.AdvanceWeek();
+        var restored = RoundTrip(g, true);
+        Assert.AreEqual(22m, restored.Migration.CompletedProgressHours);
+        Assert.AreEqual(10m, restored.MonitoringTask.CompletedProgressHours);
+        Assert.AreEqual(40, restored.Employees[0].TechnologyHours(TechnologyId.Firebase));
+        foreach (var game in new[] { g, restored })
+        {
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Migration, 26));
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[1], game.MonitoringTask, 10));
+            game.AdvanceWeek();
+            Assert.IsTrue(game.Monitoring);
+            Assert.AreSame(TechnologyStack.Sql, game.Stack);
+        }
+        restored = RoundTrip(RoundTrip(restored, true), true);
+        Assert.AreSame(TechnologyStack.Firebase, restored.LastWeekResult.Stack);
+        Assert.AreSame(TechnologyStack.Sql, restored.LastWeekResult.NextStack);
+        Assert.IsTrue(restored.LastWeekResult.NextMonitoring);
+        Assert.IsNull(restored.Migration);
+        foreach (var game in new[] { g, restored })
+        {
+            Assert.IsTrue(game.TryRelease(game.Features[0].Id, out _));
+            for (int i = 0; i < 8; i++) game.AdvanceWeek();
+        }
+        restored = RoundTrip(restored, true);
+        Assert.AreEqual(g.RandomState, restored.RandomState);
+        Assert.AreEqual(g.Incidents.Id, restored.Incidents.Id);
+        Assert.AreEqual(g.Customers.Count, restored.Customers.Count);
+        Assert.AreEqual(40, restored.Employees[0].TechnologyHours(TechnologyId.Firebase));
+    }
+
     [SetUp]
     public void Setup()
     {
@@ -272,6 +355,7 @@ public class GameSaveTests
     [TestCase("version")]
     [TestCase("checkpoint")]
     [TestCase("recruitment")]
+    [TestCase("stack")]
     [TestCase("employee")]
     [TestCase("duplicate")]
     [TestCase("count")]
@@ -285,11 +369,13 @@ public class GameSaveTests
         var data = File.ReadAllBytes(_slot);
         const int checksumLength = 32;
         const int pairBytes = 16 + 16 + 4;
-        // v3の先頭は識別子、版、シナリオID、seed、画面、週、成長開始週、公開・改善・割当の件数。
-        int pair = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4 + 4 + 4;
+        // v4では成長開始週の後に技術開始週と長さ付きの初期構成IDが入る。
+        int stack = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4;
+        int pair = stack + 1 + data[stack] + 4 + 4 + 4;
         switch (problem)
         {
             case "version": data[4]++; break;
+            case "stack": data[stack + 1] = 0; break;
             case "recruitment": data[data.Length - checksumLength - 1] ^= 1; break;
             case "checkpoint": data[pair + pairBytes * 2] ^= 1; break;
             case "employee": Array.Clear(data, pair, 16); break;
