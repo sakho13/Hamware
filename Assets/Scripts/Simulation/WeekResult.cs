@@ -20,11 +20,12 @@ public sealed class WeekResult
     public TechnologyStack NextStack { get; }
     public bool Monitoring { get; }
     public bool NextMonitoring { get; }
+    public DeliverySnapshot Delivery { get; }
 
     internal WeekResult(int week, IEnumerable<EmployeeWeekResult> employees,
         IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
         IEnumerable<Release> releases, IncidentState incidents, CustomerState customers,
-        TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring)
+        TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring, DeliverySnapshot delivery = null)
     {
         Releases = releases.ToList().AsReadOnly();
         Incidents = incidents;
@@ -33,6 +34,7 @@ public sealed class WeekResult
         NextStack = nextStack;
         Monitoring = monitoring;
         NextMonitoring = nextMonitoring;
+        Delivery = delivery;
         Week = week;
         Employees = employees.ToList().AsReadOnly();
         Tasks = tasks.ToList().AsReadOnly();

@@ -172,6 +172,7 @@ public sealed partial class HamwareUI
             Game.Incidents.Active ? "warning" : "muted"));
         view.Add(Text($"React + {Game.Stack.Name}", "growth-note"));
         view.Add(Text(TechnologyStatus(), "small"));
+        DrawDelivery(view);
         view.Add(Text("機能の公開", "section-title"));
         foreach (var feature in Game.Features)
         {
@@ -225,12 +226,12 @@ public sealed partial class HamwareUI
         // 前週の再表示では今週すでに公開した機能も当時の公開候補として扱う。
         foreach (var feature in Game.Features.Where(f => releases.All(r => r.FeatureId != f.Id)))
         {
-            bool publishedLater = Game.Releases.Any(r => r.FeatureId == feature.Id);
-            var ready = Game.CanRelease(feature.Id, out var reason);
-            view.Add(Text(feature.Name + "　／　" + (publishedLater || ready ? "公開可能" : reason), "small"));
+            var ready = Game.CouldReleaseAfterLastWeek(feature.Id, out var reason);
+            view.Add(Text(feature.Name + "　／　" + (ready ? "公開可能" : reason), "small"));
         }
         if (releases.Count == Game.Features.Count) view.Add(Text("全機能を公開済みです。", "small"));
-        foreach (var task in Game.Tasks.Where(t => !t.IsCompleted && t.Purpose == TaskPurpose.Standard))
+        foreach (var task in Game.Tasks.Where(t => !t.IsCompleted &&
+            (t.Purpose == TaskPurpose.Standard || t.Purpose == TaskPurpose.SpecificationChange)))
         {
             var blockers = Game.GetBlockers(task);
             if (blockers.Count > 0)

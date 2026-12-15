@@ -26,7 +26,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [候補比較・面談・採用](Assets/Docs/Domains/Recruitment.md) | [#25](https://github.com/sakho13/Hamware/issues/25) |
 | [技術構成・習熟・監視](Assets/Docs/Domains/Technology.md) | [#26](https://github.com/sakho13/Hamware/issues/26) |
 
-保存形式v4は両シナリオで採用・技術構成・習熟に対応する。v1〜v3も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から技術習熟を記録する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v5は両シナリオで採用・技術構成・習熟・公開計画に対応する。v1〜v4も読み込める。v1〜v3では再開する計画週から技術習熟を記録し、v1〜v4の公開計画は未設定で始まる。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 開発の進め方
 
@@ -101,6 +101,10 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 |---|---|
 | `ProductState` | プロダクト全体の技術的負債と品質を保持し、初期値検証・増減時の上下限制御を行う |
 | `ProductHealthCalculator` | 技術的負債から進捗倍率を返す、副作用のない計算クラス |
+
+### 見積と納期（R12、Issue #27）
+
+「見積と納期を設定」で最初の2機能を6週間で公開する目標を立てられる。設定した週に仕様調査へ4h・8hを割り当てると、翌週の追加見積の幅が段階的に狭まる。計画の3週目に2番目の機能の追加作業が確定する。期限を2週間延ばすか、2番目の機能を後の公開に回せる。どちらも既存の進捗を保持する。係数、週次判定、対象外は[公開計画の仕様](Assets/Docs/Domains/Delivery.md)を参照。
 
 ### 技術構成と習熟（R11、Issue #26）
 

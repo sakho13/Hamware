@@ -352,6 +352,78 @@ public class GameSaveTests
         AssertReadFailure();
     }
 
+    [TestCase(DeliveryAction.Defer)]
+    [TestCase(DeliveryAction.Reduce)]
+    public void DeliveryResumePreservesPartialAssignmentsRevealsAndDecisions(DeliveryAction decision)
+    {
+        var game = ProductCatalog.Create("business", 1972);
+        game.AdvanceWeek();
+        Assert.IsTrue(game.TryPlanDelivery(DeliveryAction.Start, out _));
+        Assert.IsFalse(GameSave.TryWrite(_slot, game, true, out _));
+        Assert.IsTrue(game.TrySetResearch(game.Employees[0], 4, out _));
+        Assert.IsTrue(game.TryAllocateHours(game.Employees[1], game.Tasks[1], 15));
+        var copy = RoundTrip(game, false);
+        Assert.AreEqual(4, copy.ResearchAssigned(copy.Employees[0]));
+        Assert.AreEqual(19, copy.AllocatedHours);
+        game.AdvanceWeek();
+        copy.AdvanceWeek();
+        copy = RoundTrip(copy, true);
+        Assert.AreEqual(game.Delivery.EstimateLow, copy.LastWeekResult.Delivery.EstimateLow);
+        Assert.AreEqual(game.Delivery.EstimateHigh, copy.LastWeekResult.Delivery.EstimateHigh);
+        game.AdvanceWeek();
+        copy.AdvanceWeek();
+        copy = RoundTrip(RoundTrip(copy, true), true);
+        Assert.AreEqual(4, copy.Delivery.ChangeWeek);
+        Assert.AreEqual(game.Delivery.ActualHours, copy.Delivery.ActualHours);
+        Assert.AreEqual(1, copy.Tasks.Count(t => t.Purpose == TaskPurpose.SpecificationChange));
+        Assert.IsTrue(game.TryPlanDelivery(decision, out _));
+        Assert.IsTrue(copy.TryPlanDelivery(decision, out _));
+        Assert.IsFalse(GameSave.TryWrite(_slot, copy, true, out _));
+        copy = RoundTrip(copy, false);
+        Assert.AreEqual(decision, copy.Delivery.Decision);
+        Assert.AreEqual(DeliveryAction.None, copy.LastWeekResult.Delivery.Decision);
+        for (int i = 0; i < 6; ++i)
+        {
+            foreach (var simulation in new[] { game, copy })
+            {
+                if (simulation.CanRelease("csv", out _)) Assert.IsTrue(simulation.TryRelease("csv", out _));
+                var task = simulation.Tasks.FirstOrDefault(t => !t.IsCompleted && simulation.GetBlockers(t).Count == 0);
+                if (task != null) Assert.IsTrue(simulation.TryAllocateHours(simulation.Employees[0], task, 40));
+                simulation.AdvanceWeek();
+            }
+            copy = RoundTrip(copy, true);
+            Assert.AreEqual(game.RandomState, copy.RandomState);
+            Assert.AreEqual(game.Delivery.DueWeek, copy.Delivery.DueWeek);
+            Assert.AreEqual(game.Delivery.Targets, copy.Delivery.Targets);
+            Assert.AreEqual(game.Delivery.Status, copy.Delivery.Status);
+            Assert.AreEqual(game.Delivery.Remaining, copy.Delivery.Remaining);
+            CollectionAssert.AreEqual(game.Tasks.Select(t => t.Id), copy.Tasks.Select(t => t.Id));
+        }
+    }
+
+    [Test]
+    public void DeliveryCheckpointDetectsTamperingEvenWithRecomputedChecksum()
+    {
+        var game = ProductCatalog.Create("household");
+        Assert.IsTrue(game.TryPlanDelivery(DeliveryAction.Start, out _));
+        Assert.IsTrue(game.TrySetResearch(game.Employees[0], 8, out _));
+        game.AdvanceWeek();
+        game.AdvanceWeek();
+        RoundTrip(game, true);
+        var bytes = File.ReadAllBytes(_slot);
+        var marker = System.Text.Encoding.UTF8.GetBytes("release-pair-v1");
+        int index = Enumerable.Range(0, bytes.Length - marker.Length)
+            .First(i => bytes[i] == marker[0] && bytes.Skip(i).Take(marker.Length).SequenceEqual(marker));
+        int state = index + marker.Length;
+        for (int i = 0; i < 2; ++i) state += 1 + bytes[state];
+        bytes[state] ^= 1;
+        using (var sha = SHA256.Create())
+            sha.ComputeHash(bytes, 0, bytes.Length - 32).CopyTo(bytes, bytes.Length - 32);
+        File.WriteAllBytes(_slot, bytes);
+        AssertReadFailure();
+    }
+
+    [TestCase("delivery")]
     [TestCase("version")]
     [TestCase("checkpoint")]
     [TestCase("recruitment")]
@@ -369,11 +441,12 @@ public class GameSaveTests
         var data = File.ReadAllBytes(_slot);
         const int checksumLength = 32;
         const int pairBytes = 16 + 16 + 4;
-        // v4では成長開始週の後に技術開始週と長さ付きの初期構成IDが入る。
+        // v5では技術開始週と長さ付きの初期構成IDの後、各週の先頭に公開計画操作が1バイト入る。
         int stack = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4;
-        int pair = stack + 1 + data[stack] + 4 + 4 + 4;
+        int pair = stack + 1 + data[stack] + 1 + 4 + 4 + 4;
         switch (problem)
         {
+            case "delivery": data[stack + 1 + data[stack]] = 255; break;
             case "version": data[4]++; break;
             case "stack": data[stack + 1] = 0; break;
             case "recruitment": data[data.Length - checksumLength - 1] ^= 1; break;

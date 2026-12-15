@@ -40,7 +40,7 @@ public sealed class TechnologyStack
     public TechnologyId? TechnologyFor(DevelopmentTask task)
     {
         if (task.Purpose == TaskPurpose.Recovery) return Backend;
-        if (task.Purpose != TaskPurpose.Standard) return null;
+        if (task.Purpose != TaskPurpose.Standard && task.Purpose != TaskPurpose.SpecificationChange) return null;
         switch (task.Type)
         {
             case TaskType.FrontendImplementation: return TechnologyId.React;

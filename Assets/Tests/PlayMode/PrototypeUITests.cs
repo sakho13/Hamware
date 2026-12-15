@@ -56,6 +56,52 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Delivery_ForecastScopeAndResume()
+    {
+        Click("delivery");
+        Click("delivery-start");
+        var id = Game.Employees[0].Id;
+        _ui.Root.Q<IntegerField>("research-" + id).value = 9;
+        Click("set-research-" + id);
+        StringAssert.Contains("0〜8h", _ui.Root.Q<Label>("delivery-error").text);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        _ui.Root.Q<IntegerField>("research-" + id).value = 8;
+        Click("set-research-" + id);
+        Assert.AreEqual(72, Game.AvailableHours);
+        yield return Capture("delivery-research.png", 1280, 720);
+        Click("close-delivery");
+        AdvanceAndContinue();
+        Assert.AreEqual(16, Game.Delivery.EstimateHigh - Game.Delivery.EstimateLow);
+        Click("advance");
+        Click("confirm-week");
+        string report = _ui.Root.Q<Label>("delivery-report").text;
+        StringAssert.Contains("前年同期比", report);
+        yield return Capture("delivery-report.png");
+        Click("continue");
+        Click("delivery");
+        yield return Capture("delivery-choice.png", 1280, 720);
+        Click("delivery-reduce");
+        Assert.AreEqual("収支入力", Game.Delivery.Targets);
+        Assert.AreEqual(80m, Game.Delivery.Remaining);
+        Assert.IsNull(_ui.Root.Q<Button>("delivery-defer"));
+        Click("close-delivery");
+        Click("save");
+        Click("load-auto");
+        Click("confirm-load");
+        Assert.AreEqual(report, _ui.Root.Q<Label>("delivery-report").text);
+        Click("continue");
+        Click("delivery");
+        Click("delivery-defer");
+        Assert.AreEqual(8, Game.Delivery.DueWeek);
+        Click("close-delivery");
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(DeliveryAction.Reduce, Game.Delivery.Decision);
+        Assert.AreEqual(6, Game.Delivery.DueWeek);
+        Assert.AreEqual(1, Game.Tasks.Count(t => t.Purpose == TaskPurpose.SpecificationChange));
+    }
+
+    [UnityTest]
     public IEnumerator Technology_CompareMigrateMonitorAndResume()
     {
         Click("technology");

@@ -45,7 +45,14 @@ public partial class GameSimulation
 
     // 開発バックログや既存タスクの採番には混ぜず、割当・週末確定・再生では共通の勤務として扱う。
     private readonly List<DevelopmentTask> _recruitmentWork = new List<DevelopmentTask>();
-    internal IEnumerable<DevelopmentTask> AllWork => _tasks.Concat(_recruitmentWork);
+    internal IEnumerable<DevelopmentTask> AllWork
+    {
+        get
+        {
+            var work = _tasks.Concat(_recruitmentWork);
+            return ResearchWork == null ? work : work.Concat(new[] { ResearchWork });
+        }
+    }
 
     private void InitializeRecruitment()
     {
@@ -156,6 +163,8 @@ public partial class GameSimulation
     {
         switch (task.Purpose)
         {
+            case TaskPurpose.Research:
+                return task == ResearchWork && TrySetResearch(employee, hours, out _);
             case TaskPurpose.Interview:
                 return TrySetInterviewHours(employee, task.SourceId, hours, out _);
             case TaskPurpose.Hiring:

@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1（M2）・v2（実務経験）・v3（採用）・v4（技術）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1（M2）・v2（実務経験）・v3（採用）・v4（技術）・v5（公開計画）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 4;
+    private const int Version = 5;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -46,6 +46,7 @@ internal static class CampaignJournal
 
     private static bool NoPlanningActions(GameSimulation game) =>
         game.AllocatedHours == 0 &&
+        game.DeliveryActionAt(game.CurrentWeek) == DeliveryAction.None &&
         !game.Releases.Any(r => r.Week == game.CurrentWeek) &&
         !game.WorkOrders.Any(i => i.Week == game.CurrentWeek);
 
@@ -98,6 +99,11 @@ internal static class CampaignJournal
 
     private static void ReadPlan(BinaryReader input, GameSimulation game, int version)
     {
+        if (version >= 5)
+        {
+            var action = (DeliveryAction)input.ReadByte();
+            if (action != DeliveryAction.None) Require(game.TryPlanDelivery(action, out _));
+        }
         int releases = ReadCount(input, game.Features.Count);
         for (int i = 0; i < releases; ++i)
             Require(game.TryRelease(ReadId(input), out _));
@@ -156,6 +162,7 @@ internal static class CampaignJournal
         var improvements = game.WorkOrders.ToLookup(i => i.Week);
         for (int week = 1; week <= game.CurrentWeek; ++week)
         {
+            if (version >= 5) output.Write((byte)game.DeliveryActionAt(week));
             output.Write(releases[week].Count());
             foreach (var release in releases[week]) WriteId(output, release.FeatureId);
             output.Write(improvements[week].Count());
@@ -231,6 +238,30 @@ internal static class CampaignJournal
                     WriteId(output, technology.ToString());
                     output.Write(employee.TechnologyHours(technology));
                 }
+        }
+        if (version >= 5)
+        {
+            var plan = game.Delivery;
+            output.Write(plan != null);
+            if (plan != null)
+            {
+                WriteId(output, DeliveryPlan.RuleId);
+                WriteId(output, game.Features[0].Id);
+                WriteId(output, game.Features[1].Id);
+                output.Write(game.DeliveryDrawState);
+                output.Write(game.ResearchWork.Id.ToByteArray());
+                output.Write(plan.StartWeek);
+                output.Write(plan.ChangeWeek);
+                output.Write(plan.DueWeek);
+                output.Write(plan.ResearchHours);
+                output.Write(plan.EstimateLow);
+                output.Write(plan.EstimateHigh);
+                output.Write(plan.ActualHours ?? 0);
+                output.Write(plan.Remaining);
+                output.Write((byte)plan.Decision);
+                output.Write(plan.DecisionWeek);
+                output.Write((byte)plan.Status);
+            }
         }
         output.Write(game.Tasks.Count);
         foreach (var t in game.Tasks)

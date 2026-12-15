@@ -36,6 +36,18 @@ public sealed class PrototypeSession
         return Simulation.TryRelease(featureId, out reason);
     }
 
+    public bool TryPlanDelivery(DeliveryAction action, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから公開計画を変更してください。"; return false; }
+        return Simulation.TryPlanDelivery(action, out reason);
+    }
+
+    public bool TrySetResearch(Employee employee, int hours, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから調査時間を設定してください。"; return false; }
+        return Simulation.TrySetResearch(employee, hours, out reason);
+    }
+
     public bool TryAddImprovement(TaskType type, out string reason)
     {
         if (IsShowingReport) { reason = "週報を閉じてから追加してください。"; return false; }

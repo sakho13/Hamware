@@ -340,6 +340,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         scroll.Add(Text($"実勤務 {report.WorkedHours}h    →    反映した進捗 {N(report.AppliedProgress)}h相当", "report-summary"));
         if (continueRequired) scroll.Add(Text(_message, "small"));
         DrawTechnologyReport(scroll, report);
+        DrawDeliveryReport(scroll, report.Delivery);
         DrawRecruitmentReport(scroll, report);
         DrawOperationsReport(scroll, report);
         var p = report.Product;
@@ -366,7 +367,8 @@ public sealed partial class HamwareUI : MonoBehaviour
             scroll.Add(Text($"{(task.CompletedThisWeek ? "[完了] " : "")}{task.Name}  ·  {N(task.ProgressBefore)} → {N(task.ProgressAfter)} / {task.RequiredProgress} h相当", "report-line"));
             foreach (var c in task.Contributions)
             {
-                if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring)
+                if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring ||
+                    task.Purpose == TaskPurpose.Research)
                 {
                     scroll.Add(Text($"  {c.EmployeeName}   実勤務 {c.WorkedHours}h", "small"));
                     continue;
@@ -378,7 +380,8 @@ public sealed partial class HamwareUI : MonoBehaviour
             }
             if (task.DiscardedProgress > 0)
                 scroll.Add(Text($"  完了上限による余り {N(task.DiscardedProgress)}h相当（勤務時間は返却されません）", "small"));
-            if (task.CompletedThisWeek && task.Purpose != TaskPurpose.Migration && task.Purpose != TaskPurpose.Monitoring)
+            if (task.CompletedThisWeek && task.Purpose != TaskPurpose.Migration &&
+                task.Purpose != TaskPurpose.Monitoring && task.Purpose != TaskPurpose.Research)
                 scroll.Add(Text($"  完了効果：負債 {Signed(task.TechnicalDebtChange)} ／ 品質 {Signed(task.QualityChange)}", "small"));
         }
         card.Add(scroll);

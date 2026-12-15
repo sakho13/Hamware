@@ -199,19 +199,36 @@ public partial class GameSimulation
         var additions = new List<DevelopmentTask>();
         var incidents = IncidentRules.Prepare(this, prepared, random, additions);
         var customers = CustomerRules.Prepare(this, prepared, incidents, random, additions);
+        // 追加仕様は次週の仕事。既存の前提と進捗を維持して公開条件だけを拡張する。
+        DevelopmentTask change = null;
+        Feature expanded = null;
+        if (_delivery != null && nextWeek == _delivery.ChangeWeek)
+        {
+            var target = _features[1];
+            change = _delivery.CreateChange(NextId(additions.Count), target, Definition.IsBusiness);
+            expanded = new Feature(target.Id, target.Name, target.Benefit, target.TaskIds.Concat(new[] { change.Id }));
+            additions.Add(change);
+        }
         ValidateNewTasks(additions);
+        var delivery = DescribeDelivery(nextWeek, prepared, change ?? _change);
         var migration = prepared.TaskResults.SingleOrDefault(t => t.Purpose == TaskPurpose.Migration && t.CompletedThisWeek);
         var nextStack = migration == null ? Stack : TechnologyStack.Find(migration.SourceId)
             ?? throw new System.InvalidOperationException("移行先が不正です。");
         bool nextMonitoring = Monitoring || prepared.TaskResults.Any(t => t.Purpose == TaskPurpose.Monitoring && t.CompletedThisWeek);
         var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
-            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring);
+            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, delivery);
 
         prepared.Commit();
         Stack = nextStack;
         Monitoring = nextMonitoring;
         _tasks.AddRange(additions);
+        if (change != null)
+        {
+            _change = change;
+            _prerequisites.Add(change.Id, _features[1].TaskIds);
+            _features[1] = expanded;
+        }
         // 当週の社員別実績を確定した後で、次週の社員一覧にだけ加える。
         _employees.AddRange(joining);
         Incidents = incidents;

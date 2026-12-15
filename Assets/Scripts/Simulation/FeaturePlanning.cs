@@ -61,7 +61,7 @@ public partial class GameSimulation
     /// <summary>未着手・未割当のタスクのみ前提を変更できる。全辺の検証後に一括で置き換える。</summary>
     public bool TrySetPrerequisites(DevelopmentTask task, IEnumerable<Guid> prerequisiteIds)
     {
-        if (task == null || prerequisiteIds == null || !_tasks.Contains(task) ||
+        if (task == null || task.Purpose == TaskPurpose.SpecificationChange || prerequisiteIds == null || !_tasks.Contains(task) ||
             task.CompletedProgressHours != 0m || _allocations.ContainsKey(task)) return false;
         var ids = prerequisiteIds.ToList();
         if (ids.Distinct().Count() != ids.Count || ids.Any(id => !_tasks.Any(t => t.Id == id))) return false;
@@ -93,6 +93,13 @@ public partial class GameSimulation
 
     /// <summary>表示と操作で同じ条件を使う。今週の割当だけでは完了扱いにしない。</summary>
     public bool CanRelease(string featureId, out string reason)
+        => CheckRelease(featureId, CurrentWeek, out reason);
+
+    // 前週の週報を開き直す時は、当週に行った公開・計画開始をまだ反映しない。
+    public bool CouldReleaseAfterLastWeek(string featureId, out string reason)
+        => CheckRelease(featureId, CurrentWeek - 1, out reason);
+
+    private bool CheckRelease(string featureId, int plannedThrough, out string reason)
     {
         var feature = _features.Find(f => f.Id == featureId);
         if (feature == null)
@@ -100,9 +107,14 @@ public partial class GameSimulation
             reason = "対象の機能が見つかりません。";
             return false;
         }
-        if (_releases.Any(r => r.FeatureId == featureId))
+        if (_releases.Any(r => r.FeatureId == featureId && r.Week <= plannedThrough))
         {
             reason = "すでに公開済みです。";
+            return false;
+        }
+        if (_delivery != null && _delivery.StartWeek <= plannedThrough && _change == null && feature == _features[1])
+        {
+            reason = $"W{_delivery.ChangeWeek} に追加仕様が確定してから公開できます。";
             return false;
         }
         var pending = _tasks.Where(t => !t.IsCompleted && feature.TaskIds.Contains(t.Id)).Select(t => t.Name).ToList();

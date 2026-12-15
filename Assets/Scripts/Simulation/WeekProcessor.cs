@@ -53,7 +53,8 @@ internal sealed class WeekProcessor
             var profile = TaskSkillProfiles.Get(task.Type);
             var productProfile = TaskProductProfiles.Get(task.Type);
             decimal multiplier = productProfile.IsDebtSensitive ? debtMultiplier : 1m;
-            bool fixedTime = task.IsTechnicalWork || task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
+            bool fixedTime = task.IsTechnicalWork || task.Purpose == TaskPurpose.Research ||
+                task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
             var contributions = orderedEmployees.Select(e =>
                 new WorkContribution(e, profile, allocation[e], multiplier, fixedTime, stack?.TechnologyFor(task), stack?.RateFor(task) ?? 1m)).ToList();
             decimal calculated = contributions.Sum(c => c.CalculatedProgress);
