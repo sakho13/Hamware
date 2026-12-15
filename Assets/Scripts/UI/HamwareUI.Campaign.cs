@@ -168,8 +168,10 @@ public sealed partial class HamwareUI
         var view = new ScrollView { name = "operations" };
         view.AddToClassList("operations");
         view.Add(Text("サービスの状況", "section-title"));
-        view.Add(Text(PrototypePresentation.Incident(Game.Incidents, Game.Releases.Count != 0),
+        view.Add(Text(PrototypePresentation.Incident(Game.Incidents, Game.Releases.Count != 0, Game.Monitoring),
             Game.Incidents.Active ? "warning" : "muted"));
+        view.Add(Text($"React + {Game.Stack.Name}", "growth-note"));
+        view.Add(Text(TechnologyStatus(), "small"));
         view.Add(Text("機能の公開", "section-title"));
         foreach (var feature in Game.Features)
         {
@@ -214,7 +216,7 @@ public sealed partial class HamwareUI
         var releases = Game.Releases.Where(r => r.Week <= report.Week).ToList();
         if (releases.Count > 0)
             view.Add(Text("公開履歴　" + string.Join("　／　", releases.Select(r => $"W{r.Week} {r.Name}")), "small"));
-        view.Add(Text(PrototypePresentation.Incident(report.Incidents, releases.Count > 0),
+        view.Add(Text(PrototypePresentation.Incident(report.Incidents, releases.Count > 0, report.Monitoring),
             report.Incidents.Active ? "warning" : "report-line"));
         var state = report.Customers;
         view.Add(Text($"{(Game.Definition.IsBusiness ? "法人顧客" : "利用者")} {state.Count:N0}  ／  満足度 {N(state.Satisfaction)}", "report-line"));

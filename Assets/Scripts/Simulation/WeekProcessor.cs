@@ -28,7 +28,7 @@ internal sealed class WeekProcessor
     /// <exception cref="OverflowException">進捗・完了効果の合計がdecimalの範囲を超える場合。</exception>
     internal PreparedWeek Prepare(IReadOnlyDictionary<DevelopmentTask, Dictionary<Employee, int>> allocations,
         ProductState product, IReadOnlyList<DevelopmentTask> taskOrder = null, IReadOnlyList<Employee> employees = null,
-        bool awardExperience = true)
+        bool awardExperience = true, TechnologyStack stack = null)
     {
         if (allocations == null) throw new ArgumentNullException(nameof(allocations));
         if (product == null) throw new ArgumentNullException(nameof(product));
@@ -53,9 +53,9 @@ internal sealed class WeekProcessor
             var profile = TaskSkillProfiles.Get(task.Type);
             var productProfile = TaskProductProfiles.Get(task.Type);
             decimal multiplier = productProfile.IsDebtSensitive ? debtMultiplier : 1m;
-            bool fixedTime = task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
+            bool fixedTime = task.IsTechnicalWork || task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
             var contributions = orderedEmployees.Select(e =>
-                new WorkContribution(e, profile, allocation[e], multiplier, fixedTime)).ToList();
+                new WorkContribution(e, profile, allocation[e], multiplier, fixedTime, stack?.TechnologyFor(task), stack?.RateFor(task) ?? 1m)).ToList();
             decimal calculated = contributions.Sum(c => c.CalculatedProgress);
             var progress = task.PrepareProgress(calculated);
             changes.Add(progress);

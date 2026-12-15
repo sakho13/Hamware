@@ -81,6 +81,8 @@ public class CampaignTests
                 Assert.AreEqual(skill?.Level, copy?.Level);
                 Assert.AreEqual(employee.GetExperience(type), restored.GetExperience(type));
             }
+            foreach (TechnologyId tech in System.Enum.GetValues(typeof(TechnologyId)))
+                Assert.AreEqual(employee.TechnologyHours(tech), restored.TechnologyHours(tech));
         }
         CollectionAssert.AreEqual(expected.Tasks.Select(t => (t.Id, t.Purpose, t.SourceId, t.CompletedProgressHours)),
             actual.Tasks.Select(t => (t.Id, t.Purpose, t.SourceId, t.CompletedProgressHours)));

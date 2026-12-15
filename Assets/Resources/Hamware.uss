@@ -117,3 +117,17 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .chestnut .face, .chestnut .ear-left, .chestnut .ear-right { background-color: rgb(221, 163, 119); border-color: rgb(221, 163, 119); }
 .cream .face, .cream .ear-left, .cream .ear-right { background-color: rgb(247, 221, 157); border-color: rgb(247, 221, 157); }
 .silver .face, .silver .ear-left, .silver .ear-right { background-color: rgb(181, 201, 202); border-color: rgb(181, 201, 202); }
+
+.tech-panel { width: 1120px; max-width: 94%; }
+.tech-panel ScrollView { flex-shrink: 1; margin-bottom: 16px; }
+.stack-card { flex-grow: 1; flex-basis: 0; margin: 18px 6px 12px; border-radius: 16px; background-color: rgb(247,247,240); padding: 20px 24px; border-width: 2px; border-color: rgb(221,224,211); }
+.stack-card.active-stack { background-color: rgb(237,245,229); border-color: rgb(81,133,93); }
+.stack-card .small { margin: 2px 0 15px; font-size: 16px; }
+.stack-card .primary, .stack-current { margin-top: 15px; min-height: 46px; }
+.stack-current { -unity-text-align: middle-center; color: rgb(48,108,76); -unity-font-style: bold; }
+.stack-card .primary:disabled { background-color: rgb(227,230,217); color: rgb(77,89,75); }
+.stack-value { color: rgb(36,95,64); font-size: 18px; -unity-font-style: bold; }
+.tech-ops { flex-direction: row; align-items: center; padding: 10px 18px 18px; background-color: rgb(239,242,237); border-radius: 12px; margin: 0 6px 6px; }
+.tech-ops .employee-info { flex-basis: 0; flex-grow: 1; }
+.tech-note, .practice { color: rgb(47,101,82); font-size: 15px; margin: 3px 0 7px; }
+.practice { margin: 9px 0 0; font-size: 14px; }

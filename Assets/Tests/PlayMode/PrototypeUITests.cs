@@ -56,6 +56,60 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Technology_CompareMigrateMonitorAndResume()
+    {
+        Click("technology");
+        yield return Capture("technology.png");
+        yield return Capture("technology-1280x720.png", 1280, 720);
+        Click("choose-firebase");
+        Assert.AreSame(TechnologyStack.Firebase, Game.Stack);
+        Allocate(Game.Employees[0], Game.Tasks[0], 40);
+        Allocate(Game.Employees[1], Game.Tasks[1], 40);
+        Click("technology");
+        Assert.IsFalse(_ui.Root.Q<Button>("choose-node-pg").enabledInHierarchy);
+        Click("close-technology");
+        Click("advance");
+        Click("confirm-week");
+        var lines = _ui.Root.Q("report-content").Query<Label>().ToList();
+        Assert.IsTrue(lines.Any(l => l.text.Contains("構成1.2") && l.text.Contains("Firebase習熟1")));
+        Assert.IsTrue(lines.Any(l => l.text.Contains("翌週 ×1.05")));
+        Click("continue");
+        Click("release-" + Game.Features[0].Id);
+        Click("technology");
+        Click("migrate-node-pg");
+        Click("technology");
+        Assert.IsFalse(_ui.Root.Q<Button>("migrate-node-pg").enabledInHierarchy);
+        Click("add-monitoring");
+        Allocate(Game.Employees[0], Game.Migration, 30);
+        Allocate(Game.Employees[1], Game.Migration, 19);
+        StringAssert.Contains("残り時間", _ui.Root.Q<Label>("status").text);
+        Assert.AreEqual(30, Game.AllocatedHours);
+        Allocate(Game.Employees[1], Game.Migration, 18);
+        Allocate(Game.Employees[1], Game.MonitoringTask, 20);
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(68, Game.AllocatedHours);
+        Assert.AreSame(TechnologyStack.Firebase, Game.Stack);
+        Click("advance");
+        Click("confirm-week");
+        StringAssert.Contains("翌週から Node.js", _ui.Root.Q<Label>("stack-result").text);
+        StringAssert.Contains("翌週から監視開始", _ui.Root.Q<Label>("stack-result").text);
+        yield return Capture("technology-report.png");
+        Click("continue");
+        Click("load-auto");
+        Click("confirm-load");
+        Click("continue");
+        Assert.IsTrue(Game.Monitoring);
+        Assert.IsNull(Game.Migration);
+        Assert.AreSame(TechnologyStack.Sql, Game.Stack);
+        Assert.AreEqual(1, Game.Releases.Count);
+        Assert.AreEqual(40, Game.Employees[0].TechnologyHours(TechnologyId.Firebase));
+        Assert.IsTrue(_ui.Root.Q("operations").Query<Label>().ToList().Any(l => l.text.Contains("タイムアウト")));
+        yield return Capture("technology-operations.png", 1280, 720);
+    }
+
+    [UnityTest]
     public IEnumerator Recruitment_CompareInterviewHireAndResumeWithoutDuplicatingStaff()
     {
         Click("recruit");

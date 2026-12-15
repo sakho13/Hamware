@@ -16,6 +16,7 @@ public class DevelopmentTask
     /// <summary>必要なスキルを表すTypeと、作業の発生理由を分ける。</summary>
     public TaskPurpose Purpose { get; }
     public string SourceId { get; }
+    public bool IsTechnicalWork => Purpose == TaskPurpose.Migration || Purpose == TaskPurpose.Monitoring;
     internal bool AppliesProductEffects => Purpose == TaskPurpose.Standard || Purpose == TaskPurpose.Improvement;
 
     /// <summary>

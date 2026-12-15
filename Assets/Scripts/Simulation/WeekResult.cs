@@ -16,14 +16,23 @@ public sealed class WeekResult
     public IReadOnlyList<Release> Releases { get; }
     public IncidentState Incidents { get; }
     public CustomerState Customers { get; }
+    public TechnologyStack Stack { get; }
+    public TechnologyStack NextStack { get; }
+    public bool Monitoring { get; }
+    public bool NextMonitoring { get; }
 
     internal WeekResult(int week, IEnumerable<EmployeeWeekResult> employees,
         IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
-        IEnumerable<Release> releases, IncidentState incidents, CustomerState customers)
+        IEnumerable<Release> releases, IncidentState incidents, CustomerState customers,
+        TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring)
     {
         Releases = releases.ToList().AsReadOnly();
         Incidents = incidents;
         Customers = customers;
+        Stack = stack;
+        NextStack = nextStack;
+        Monitoring = monitoring;
+        NextMonitoring = nextMonitoring;
         Week = week;
         Employees = employees.ToList().AsReadOnly();
         Tasks = tasks.ToList().AsReadOnly();
@@ -41,9 +50,10 @@ public sealed class EmployeeWeekResult
     public decimal FatigueBefore { get; }
     public decimal FatigueAfter { get; }
     public IReadOnlyList<SkillGrowth> Growth { get; }
+    public IReadOnlyList<TechnologyPractice> Practice { get; }
 
     internal EmployeeWeekResult(Guid employeeId, string name, int workedHours, decimal fatigueBefore,
-        decimal fatigueAfter, IReadOnlyList<SkillGrowth> growth)
+        decimal fatigueAfter, IReadOnlyList<SkillGrowth> growth, IReadOnlyList<TechnologyPractice> practice)
     {
         EmployeeId = employeeId;
         Name = name;
@@ -51,6 +61,7 @@ public sealed class EmployeeWeekResult
         FatigueBefore = fatigueBefore;
         FatigueAfter = fatigueAfter;
         Growth = growth;
+        Practice = practice;
     }
 }
 
@@ -62,8 +73,12 @@ public sealed class WorkContribution
     public decimal SkillMultiplier { get; }
     public decimal FatigueMultiplier { get; }
     public decimal DebtMultiplier { get; }
+    public TechnologyId? Technology { get; }
+    public decimal StackMultiplier { get; } = 1m;
+    public decimal PracticeMultiplier { get; } = 1m;
     public decimal CalculatedProgress { get; }
-    internal WorkContribution(Employee employee, TaskSkillProfile profile, int hours, decimal debtMultiplier, bool fixedTime = false)
+    internal WorkContribution(Employee employee, TaskSkillProfile profile, int hours, decimal debtMultiplier, bool fixedTime = false,
+        TechnologyId? technology = null, decimal stackMultiplier = 1m)
     {
         if (employee == null) throw new ArgumentNullException(nameof(employee));
         if (hours < 0) throw new ArgumentOutOfRangeException(nameof(hours));
@@ -71,7 +86,7 @@ public sealed class WorkContribution
         EmployeeId = employee.Id;
         EmployeeName = employee.Name;
         WorkedHours = hours;
-        // 面談と採用手続きは実時間で終了する。担当者の疲労と経験値は通常どおり計算する。
+        // 採用・移行・監視は実時間で終了する。担当者の疲労と経験値は通常どおり計算する。
         if (fixedTime)
         {
             SkillMultiplier = FatigueMultiplier = DebtMultiplier = 1m;
@@ -81,7 +96,11 @@ public sealed class WorkContribution
         SkillMultiplier = calculator.CalculateSkillMultiplier(employee, profile);
         FatigueMultiplier = FatigueCalculator.CalculateProductivityMultiplier(employee.Fatigue);
         DebtMultiplier = debtMultiplier;
-        CalculatedProgress = calculator.CalculateProgress(employee, profile, hours) * debtMultiplier;
+        Technology = technology;
+        StackMultiplier = stackMultiplier;
+        if (technology.HasValue) PracticeMultiplier = TechnologyPractice.Rate(employee.TechnologyHours(technology.Value));
+        CalculatedProgress = calculator.CalculateProgress(employee, profile, hours) * debtMultiplier
+            * StackMultiplier * PracticeMultiplier;
     }
 }
 

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum TaskPurpose { Standard, Improvement, Recovery, Answer, Faq, Interview, Hiring }
+public enum TaskPurpose { Standard, Improvement, Recovery, Answer, Faq, Interview, Hiring, Migration, Monitoring }
 
 /// <summary>今週の計画に加えた改善。保存時に追加順も維持する。</summary>
 public sealed class ImprovementOrder
@@ -10,17 +10,23 @@ public sealed class ImprovementOrder
     public int Week { get; }
     public TaskType Type { get; }
 
-    internal ImprovementOrder(int week, TaskType type)
+    public TaskPurpose Purpose { get; }
+    public string SourceId { get; }
+    internal ImprovementOrder(int week, DevelopmentTask task)
     {
         Week = week;
-        Type = type;
+        Type = task.Type;
+        Purpose = task.Purpose;
+        SourceId = task.SourceId;
     }
 }
 
 public partial class GameSimulation
 {
     private readonly List<ImprovementOrder> _improvements = new List<ImprovementOrder>();
-    public IReadOnlyList<ImprovementOrder> Improvements => _improvements.AsReadOnly();
+    internal IReadOnlyList<ImprovementOrder> WorkOrders => _improvements.AsReadOnly();
+    public IReadOnlyList<ImprovementOrder> Improvements => _improvements
+        .Where(i => i.Purpose == TaskPurpose.Improvement).ToList().AsReadOnly();
     public ProductDefinition Definition { get; private set; }
     public uint Seed { get; private set; }
     public uint RandomState { get; private set; }
