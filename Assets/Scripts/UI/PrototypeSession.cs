@@ -30,6 +30,12 @@ public sealed class PrototypeSession
     public bool TrySave(string path, out string error)
         => GameSave.TryWrite(path, Simulation, IsShowingReport, out error);
 
+    public bool TryDecideChange(ChangeDecision decision, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから変更してください。"; return false; }
+        return Simulation.TryDecideChange(decision, out reason);
+    }
+
     public bool TryRelease(string featureId, out string reason)
     {
         if (IsShowingReport) { reason = "週報を閉じてから公開してください。"; return false; }

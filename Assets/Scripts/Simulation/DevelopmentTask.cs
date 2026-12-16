@@ -27,7 +27,14 @@ public class DevelopmentTask
     /// <summary>
     /// タスク完了に必要な基準進捗工数(時間相当)
     /// </summary>
-    public int RequiredProgressHours { get; }
+    public int RequiredProgressHours { get; private set; }
+
+    internal bool TryReduceScope(int hours)
+    {
+        if (hours <= CompletedProgressHours || hours >= RequiredProgressHours) return false;
+        RequiredProgressHours = hours;
+        return true;
+    }
 
     /// <summary>
     /// 補正後の累積進捗工数(時間相当)。実際の消費勤務時間とは異なる。

@@ -27,11 +27,11 @@ public sealed class Release
     public int Benefit { get; }
     public int Week { get; }
 
-    internal Release(Feature feature, int week)
+    internal Release(Feature feature, int week, int penalty = 0)
     {
         FeatureId = feature.Id;
         Name = feature.Name;
-        Benefit = feature.Benefit;
+        Benefit = feature.Benefit - penalty;
         Week = week;
     }
 }
@@ -119,7 +119,10 @@ public partial class GameSimulation
     public bool TryRelease(string featureId, out string reason)
     {
         if (!CanRelease(featureId, out reason)) return false;
-        _releases.Add(new Release(_features.Find(f => f.Id == featureId), CurrentWeek));
+        bool update = Change?.FeatureId == featureId;
+        int penalty = update ? Change.Benefit - Change.ReleaseBenefit(CurrentWeek) : 0;
+        _releases.Add(new Release(_features.Find(f => f.Id == featureId), CurrentWeek, penalty));
+        if (update) Change = Change.Publish(CurrentWeek);
         return true;
     }
 

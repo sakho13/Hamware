@@ -25,15 +25,16 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [実務による基本スキルの成長](Assets/Docs/Domains/Skill.md) | [#24](https://github.com/sakho13/Hamware/issues/24) |
 | [候補比較・面談・採用](Assets/Docs/Domains/Recruitment.md) | [#25](https://github.com/sakho13/Hamware/issues/25) |
 | [技術構成・習熟・監視](Assets/Docs/Domains/Technology.md) | [#26](https://github.com/sakho13/Hamware/issues/26) |
+| [見積もり・仕様変更・納期](Assets/Docs/Domains/ChangeRequest.md) | [#27](https://github.com/sakho13/Hamware/issues/27) |
 
-保存形式v4は両シナリオで採用・技術構成・習熟に対応する。v1〜v3も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から技術習熟を記録する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v5はv1〜v4も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 開発の進め方
 
 - 各GitHub Issueが1つの機能スライスをスコープする
 - 実装前に詳細な開発計画を立て、合意した上で実装する(plan-first)
 - 各変更はNUnit EditModeテストで検証し、Unity Test Runnerの結果(全PASS)をもって完了とする
-- git / GitHub操作(commit, push, PR作成)は開発者が手動で行う
+- 実装と検証が完了したら、追加の指示を待たずに作業ブランチへコミット・プッシュし、対象Issueに紐づくPRを作成する。マージは開発者が行う。
 
 ## 設計方針
 
@@ -101,6 +102,14 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 |---|---|
 | `ProductState` | プロダクト全体の技術的負債と品質を保持し、初期値検証・増減時の上下限制御を行う |
 | `ProductHealthCalculator` | 技術的負債から進捗倍率を返す、副作用のない計算クラス |
+
+### 追加要望に応える（R12、Issue #27）
+
+収支入力またはCSV取込を公開した翌週に、1件の仕様変更が届く。例えば第2週に収支入力を公開すると、第3週に「定期入力＋祝日の振替」を依頼される。公開期限は第5週。実装完了の翌週から公開できるので、第4週末までに実装を終える必要がある。
+
+- 見積もりは60±12h相当。任意の要件調査（Planning）が8h相当進むと、週報で必要量が分かる。実装を先に進めてもよい。
+- 右側の「仕様変更」で2週の延期、または追加部分を外すスコープ削減を選べる。両方とも各1回。縮小は実装進捗が24h相当未満の間に限り、必要量が24h相当減る。
+- 公開便益は通常4、縮小時2。延期または遅延でさらに1下がる。現時点では契約や残業は扱わない。調整箇所と判定時期は[追加要望の仕様](Assets/Docs/Domains/ChangeRequest.md)を参照。
 
 ### 技術構成と習熟（R11、Issue #26）
 

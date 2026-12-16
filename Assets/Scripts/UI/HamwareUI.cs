@@ -147,7 +147,8 @@ public sealed partial class HamwareUI : MonoBehaviour
         var scroll = new ScrollView { name = "tasks" };
         scroll.AddToClassList("tasks");
         var pending = Game.Tasks.Where(t => !t.IsCompleted)
-            .OrderBy(t => t.Purpose == TaskPurpose.Recovery ? 0 : t.Purpose == TaskPurpose.Answer ? 1 : 2).ToList();
+            .OrderBy(t => t.Purpose == TaskPurpose.Recovery ? 0 : t.Purpose == TaskPurpose.Answer ? 1 :
+                t.Id == Game.Change?.TaskId || t.Id == Game.Change?.PlanningId ? 2 : 3).ToList();
         foreach (var task in pending) AddTask(scroll, task);
         if (pending.Count == 0) scroll.Add(Text("今ある作業はすべて完了。機能を公開するか、新しい改善を追加しましょう。", "tip"));
         int done = Game.Tasks.Count - pending.Count;
@@ -251,10 +252,16 @@ public sealed partial class HamwareUI : MonoBehaviour
         }
         if (task.IsTechnicalWork)
             row.Add(Text($"実勤務で進行   ／   追加できる時間はあと {Game.RemainingTechnicalHours(task)}h", "tech-note"));
+        var change = Game.Change;
+        bool estimate = change?.TaskId == task.Id && !change.Known;
+        if (change?.TaskId == task.Id) row.Add(Text(change.Name + "　" + EstimateLine(change), "growth-note"));
+        if (change?.PlanningId == task.Id)
+            row.Add(Text("任意の調査です。完了すると必要量が確定します。", "growth-note"));
         row.Add(new ProgressBar
         {
-            value = (float)(task.CompletedProgressHours / task.RequiredProgressHours * 100m),
-            title = $"進捗 {N(task.CompletedProgressHours)} / {task.RequiredProgressHours} h相当"
+            value = (float)(task.CompletedProgressHours / (estimate ? change.Estimate + change.Uncertainty : task.RequiredProgressHours) * 100m),
+            title = estimate ? $"進捗 {N(task.CompletedProgressHours)} h相当（見積上限比）" :
+                $"進捗 {N(task.CompletedProgressHours)} / {task.RequiredProgressHours} h相当"
         });
         var edit = Box("task-edit");
         edit.Add(Text(string.Join("  /  ", Game.Employees.Select(e => $"{e.Name} {Game.GetAllocatedHours(e, task)}h")), "assignments"));
@@ -339,6 +346,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         var scroll = new ScrollView { name = "report-content" };
         scroll.Add(Text($"実勤務 {report.WorkedHours}h    →    反映した進捗 {N(report.AppliedProgress)}h相当", "report-summary"));
         if (continueRequired) scroll.Add(Text(_message, "small"));
+        DrawChangeReport(scroll, report);
         DrawTechnologyReport(scroll, report);
         DrawRecruitmentReport(scroll, report);
         DrawOperationsReport(scroll, report);
@@ -363,7 +371,9 @@ public sealed partial class HamwareUI : MonoBehaviour
         foreach (var task in report.Tasks)
         {
             if (task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring) continue;
-            scroll.Add(Text($"{(task.CompletedThisWeek ? "[完了] " : "")}{task.Name}  ·  {N(task.ProgressBefore)} → {N(task.ProgressAfter)} / {task.RequiredProgress} h相当", "report-line"));
+            string total = report.Change?.TaskId == task.TaskId && !report.Change.Known
+                ? "未確定" : task.RequiredProgress.ToString();
+            scroll.Add(Text($"{(task.CompletedThisWeek ? "[完了] " : "")}{task.Name}  ·  {N(task.ProgressBefore)} → {N(task.ProgressAfter)} / {total} h相当", "report-line"));
             foreach (var c in task.Contributions)
             {
                 if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring)

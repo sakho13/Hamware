@@ -56,6 +56,50 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Change_InspectReducePostponeAndRestore()
+    {
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        Click("release-entry");
+        AdvanceAndContinue();
+        Assert.IsTrue(_ui.Root.Q("change-card").Query<Label>().ToList().Any(l => l.text.Contains("48〜72")));
+        yield return null;
+        _ui.Root.Q<ScrollView>("operations").ScrollTo(_ui.Root.Q("change-card"));
+        _ui.Root.Q<ScrollView>("tasks").ScrollTo(_ui.Root.Q("row-" + Game.Change.TaskId));
+        yield return Capture("change.png", 1280, 720);
+        Click("change-reduce");
+        Click("change-postpone");
+        Assert.AreEqual(7, Game.Change.DueWeek);
+        Assert.IsNull(_ui.Root.Q("change-reduce"));
+        Click("history");
+        var history = _ui.Root.Q("report-content").Query<Label>().ToList();
+        Assert.IsTrue(history.Any(l => l.text.Contains("祝日の振替")));
+        Assert.IsFalse(history.Any(l => l.text.Contains("W7")));
+        Click("continue");
+        Allocate(Game.Employees[1], Game.Tasks.Single(t => t.Id == Game.Change.PlanningId), 20);
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(7, Game.Change.DueWeek);
+        Assert.AreEqual(20, Game.AllocatedHours);
+        Click("advance");
+        Click("confirm-week");
+        var lines = _ui.Root.Q("report-content").Query<Label>().ToList();
+        Assert.IsTrue(lines.Any(l => l.text.Contains("確定）")));
+        Assert.IsTrue(lines.Any(l => l.text.Contains("除外")));
+        yield return Capture("change-report.png", 1280, 720);
+        Click("continue");
+        Assert.IsTrue(Game.Change.Known);
+        Assert.IsFalse(_ui.Root.Q<Button>("release-" + Game.Change.FeatureId).enabledInHierarchy);
+        while (Game.CurrentWeek < Game.Change.DueWeek - 1) AdvanceAndContinue();
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsTrue(_ui.Root.Q("report-content").Query<Label>().ToList().Any(l => l.text.Contains("次週が期限")));
+        Click("continue");
+        Assert.IsTrue(_ui.Root.Q("change-card").Query<Label>().ToList().Any(l => l.text.Contains("今週が期限")));
+    }
+
+    [UnityTest]
     public IEnumerator Technology_CompareMigrateMonitorAndResume()
     {
         Click("technology");

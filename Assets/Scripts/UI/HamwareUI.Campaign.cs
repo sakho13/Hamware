@@ -172,6 +172,7 @@ public sealed partial class HamwareUI
             Game.Incidents.Active ? "warning" : "muted"));
         view.Add(Text($"React + {Game.Stack.Name}", "growth-note"));
         view.Add(Text(TechnologyStatus(), "small"));
+        DrawChange(view);
         view.Add(Text("機能の公開", "section-title"));
         foreach (var feature in Game.Features)
         {
@@ -227,7 +228,8 @@ public sealed partial class HamwareUI
         {
             bool publishedLater = Game.Releases.Any(r => r.FeatureId == feature.Id);
             var ready = Game.CanRelease(feature.Id, out var reason);
-            view.Add(Text(feature.Name + "　／　" + (publishedLater || ready ? "公開可能" : reason), "small"));
+            string name = report.Change?.FeatureId == feature.Id ? report.Change.Name : feature.Name;
+            view.Add(Text(name + "　／　" + (publishedLater || ready ? "公開可能" : reason), "small"));
         }
         if (releases.Count == Game.Features.Count) view.Add(Text("全機能を公開済みです。", "small"));
         foreach (var task in Game.Tasks.Where(t => !t.IsCompleted && t.Purpose == TaskPurpose.Standard))

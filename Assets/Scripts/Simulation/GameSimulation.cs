@@ -199,6 +199,8 @@ public partial class GameSimulation
         var additions = new List<DevelopmentTask>();
         var incidents = IncidentRules.Prepare(this, prepared, random, additions);
         var customers = CustomerRules.Prepare(this, prepared, incidents, random, additions);
+        var change = PrepareChange(prepared, additions);
+        var target = Change == null ? change?.Target() : null;
         ValidateNewTasks(additions);
         var migration = prepared.TaskResults.SingleOrDefault(t => t.Purpose == TaskPurpose.Migration && t.CompletedThisWeek);
         var nextStack = migration == null ? Stack : TechnologyStack.Find(migration.SourceId)
@@ -206,12 +208,14 @@ public partial class GameSimulation
         bool nextMonitoring = Monitoring || prepared.TaskResults.Any(t => t.Purpose == TaskPurpose.Monitoring && t.CompletedThisWeek);
         var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
-            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring);
+            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, change);
 
         prepared.Commit();
         Stack = nextStack;
         Monitoring = nextMonitoring;
         _tasks.AddRange(additions);
+        if (target != null) _features.Add(target);
+        Change = change;
         // 当週の社員別実績を確定した後で、次週の社員一覧にだけ加える。
         _employees.AddRange(joining);
         Incidents = incidents;
