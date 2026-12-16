@@ -1,0 +1,259 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+public sealed partial class HamwareUI
+{
+    private StudioOffice _studio;
+    private bool _operations;
+    private bool _celebrate;
+
+    private void SwitchTab(bool operations)
+    {
+        RememberTaskScroll();
+        _operations = operations;
+        Render();
+    }
+
+    private static string ForecastText(WorkForecast f)
+    {
+        if (f == null) return "割り当てられる時間を超えています。";
+        var state = f.Progress >= f.High ? "完了見込み" :
+            f.Uncertain ? $"残り {N(Math.Max(0, f.Low - f.Progress))}〜{N(f.High - f.Progress)}h相当" :
+            $"残り {N(f.High - f.Progress)}h相当";
+        return $"予測   {state}   ／   チーム進捗 ＋{N(f.Progress)}h相当（上限適用前）   ／   翌週疲労 {N(f.Fatigue)}";
+    }
+
+    private void DrawHud(VisualElement page)
+    {
+        page.AddToClassList("studio-page");
+        var hud = Box("studio-head");
+        hud.Add(Text("HAMWARE", "logo"));
+        hud.Add(Text($"第 {Game.CurrentWeek} 週", "week"));
+        hud.Add(Text($"{(Game.Definition.IsBusiness ? "顧客" : "利用者")}  {Game.Customers.Count:N0}{(Game.Definition.IsBusiness ? "社" : "人")}", "counter"));
+        hud.Add(Text("満足度  " + N(Game.Customers.Satisfaction), "counter"));
+        hud.Add(Text("品質  " + N(Game.Product.Quality), "counter"));
+        hud.Add(Text("負債  " + N(Game.Product.TechnicalDebt), "counter"));
+        hud.Add(ActionButton("技術構成", "technology", OpenTechnology));
+        hud.Add(ActionButton("実績", "milestones", ShowMilestones));
+        hud.Add(ActionButton("メニュー", "menu", ShowMenu));
+        page.Add(hud);
+    }
+
+    private void ShowMenu()
+    {
+        var panel = Modal("ゲームメニュー");
+        panel.Add(Text($"{Game.Definition.Name}   ／   シード {Game.Seed}", "modal-copy"));
+        panel.Add(ActionButton("今の計画を保存", "save", SaveManual, "primary"));
+        AddLoadButtons(panel);
+        panel.Add(ActionButton(_studio.Still ? "演出をオンにする" : "演出をオフにする", "motion", () =>
+        {
+            _studio.Still = !_studio.Still;
+            CloseModal();
+        }));
+        panel.Add(ActionButton("新規ゲーム", "restart", ConfirmRestart, "quiet"));
+        panel.Add(ActionButton("戻る", "close-modal", CloseModal, "quiet"));
+    }
+
+    private void Choose(int index)
+    {
+        RememberTaskScroll();
+        _selected = index;
+        _operations = false;
+        Render();
+    }
+
+    private VisualElement DrawStudio()
+    {
+        var left = Box("studio-side");
+        if (_studio == null)
+        {
+            _studio = new GameObject("Hamware Studio").AddComponent<StudioOffice>();
+            _studio.Build();
+        }
+        _studio.Bind(Game, _selected);
+        var scene = Box("diorama");
+        var image = new Image { name = "studio-view", image = _studio.Image, scaleMode = ScaleMode.ScaleAndCrop };
+        image.StretchToParentSize();
+        scene.Add(image);
+        int start = StudioOffice.FirstSeat(Game, _selected);
+        for (int i = 0; i < 2; i++)
+        {
+            int index = start + i;
+            var hit = ActionButton("", "desk-" + index, () => Choose(index), "desk-hit");
+            var person = Game.Employees[index];
+            hit.tooltip = person.Name + " を選ぶ";
+            var nameplate = Text(person.Name, "desk-name");
+            if (index == _selected) nameplate.AddToClassList("desk-chosen");
+            nameplate.pickingMode = PickingMode.Ignore;
+            hit.Add(nameplate);
+            hit.style.left = Length.Percent(i == 0 ? 6 : 55);
+            scene.Add(hit);
+        }
+        var phone = ActionButton("", "phone", ShowProduct, "phone-hit");
+        phone.tooltip = "サービスを開く";
+        scene.Add(phone);
+        var caption = Box("scene-caption");
+        caption.Add(ActionButton(Game.Definition.Name + "  ›", "product", ShowProduct, "product-link"));
+        var c = Game.Change;
+        if (Game.Incidents.Active)
+            caption.Add(ActionButton("！ 本番障害   " + Game.Incidents.Source, "alert", () => FocusTask(Game.Incidents.TaskId), "incident-link"));
+        if (c != null && c.ReleasedWeek == 0)
+            caption.Add(ActionButton($"追加要望   第{c.DueWeek}週まで", "deadline", () => SwitchTab(true), "product-link"));
+        else if (!Game.Incidents.Active)
+            caption.Add(ActionButton($"公開済み   {Game.Releases.Count} / {Game.Features.Count}", "published", () => SwitchTab(true), "product-link"));
+        scene.Add(caption);
+        left.Add(scene);
+        var line = Box("team-heading");
+        line.Add(Text("今週のチーム", "section-title"));
+        line.Add(Text($"{Game.AllocatedHours} / {Game.TotalWeeklyHours} h", "metric-value"));
+        line.Add(ActionButton("社員の詳細", "profile", ShowProfile, "quiet"));
+        left.Add(line);
+        var row = Box("roster");
+        for (int i = 0; i < Game.Employees.Count; i++)
+        {
+            int index = i;
+            var e = Game.Employees[i];
+            var btn = ActionButton("", "employee-" + e.Id, () => Choose(index), "staff");
+            if (i == _selected) btn.AddToClassList("chosen");
+            bool sleepy = e.Fatigue >= PrototypePresentation.SleepyFaceThreshold;
+            if (sleepy) btn.AddToClassList("sleepy");
+            var jobs = Game.GetAllocations().Where(a => a.EmployeeId == e.Id).OrderByDescending(a => a.Hours).ToList();
+            bool rescue = Game.Incidents.Active && jobs.Any(a => a.TaskId == Game.Incidents.TaskId);
+            btn.Add(Text(e.Name + "   残 " + e.AvailableHours + "h", "staff-name"));
+            btn.Add(Text((rescue ? "復旧担当" : jobs.Count > 0 ? "作業中" : "待機中") +
+                (sleepy ? "  眠そう…" : $"   疲労 {N(e.Fatigue)}"), "staff-state"));
+            var track = Box("capacity");
+            track.style.width = Length.Percent(88);
+            var fill = Box("capacity-fill");
+            fill.style.width = Length.Percent(100f * e.AvailableHours / e.WeeklyAvailableHours);
+            track.Add(fill);
+            btn.Add(track);
+            btn.tooltip = jobs.Count > 0 ? string.Join("\n", jobs.Select(a => $"{a.TaskName}  {a.Hours}h")) : "未割当の時間は休養になります";
+            row.Add(btn);
+        }
+        left.Add(row);
+        return left;
+    }
+
+    private void FocusTask(Guid id)
+    {
+        _operations = false;
+        Render();
+        var list = Root.Q<ScrollView>("tasks");
+        list.schedule.Execute(() => list.ScrollTo(list.Q("row-" + id)));
+    }
+
+    private void ShowProfile()
+    {
+        var e = Game.Employees[_selected];
+        var card = Modal(e.Name + " の社員手帳");
+        var list = new ScrollView();
+        list.style.flexShrink = 1;
+        list.Add(Text($"疲労 {N(e.Fatigue)}   ／   " + PrototypePresentation.FatigueMessage(e.Fatigue), "section-title"));
+        list.Add(Text(PrototypePresentation.RestHint(e.WeeklyAvailableHours), "tip"));
+        list.Add(Text("今週の担当", "section-title"));
+        foreach (var a in Game.GetAllocations().Where(a => a.EmployeeId == e.Id))
+            list.Add(Text($"{a.TaskName}    {a.Hours}h"));
+        list.Add(Text($"休養    {e.AvailableHours}h", "small"));
+        list.Add(Text("基本スキル", "section-title"));
+        list.Add(Text(PrototypePresentation.SkillSummary(e), "skills"));
+        var last = Game.LastWeekResult?.Employees.FirstOrDefault(x => x.EmployeeId == e.Id);
+        if (last != null)
+            foreach (var g in last.Growth.OrderByDescending(g => g.LeveledUp))
+            {
+                list.Add(Text("前週   " + PrototypePresentation.GrowthLine(g), "growth-note"));
+                list.Add(Text(PrototypePresentation.GrowthSources(g), "small"));
+            }
+        var skills = PrototypePresentation.PracticeSummary(e);
+        if (skills.Length > 0) list.Add(Text("技術習熟\n" + skills, "practice"));
+        card.Add(list);
+        card.Add(ActionButton("戻る", "close-modal", CloseModal, "primary"));
+    }
+
+    private void ShowProduct()
+    {
+        var modal = Modal(Game.Definition.Name + " のプレビュー");
+        var body = new ScrollView();
+        body.style.flexShrink = 1;
+        var app = Box("preview-app");
+        app.name = "app-preview";
+        bool Live(string id) => Game.Releases.Any(r => r.FeatureId == id);
+        if (Game.Incidents.Active) app.Add(Text("障害発生中   " + Game.Incidents.Source, "warning"));
+        if (Game.Releases.Count == 0) app.Add(Text("ただいま開発中。最初の機能を公開しましょう。", "modal-copy"));
+        else
+        {
+            app.Add(Text("画面サンプル   ／   公開した機能を表示中", "muted"));
+            if (Live("entry")) app.Add(Text("支出を記録    カフェ   −480 円    ＋ 登録", "mock-row"));
+            if (Live("ux")) app.Add(Text("履歴から再入力    コーヒー   /   ランチ", "tech-note"));
+            if (Live("chart"))
+            {
+                app.Add(Text("月別グラフ", "section-title"));
+                var graph = Box("sample-bars");
+                foreach (int value in new[] { 48, 68, 36, 50, 86, 56 })
+                {
+                    var bar = Box("sample-bar");
+                    bar.style.height = value;
+                    graph.Add(bar);
+                }
+                app.Add(graph);
+            }
+            if (Live("csv")) app.Add(Text("CSV 取込    members.csv    12行を確認", "mock-row"));
+            if (Live("roles")) app.Add(Text("権限管理    開発部   編集可    /    営業部   閲覧のみ", "mock-row"));
+            if (Live("audit")) app.Add(Text("監査ログ    ユーザーを追加    検索 …", "mock-row"));
+            if (Game.Change?.ReleasedWeek > 0) app.Add(Text(Game.Change.Name, "mock-row"));
+        }
+        body.Add(app);
+        modal.Add(body);
+        modal.Add(ActionButton("公開・運用を見る", "go-service", () => SwitchTab(true), "primary"));
+        modal.Add(ActionButton("戻る", "close-modal", CloseModal, "quiet"));
+    }
+
+    private void ShowMilestones()
+    {
+        var all = StudioMilestone.From(Game);
+        var card = Modal($"開発のあしあと    {all.Count(m => m.Week > 0)} / {all.Count}");
+        var list = new ScrollView { name = "album" };
+        list.style.flexShrink = 1;
+        foreach (var m in all)
+        {
+            list.Add(Text((m.Week > 0 ? $"第{m.Week}週   " : "未達成   ") + m.Name, m.Week > 0 ? "section-title" : "muted"));
+            list.Add(Text(m.Goal, "modal-copy"));
+        }
+        card.Add(list);
+        card.Add(ActionButton("戻る", "close-modal", CloseModal, "primary"));
+    }
+
+    private void DrawHighlights(ScrollView view, WeekResult report, bool animate)
+    {
+        var tile = Box("recap");
+        tile.name = "highlights";
+        var complete = report.Tasks.Where(t => t.CompletedThisWeek).ToList();
+        var previous = report.Week > 1 ? Game.History[report.Week - 2].Customers.Count : 0;
+        int delta = report.Customers.Count - previous;
+        tile.Add(Text($"完了  {complete.Count}件     公開  {report.Releases.Count}件     " +
+            (Game.Definition.IsBusiness ? "法人顧客" : "利用者") + $"  {delta:+0;-0;0}", "recap-title"));
+        foreach (var release in report.Releases)
+            tile.Add(Text("公開！   " + release.Name, "recap-copy"));
+        if (complete.Count > 0) tile.Add(Text(string.Join("、", complete.Select(t => t.Name)) + " が完了！", "recap-copy"));
+        foreach (var e in report.Employees)
+            foreach (var growth in e.Growth.Where(g => g.LeveledUp))
+                tile.Add(Text($"{e.Name}   {growth.Type} が Lv{growth.LevelAfter} に成長！", "recap-copy"));
+        if (report.Incidents.Started) tile.Add(Text("本番障害   " + report.Incidents.Source + "   次週に復旧できます。", "warning"));
+        if (report.Incidents.Recovered) tile.Add(Text("復旧完了！   " + report.Incidents.Source, "recap-copy"));
+        foreach (var m in StudioMilestone.From(Game).Where(m => m.Week == report.Week))
+            tile.Add(Text("★   実績達成     " + m.Name, "stamp"));
+        view.Add(tile);
+        if (!animate || _studio.Still) return;
+        float start = Time.unscaledTime;
+        IVisualElementScheduledItem item = null;
+        item = tile.schedule.Execute(() =>
+        {
+            float t = Mathf.Clamp01((Time.unscaledTime - start) / .38f);
+            tile.style.opacity = .91f + .09f * t;
+            tile.style.translate = new Translate(0, 12 * (1 - t) * (1 - t));
+            if (t >= 1) item.Pause();
+        }).Every(16);
+    }
+}

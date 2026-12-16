@@ -40,6 +40,93 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Studio_DeskSelectionForecastAndReleaseArePlayable()
+    {
+        var game = Game;
+        var task = game.Tasks[0];
+        var seed = game.RandomState;
+        Click("desk-1");
+        StringAssert.Contains(game.Employees[1].Name, _ui.Root.Q<Label>("allocation-title").text);
+        Click("desk-0");
+        Click("plus-" + task.Id);
+        Assert.AreEqual(1, _ui.Root.Q<IntegerField>("hours-" + task.Id).value);
+        Click("minus-" + task.Id);
+        var estimate = game.Forecast(game.Employees[0], task, 0);
+        Click("suggest-" + task.Id);
+        Assert.AreEqual(31, estimate.FinishHours);
+        Assert.AreEqual(estimate.FinishHours, _ui.Root.Q<IntegerField>("hours-" + task.Id).value);
+        StringAssert.Contains("完了見込み", _ui.Root.Q<Label>("forecast-" + task.Id).text);
+        Assert.AreEqual(0, game.AllocatedHours);
+        Assert.AreEqual(seed, game.RandomState);
+        Click("apply-" + task.Id);
+        Assert.AreEqual(estimate.FinishHours, game.AllocatedHours);
+        Allocate(game.Employees[1], game.Tasks[1], 40);
+        AdvanceAndContinue();
+        Click("service-tab");
+        Click("release-entry");
+        Click("phone");
+        Assert.IsTrue(_ui.Root.Q("app-preview").Query<Label>().ToList().Any(l => l.text.Contains("支出を記録")));
+        Assert.IsNull(_ui.Root.Q(className: "sample-bars"));
+        yield return Capture("app.png", 1280, 720);
+        Click("close-modal");
+        Assert.AreEqual(0, StudioMilestone.From(game).First().Week);
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsTrue(_ui.Root.Q("highlights").Query<Label>().ToList().Any(l => l.text.Contains("はじめの一歩")));
+        yield return Capture("first-release.png", 1280, 720);
+        Click("continue");
+        Click("milestones");
+        Assert.IsTrue(_ui.Root.Q("album").Query<Label>().ToList().Any(l => l.text.Contains("第2週")));
+        Click("close-modal");
+        Click("deadline");
+        Assert.AreEqual(DisplayStyle.Flex, _ui.Root.Q("operations").style.display.value);
+        Click("alert");
+        Click("desk-0");
+        Click("suggest-" + game.Incidents.TaskId);
+        // The first suggestion spent 31h, below the 40h Node.js proficiency threshold.
+        Assert.AreEqual(13, _ui.Root.Q<IntegerField>("hours-" + game.Incidents.TaskId).value);
+        Click("apply-" + game.Incidents.TaskId);
+        yield return Capture("studio-recovery.png", 1280, 720);
+        Assert.IsTrue(_ui.Root.Q("employee-" + game.Employees[0].Id).Q<Label>(className: "staff-state").text.Contains("復旧"));
+        Click("cancel-" + game.Incidents.TaskId);
+        Assert.AreEqual(0, game.AllocatedHours);
+        Click("suggest-" + game.Incidents.TaskId);
+        Click("apply-" + game.Incidents.TaskId);
+        AdvanceAndContinue();
+        Assert.IsTrue(game.Incidents.Recovered);
+    }
+
+    [UnityTest]
+    public IEnumerator Studio_DisablingMotionAndRevisitingReportPreservesOutcomes()
+    {
+        var expected = ProductCatalog.Create("household", 1972);
+        Click("menu");
+        Click("motion");
+        for (int i = 0; i < 2; i++)
+        {
+            Allocate(Game.Employees[i], Game.Tasks[i], 40);
+            expected.TryAllocateHours(expected.Employees[i], expected.Tasks[i], 40);
+        }
+        AdvanceAndContinue();
+        expected.AdvanceWeek();
+        Click("release-entry");
+        expected.TryRelease("entry", out _);
+        AdvanceAndContinue();
+        expected.AdvanceWeek();
+        Click("history");
+        Click("continue");
+        Click("load-auto");
+        Click("confirm-load");
+        Click("continue");
+        Assert.AreEqual(expected.RandomState, Game.RandomState);
+        CollectionAssert.AreEqual(expected.Employees.Select(e => e.Fatigue), Game.Employees.Select(e => e.Fatigue));
+        CollectionAssert.AreEqual(expected.Tasks.Select(t => t.CompletedProgressHours), Game.Tasks.Select(t => t.CompletedProgressHours));
+        CollectionAssert.AreEqual(expected.History.Select(w => w.AppliedProgress), Game.History.Select(w => w.AppliedProgress));
+        CollectionAssert.AreEqual(StudioMilestone.From(expected).Select(m => m.Week), StudioMilestone.From(Game).Select(m => m.Week));
+        yield return null;
+    }
+
+    [UnityTest]
     public IEnumerator Selection_CanSwitchProducts_AndRejectsInvalidSeed()
     {
         var original = Game;
@@ -64,8 +151,10 @@ public class PrototypeUITests
         AdvanceAndContinue();
         Assert.IsTrue(_ui.Root.Q("change-card").Query<Label>().ToList().Any(l => l.text.Contains("48〜72")));
         yield return null;
+        Click("service-tab");
+        yield return null;
         _ui.Root.Q<ScrollView>("operations").ScrollTo(_ui.Root.Q("change-card"));
-        _ui.Root.Q<ScrollView>("tasks").ScrollTo(_ui.Root.Q("row-" + Game.Change.TaskId));
+        Assert.IsNotNull(_ui.Root.Q("row-" + Game.Change.TaskId));
         yield return Capture("change.png", 1280, 720);
         Click("change-reduce");
         Click("change-postpone");
@@ -226,9 +315,11 @@ public class PrototypeUITests
             Assert.IsTrue(report.Query<Label>().ToList().Any(l => l.text.Contains(task.Name + " 40h × 1")));
             Click("continue");
             var employee = Game.Employees[0];
-            var card = _ui.Root.Q("employee-" + employee.Id);
+            Click("profile");
+            var card = _ui.Root.Q("overlay");
             StringAssert.Contains("Frontend  Lv1  0/80 XP", card.Q<Label>(className: "skills").text);
             StringAssert.Contains("+40 XP", card.Q<Label>(className: "growth-note").text);
+            Click("close-modal");
             Assert.AreEqual(0m, employee.GetExperience(SkillType.Frontend));
             if (i == 0)
             {
@@ -341,7 +432,7 @@ public class PrototypeUITests
     {
         Click("advance");
         Assert.AreEqual(1, Game.CurrentWeek);
-        Assert.IsFalse(_ui.Root.Q<Button>("restart").enabledInHierarchy);
+        Assert.IsFalse(_ui.Root.Q<Button>("menu").enabledInHierarchy);
         Click("close-modal");
         Assert.AreEqual(1, Game.CurrentWeek);
         Assert.IsTrue(_ui.Root.Q<Button>("advance").enabledInHierarchy);
@@ -498,6 +589,11 @@ public class PrototypeUITests
 
     private void Click(string name)
     {
+        if (name == "save" || name == "load" || name == "load-auto" || name == "restart") Click("menu");
+        if ((name.StartsWith("release-") || name.StartsWith("change-")) &&
+            _ui.Root.Q("operations").style.display.value == DisplayStyle.None) Click("service-tab");
+        if ((name.StartsWith("add-") || name == "recruit") &&
+            _ui.Root.Q("operations").style.display.value != DisplayStyle.None) Click("work-tab");
         var button = _ui.Root.Q<Button>(name);
         Assert.IsNotNull(button, name);
         Assert.IsNotNull(button.panel, "現在表示中のボタンだけにイベントを送る");
@@ -523,8 +619,11 @@ public class PrototypeUITests
         try
         {
             for (int i = 0; i < 10; i++) yield return null;
-            foreach (var metric in _ui.Root.Query(className: "metric").ToList())
-                Assert.LessOrEqual(metric.Q(className: "small").worldBound.yMax, metric.worldBound.yMax);
+            foreach (var staff in _ui.Root.Query(className: "staff").ToList())
+            {
+                Assert.Greater(staff.worldBound.width, 0);
+                Assert.LessOrEqual(staff.worldBound.yMax, _ui.Root.worldBound.yMax);
+            }
             var footer = _ui.Root.Q(className: "footer");
             if (footer != null) Assert.LessOrEqual(footer.worldBound.yMax, _ui.Root.worldBound.yMax);
             else

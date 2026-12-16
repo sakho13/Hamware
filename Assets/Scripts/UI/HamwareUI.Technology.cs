@@ -91,6 +91,7 @@ public sealed partial class HamwareUI
 
     private void ShowTechnicalWork(DevelopmentTask added)
     {
+        if (added != null) _operations = false;
         if (added != null) _message = $"「{added.Name}」を追加しました。合計{added.RequiredProgressHours}hの勤務を割り当ててください。";
         Render();
         if (added == null) return;
