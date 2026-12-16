@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>角丸の家具と楕円体を頂点色付きでまとめる。動く部位ごとに一つのメッシュ。</summary>
+/// <summary>木製の家具と多面体を頂点色付きでまとめる。動く部位ごとに一つのメッシュ。</summary>
 internal sealed class StudioMesh
 {
     private readonly List<Vector3> vertices = new();
@@ -14,13 +14,13 @@ internal sealed class StudioMesh
     {
         var size = new Vector3(w, h, depth) * .5f;
         radius = Mathf.Min(radius, Mathf.Min(size.x, Mathf.Min(size.y, size.z)));
-        Add(new Vector3(x, y, z), size, color, Quaternion.Euler(0, angle, tilt), radius, 3);
+        Add(new Vector3(x, y, z), size, color, Quaternion.Euler(0, angle, tilt), radius, radius > .055f ? 3 : 1);
     }
 
     public void Oval(float x, float y, float z, float w, float h, float depth, int color, float tilt = 0)
     {
         Add(new Vector3(x, y, z), new Vector3(w, h, depth) * .5f, color, Quaternion.Euler(0, 0, tilt),
-            0, w > .6f && h > .35f ? 10 : 5);
+            0, w > 1.2f && h > .5f ? 4 : 2);
     }
 
     // 球面は正規化した立方体から、角丸箱は内箱と球の和から生成。
@@ -28,6 +28,7 @@ internal sealed class StudioMesh
     {
         var color = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
         var inner = size - Vector3.one * radius;
+        var grid = new Vector3[(steps + 1) * (steps + 1)];
         for (int face = 0; face < 6; ++face)
         {
             int axis = face / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
@@ -39,13 +40,10 @@ internal sealed class StudioMesh
                     p[axis] = sign;
                     p[u] = sign * (2f * i / steps - 1);
                     p[v] = 2f * j / steps - 1;
-                    Vector3 n;
                     if (radius == 0)
-                    {
-                        p.Normalize();
-                        n = new Vector3(p.x / size.x, p.y / size.y, p.z / size.z).normalized;
+                        p = Vector3.Scale(p.normalized, size);
+                    else if (steps == 1)
                         p = Vector3.Scale(p, size);
-                    }
                     else
                     {
                         Vector3 q = Vector3.zero;
@@ -54,18 +52,30 @@ internal sealed class StudioMesh
                             q[k] = Mathf.Sign(p[k]) * inner[k];
                             p[k] = Mathf.Abs(p[k]) > .9f ? Mathf.Sign(p[k]) : 0;
                         }
-                        n = p.normalized;
-                        p = q + n * radius;
+                        p = q + p.normalized * radius;
                     }
-                    int a = vertices.Count;
-                    vertices.Add(at + rotation * p);
-                    normals.Add(rotation * n);
-                    colors.Add(color);
+                    int a = j * (steps + 1) + i;
+                    grid[a] = at + rotation * p;
                     if (i == 0 || j == 0) continue;
                     int b = a - steps - 1;
-                    indices.Add(b - 1); indices.Add(b); indices.Add(a);
-                    indices.Add(b - 1); indices.Add(a); indices.Add(a - 1);
+                    Triangle(grid[b - 1], grid[b], grid[a], color);
+                    Triangle(grid[b - 1], grid[a], grid[a - 1], color);
                 }
+        }
+    }
+
+    // 面ごとに法線を分け、丸い頬や葉にも多面体の稜線を残す。
+    private void Triangle(Vector3 a, Vector3 b, Vector3 c, Color32 color)
+    {
+        Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
+        vertices.Add(a);
+        vertices.Add(b);
+        vertices.Add(c);
+        for (int i = 0; i < 3; i++)
+        {
+            indices.Add(indices.Count);
+            normals.Add(normal);
+            colors.Add(color);
         }
     }
 

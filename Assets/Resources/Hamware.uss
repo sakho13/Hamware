@@ -131,9 +131,9 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .counter { color: #fffae9; font-size: 19px; flex-grow: 1; -unity-font-style: bold; }
 .studio-page .workspace { margin: 18px 22px 4px; }
 .studio-side { width: 55%; margin-right: 18px; flex-shrink: 0; }
-.diorama { flex-grow: 1; flex-basis: 0; min-height: 0; background-color: #efd9aa; border-radius: 22px; overflow: hidden; }
-.desk-hit, .phone-hit { position: absolute; top: 18%; height: 65%; width: 39%; background-color: rgba(0,0,0,0); border-width: 0; border-radius: 50px; }
-.phone-hit { left: 43%; width: 14%; top: 52%; height: 41%; }
+.diorama { flex-grow: 1; flex-basis: 0; min-height: 0; background-color: #a6d0b8; border-radius: 22px; overflow: hidden; }
+.stage { position: absolute; top: 46px; bottom: 0; left: 0; right: 0; }
+.desk-hit, .phone-hit { position: absolute; margin: 0; padding: 0; background-color: rgba(0,0,0,0); border-width: 0; border-radius: 50px; }
 .desk-hit:hover, .phone-hit:hover { background-color: rgba(255,242,170,.10); }
 .desk-hit:focus, .phone-hit:focus { border-width: 2px; border-color: #fff4cb; }
 .scene-caption { position: absolute; left: 16px; right: 16px; top: 14px; flex-direction: row; justify-content: space-between; }
@@ -179,7 +179,5 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .recap-copy { margin-top: 6px; color: white; font-size: 18px; }
 .stamp { margin-top: 6px; color: #ffcf72; -unity-font-style: bold; font-size: 19px; }
 
-.desk-name { position: absolute; left: 50%; width: 110px; margin-left: -55px; -unity-text-align: middle-center; bottom: 0; border-radius: 15px; padding: 4px 16px; color: #69472e; background-color: #fff0ca; font-size: 18px; -unity-font-style: bold; }
-.desk-chosen { color: white; background-color: #215b47; }
 .staff .capacity { position: absolute; bottom: 7px; left: 6%; height: 7px; }
 .staff .capacity-fill { flex-shrink: 0; height: 7px; }

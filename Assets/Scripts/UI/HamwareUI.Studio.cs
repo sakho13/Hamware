@@ -74,9 +74,11 @@ public sealed partial class HamwareUI
         }
         _studio.Bind(Game, _selected);
         var scene = Box("diorama");
-        var image = new Image { name = "studio-view", image = _studio.Image, scaleMode = ScaleMode.ScaleAndCrop };
+        var stage = Box("stage");
+        scene.Add(stage);
+        var image = new Image { name = "studio-view", image = _studio.Image, scaleMode = ScaleMode.ScaleToFit };
         image.StretchToParentSize();
-        scene.Add(image);
+        stage.Add(image);
         int start = StudioOffice.FirstSeat(Game, _selected);
         for (int i = 0; i < 2; i++)
         {
@@ -84,16 +86,16 @@ public sealed partial class HamwareUI
             var hit = ActionButton("", "desk-" + index, () => Choose(index), "desk-hit");
             var person = Game.Employees[index];
             hit.tooltip = person.Name + " を選ぶ";
-            var nameplate = Text(person.Name, "desk-name");
-            if (index == _selected) nameplate.AddToClassList("desk-chosen");
-            nameplate.pickingMode = PickingMode.Ignore;
-            hit.Add(nameplate);
-            hit.style.left = Length.Percent(i == 0 ? 6 : 55);
-            scene.Add(hit);
+            stage.Add(hit);
+            var pet = ActionButton("", "hamster-" + index, () => Choose(index), "desk-hit");
+            pet.tooltip = hit.tooltip;
+            stage.Add(pet);
+            _studio.TrackSeat(i, hit, pet);
         }
         var phone = ActionButton("", "phone", ShowProduct, "phone-hit");
         phone.tooltip = "サービスを開く";
-        scene.Add(phone);
+        stage.Add(phone);
+        _studio.Track(image, phone);
         var caption = Box("scene-caption");
         caption.Add(ActionButton(Game.Definition.Name + "  ›", "product", ShowProduct, "product-link"));
         var c = Game.Change;

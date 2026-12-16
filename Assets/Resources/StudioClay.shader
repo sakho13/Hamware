@@ -23,21 +23,19 @@ Shader "Hamware/StudioClay"
             {
                 float3 n=normalize(v.n);
                 float key=saturate(dot(n,normalize(float3(-.55,.79,-.36)))*.5+.5);
-                float rim=pow(1-saturate(dot(n,float3(0,.39,-.92))),3);
-                float warmth=saturate(.46-.09*v.world.x+.13*v.world.y);
-                float3 c=v.tint*lerp(float3(.57,.48,.51),float3(1.12,1.09,1.02),key);
-                c+=float3(.07,.05,.018)*warmth*(rim+key*.45);
-                c+=rim*.07;
+                float3 c=v.tint*lerp(float3(.59,.55,.61),float3(1.11,1.06,.97),key);
                 float3 p=v.world-float3(0,0,5000);
-                // 机の下、壁際、天板上の柔らかな接地影。
-                float2 local=float2(abs(p.x)-2.14,p.z);
-                float under=1-smoothstep(.6,2.4,length(local+float2(0,.6)));
-                c*=1-.27*under*(1-smoothstep(.13,.92,p.y));
-                c*=1-.17*smoothstep(2.3,3.6,p.z)*(1-smoothstep(.0,1.4,p.y));
-                float desk=1-smoothstep(.02,.14,abs(p.y-1.266));
-                c*=1-.22*desk*(1-smoothstep(.12,1.16,length(local+float2(0,.5))));
-                c+=.08*pow(key,8)*float3(1,.84,.6);
-                c*=1-.08*smoothstep(3.6,5.4,abs(p.x));
+                float2 local=float2(abs(p.x)-2.8,p.z+1.15);
+                float floorMask=1-smoothstep(.13,.88,p.y);
+                float under=1-smoothstep(.55,1.7,length(local*float2(.8,1.28)));
+                c*=1-.24*under*floorMask;
+                c*=1-.19*max(smoothstep(2.55,4,p.z),smoothstep(5.45,7,-p.x))*floorMask;
+                // 窓から差し込む朝日。窓枠の影を床板の上に落とす。
+                float pane=p.x+.52*p.z;
+                float sun=(1-smoothstep(2.55,2.71,abs(pane+1.8)))*smoothstep(-3.2,-2.8,p.z);
+                sun*=smoothstep(.03,.12,abs(frac((pane+1.8)/1.78+.5)-.5));
+                c+=float3(.105,.084,.046)*sun*floorMask;
+                c+=.045*pow(key,8)*float3(1,.84,.6);
                 #ifndef UNITY_COLORSPACE_GAMMA
                 c=GammaToLinearSpace(saturate(c));
                 #endif

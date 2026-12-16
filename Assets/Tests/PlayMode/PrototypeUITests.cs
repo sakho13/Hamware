@@ -40,6 +40,83 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Studio_IdleWalkTracksSelectionAndReturnsToWork()
+    {
+        var seed = Game.RandomState;
+        yield return null;
+        yield return null;
+        var hit = _ui.Root.Q("hamster-0");
+        var start = hit.worldBound.center;
+        Assert.Greater(hit.worldBound.width, 20);
+        float until = Time.realtimeSinceStartup + 6;
+        while (Vector2.Distance(start, hit.worldBound.center) < 20 && Time.realtimeSinceStartup < until)
+            yield return null;
+        Assert.GreaterOrEqual(Vector2.Distance(start, hit.worldBound.center), 20);
+        Assert.AreSame(hit, hit.panel.Pick(hit.worldBound.center));
+        Click("hamster-1");
+        StringAssert.Contains(Game.Employees[1].Name, _ui.Root.Q<Label>("allocation-title").text);
+        Click("hamster-0");
+        yield return Capture("walk.png", 1280, 720);
+        Click("suggest-" + Game.Tasks[0].Id);
+        Click("apply-" + Game.Tasks[0].Id);
+        yield return null;
+        hit = _ui.Root.Q("hamster-0");
+        until = Time.realtimeSinceStartup + 6;
+        while (Vector2.Distance(start, hit.worldBound.center) > 2 && Time.realtimeSinceStartup < until)
+            yield return null;
+        Assert.LessOrEqual(Vector2.Distance(start, hit.worldBound.center), 2);
+        Click("menu");
+        Click("motion");
+        yield return null;
+        yield return null;
+        var idle = _ui.Root.Q("hamster-1");
+        var frozen = idle.worldBound.center;
+        yield return new WaitForSecondsRealtime(.3f);
+        Assert.AreEqual(frozen, idle.worldBound.center);
+        Assert.AreEqual(seed, Game.RandomState);
+        Assert.AreEqual(1, Game.CurrentWeek);
+        yield return Capture("loft.png", 1280, 720);
+        yield return CaptureStudioWalk();
+    }
+
+    // PR確認用。指定時だけ開発室のカメラ出力を24fpsの連番で保存する。
+    private IEnumerator CaptureStudioWalk()
+    {
+        var directory = System.Environment.GetEnvironmentVariable("HAMWARE_WALK_FRAMES");
+        if (string.IsNullOrEmpty(directory)) yield break;
+        Directory.CreateDirectory(directory);
+        Click("cancel-" + Game.Tasks[0].Id);
+        Click("menu");
+        Click("motion");
+        var target = (RenderTexture)_ui.Root.Q<Image>("studio-view").image;
+        var previous = Time.captureDeltaTime;
+        var frame = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+        try
+        {
+            Time.captureFramerate = 24;
+            for (int i = 0; i < 240; i++)
+            {
+                if (i == 110) Allocate(Game.Employees[0], Game.Tasks[0], 31);
+                if (i == 166) Allocate(Game.Employees[1], Game.Tasks[1], 30);
+                yield return null;
+                var active = RenderTexture.active;
+                try
+                {
+                    RenderTexture.active = target;
+                    frame.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0);
+                }
+                finally { RenderTexture.active = active; }
+                File.WriteAllBytes(Path.Combine(directory, $"walk-{i:D3}.png"), frame.EncodeToPNG());
+            }
+        }
+        finally
+        {
+            Time.captureDeltaTime = previous;
+            Object.Destroy(frame);
+        }
+    }
+
+    [UnityTest]
     public IEnumerator Studio_DeskSelectionForecastAndReleaseArePlayable()
     {
         var game = Game;
