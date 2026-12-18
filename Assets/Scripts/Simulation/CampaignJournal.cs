@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1（M2）・v2（実務経験）・v3（採用）・v4（技術）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1（M2）・v2（実務経験）・v3（採用）・v4（技術）・v5（追加要望）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 4;
+    private const int Version = 5;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -46,6 +46,8 @@ internal static class CampaignJournal
 
     private static bool NoPlanningActions(GameSimulation game) =>
         game.AllocatedHours == 0 &&
+        game.Change?.PostponedWeek != game.CurrentWeek &&
+        game.Change?.ReducedWeek != game.CurrentWeek &&
         !game.Releases.Any(r => r.Week == game.CurrentWeek) &&
         !game.WorkOrders.Any(i => i.Week == game.CurrentWeek);
 
@@ -67,6 +69,8 @@ internal static class CampaignJournal
         int technologyStart = version >= 4 ? ReadCount(input, currentWeek) : currentWeek;
         var initial = version >= 4 ? TechnologyStack.Find(ReadId(input)) : TechnologyStack.Sql;
         Require(technologyStart >= growthStart && initial != null);
+        int changeStart = version >= 5 ? ReadCount(input, currentWeek) : currentWeek;
+        Require(changeStart >= technologyStart);
         // 第1週の未割当状態は、手動保存後にも初期構成を選び直せる。
         if (prefix != null && prefix.Game.InitialStack != initial) prefix = null;
         if (prefix == null)
@@ -74,10 +78,12 @@ internal static class CampaignJournal
             prefix = new Prefix(ProductCatalog.Create(id, seed));
             prefix.Game.SetGrowthStartForReplay(growthStart);
             prefix.Game.SetTechnologyForReplay(technologyStart, initial);
+            prefix.Game.SetChangeStartForReplay(changeStart);
         }
         else
         {
             Require(prefix.Game.GrowthStartWeek == growthStart && prefix.Game.TechnologyStartWeek == technologyStart);
+            Require(prefix.Game.ChangeStartWeek == changeStart);
             stream.Position = prefix.Offset;
         }
 
@@ -98,6 +104,13 @@ internal static class CampaignJournal
 
     private static void ReadPlan(BinaryReader input, GameSimulation game, int version)
     {
+        if (version >= 5)
+        {
+            int decisions = input.ReadByte();
+            Require(decisions <= 3);
+            foreach (var decision in new[] { ChangeDecision.Postpone, ChangeDecision.Reduce })
+                if ((decisions & (int)decision) != 0) Require(game.TryDecideChange(decision, out _));
+        }
         int releases = ReadCount(input, game.Features.Count);
         for (int i = 0; i < releases; ++i)
             Require(game.TryRelease(ReadId(input), out _));
@@ -152,10 +165,17 @@ internal static class CampaignJournal
             WriteId(output, game.InitialStack.Id);
         }
 
+        if (version >= 5) output.Write(game.ChangeStartWeek);
         var releases = game.Releases.ToLookup(r => r.Week);
         var improvements = game.WorkOrders.ToLookup(i => i.Week);
         for (int week = 1; week <= game.CurrentWeek; ++week)
         {
+            if (version >= 5)
+            {
+                int choices = game.Change?.PostponedWeek == week ? (int)ChangeDecision.Postpone : 0;
+                if (game.Change?.ReducedWeek == week) choices |= (int)ChangeDecision.Reduce;
+                output.Write((byte)choices);
+            }
             output.Write(releases[week].Count());
             foreach (var release in releases[week]) WriteId(output, release.FeatureId);
             output.Write(improvements[week].Count());
@@ -231,6 +251,27 @@ internal static class CampaignJournal
                     WriteId(output, technology.ToString());
                     output.Write(employee.TechnologyHours(technology));
                 }
+        }
+        if (version >= 5)
+        {
+            var change = game.Change;
+            output.Write(change != null);
+            if (change != null)
+            {
+                WriteId(output, change.FeatureId);
+                output.Write(change.DrawState);
+                output.Write(change.OfferedWeek);
+                output.Write(change.DueWeek);
+                output.Write(change.PostponedWeek);
+                output.Write(change.ReducedWeek);
+                output.Write(change.ReleasedWeek);
+                output.Write(change.Estimate);
+                output.Write(change.Uncertainty);
+                output.Write(change.Progress);
+                output.Write(change.Planned);
+                output.Write(change.TaskId.ToByteArray());
+                output.Write(change.PlanningId.ToByteArray());
+            }
         }
         output.Write(game.Tasks.Count);
         foreach (var t in game.Tasks)

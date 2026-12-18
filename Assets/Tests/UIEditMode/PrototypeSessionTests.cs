@@ -6,6 +6,22 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void ReportPreventsChangingTheNextPlan()
+    {
+        var g = ProductCatalog.Create("household");
+        var s = new PrototypeSession(g);
+        for (int i = 0; i < 2; i++) Assert.IsTrue(g.TryAllocateHours(g.Employees[i], g.Tasks[i], 40));
+        g.AdvanceWeek();
+        Assert.IsTrue(s.TryRelease("entry", out _));
+        Assert.IsTrue(s.TryAdvanceWeek());
+        Assert.IsFalse(s.TryDecideChange(ChangeDecision.Reduce, out var reason));
+        StringAssert.Contains("週報", reason);
+        s.ContinuePlanning();
+        Assert.IsTrue(s.TryDecideChange(ChangeDecision.Reduce, out _));
+        Assert.AreEqual(0, g.LastWeekResult.Change.ReducedWeek);
+    }
+
+    [Test]
     public void TechnicalActionsRespectReportAndDiagnosticSnapshot()
     {
         var game = ProductCatalog.Create("household", 1972);

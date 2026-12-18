@@ -8,6 +8,15 @@ using System.Linq;
 /// </summary>
 internal sealed class WeekProcessor
 {
+    internal static WorkContribution Contribution(DevelopmentTask task, Employee employee, int hours,
+        decimal debtMultiplier, TechnologyStack stack)
+    {
+        decimal multiplier = TaskProductProfiles.Get(task.Type).IsDebtSensitive ? debtMultiplier : 1m;
+        bool fixedTime = task.IsTechnicalWork || task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
+        return new WorkContribution(employee, TaskSkillProfiles.Get(task.Type), hours, multiplier, fixedTime,
+            stack?.TechnologyFor(task), stack?.RateFor(task) ?? 1m);
+    }
+
     /// <summary>タスクとプロダクトだけを確定する。社員・割当辞書は変更しない。</summary>
     /// <exception cref="ArgumentNullException">割当またはプロダクトがnullの場合。</exception>
     /// <exception cref="ArgumentException">社員別割当がnullの場合。</exception>
@@ -50,12 +59,9 @@ internal sealed class WeekProcessor
             if (orderedEmployees.Count != allocation.Count)
                 throw new ArgumentException("未登録社員の割当があります。", nameof(employees));
 
-            var profile = TaskSkillProfiles.Get(task.Type);
             var productProfile = TaskProductProfiles.Get(task.Type);
-            decimal multiplier = productProfile.IsDebtSensitive ? debtMultiplier : 1m;
-            bool fixedTime = task.IsTechnicalWork || task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
             var contributions = orderedEmployees.Select(e =>
-                new WorkContribution(e, profile, allocation[e], multiplier, fixedTime, stack?.TechnologyFor(task), stack?.RateFor(task) ?? 1m)).ToList();
+                Contribution(task, e, allocation[e], debtMultiplier, stack)).ToList();
             decimal calculated = contributions.Sum(c => c.CalculatedProgress);
             var progress = task.PrepareProgress(calculated);
             changes.Add(progress);
