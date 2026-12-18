@@ -18,6 +18,7 @@ public static class TaskProductProfiles
             { TaskType.Architecture, new TaskProductProfile(-0.20m, 0.05m, false) },
             { TaskType.Planning, new TaskProductProfile(0m, 0m, false) },
             { TaskType.Management, new TaskProductProfile(0m, 0m, false) },
+            { TaskType.Sales, new TaskProductProfile(0m, 0m, false) },
             { TaskType.CustomerSupport, new TaskProductProfile(0m, 0m, false) }
         };
 

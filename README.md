@@ -2,7 +2,7 @@
 
 かわいいハムスターたちが、実在する技術を使って、毎週発生する仕様変更・問い合わせ・障害などに対応しながらプロダクトを育てる開発現場シミュレーションゲーム。
 
-ハムスター社員2名でスタートし、最大4名まで採用できる。毎週の仕事を割り当て、機能の公開後も障害対応・問い合わせ・品質改善を続けられる。業務を任せると、社員の関連スキルが週末に成長する。1ターンは1週間。24週は試験区間で、クリア条件は設けていない。
+ハムスター社員2名でスタートし、法人契約の履行で最大5名まで増やせる。毎週の仕事を割り当て、機能の公開後も障害対応・問い合わせ・品質改善を続けられる。業務を任せると、社員の関連スキルが週末に成長する。1ターンは1週間。24週は試験区間で、クリア条件は設けていない。
 
 ## 試作版を遊ぶ
 
@@ -25,16 +25,17 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [実務による基本スキルの成長](Assets/Docs/Domains/Skill.md) | [#24](https://github.com/sakho13/Hamware/issues/24) |
 | [候補比較・面談・採用](Assets/Docs/Domains/Recruitment.md) | [#25](https://github.com/sakho13/Hamware/issues/25) |
 | [技術構成・習熟・監視](Assets/Docs/Domains/Technology.md) | [#26](https://github.com/sakho13/Hamware/issues/26) |
+| [営業・提携契約](Assets/Docs/Domains/Sales.md) | [#28](https://github.com/sakho13/Hamware/issues/28) |
 | [見積もり・仕様変更・納期](Assets/Docs/Domains/ChangeRequest.md) | [#27](https://github.com/sakho13/Hamware/issues/27) |
 
-保存形式v5はv1〜v4も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v6はv1〜v5も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 3Dオフィスと週の成果
 
-- ローポリの開発室を斜め上から見渡せる。待機中はコーヒーを飲んだり本を読んだりし、仕事を設定すると机に戻る。歩いているハムスターや机を選ぶと頭上に目印が付き、机が点灯する。復旧は赤いPC、疲労60以上は眠そうな姿勢で識別できる。採用が確定した翌週に手前のフロアが広がり、3人目は左、4人目は右の席に加わる。最大4人まで全員を同時に表示し、社員を選んでも席は切り替わらない。全員の残り時間は常時表示する。「社員の詳細」で担当・休養・成長を確認できる。
+- ローポリの開発室を斜め上から見渡せる。待機中はコーヒーを飲んだり本を読んだりし、仕事を設定すると机に戻る。歩いているハムスターや机を選ぶと頭上に目印が付き、机が点灯する。復旧は赤いPC、疲労60以上は眠そうな姿勢で識別できる。採用が確定した翌週に手前のフロアが広がり、3人目は左、4人目は右の席に加わる。5人目はさらに手前左に増築する。最大5人まで全員を同時に表示し、社員を選んでも席は切り替わらない。全員の残り時間は常時表示する。「社員の詳細」で担当・休養・成長を確認できる。
 - 仕事カードでは同じ仕事の他の担当者を含めた週末の進捗と、選択中の社員の翌週疲労を試算する。上限を超えた進捗は持ち越さない。未調査の追加要望は見積幅を使い、隠れた必要量を表示しない。障害や顧客の抽選は予測しない。
 - 机の間の端末で公開済み機能の見本を開ける。画面例の金額・グラフ・CSVはサンプル。右側の「公開・運用」で公開や仕様変更の判断を行う。
-- 週報で成果と成長、新しい仲間の加入を確認できる。「実績」では8種類のメダルに初達成週と根拠を表示する。初採用と満席は週を確定したときに記録し、次週から増築した席で働ける。保存形式はv5のまま。ゲームの終了条件や報酬倍率は追加しない。
+- 週報で成果と成長、新しい仲間の加入を確認できる。「実績」では8種類のメダルに初達成週と根拠を表示する。初採用と4人のチーム達成は週を確定したときに記録し、次週から増築した席で働ける。ゲームの終了条件や報酬倍率は追加しない。
 - 社員を選ぶと、今週の工数や休みたい気持ちを本人が伝える。「メニュー」の演出は通常・短縮・オフから選べる。短縮では全員が机にとどまり、オフでは動きを止める。
 
 [表示と判定の詳細](Assets/Docs/PrototypeUI.md)　[社員演出 #33](https://github.com/sakho13/Hamware/issues/33)　[週次実績 #31](https://github.com/sakho13/Hamware/issues/31)
@@ -52,7 +53,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 
 `Employee`や`DevelopmentTask`のような各ドメインオブジェクトは、自分自身の状態を自分で管理する。
 
-- `Employee`は自分の週あたり残り利用可能工数(`AvailableHours`)を持つ。通常業務の工数は`GameSimulation.TryAllocateHours` / `TrySetAllocatedHours`で管理する。採用活動は専用操作で検証し、同じ割当処理を使う。リセットは社員の週末処理内からのみ行う
+- `Employee`は自分の週あたり残り利用可能工数(`AvailableHours`)を持つ。通常業務の工数は`GameSimulation.TryAllocateHours` / `TrySetAllocatedHours`で管理する。採用・営業活動は専用操作で検証し、同じ割当処理を使う。リセットは社員の週末処理内からのみ行う
 - `Employee`は自分が保有する基本スキル(`Skill`の集合)も自分で管理する(`AddSkill`)
 - `Employee`は疲労(`Fatigue`)を保持し、週末に消費勤務時間から疲労更新と勤務時間のリセットを行う(`CompleteWeek`)
 - `DevelopmentTask`は自分の補正後の累積進捗工数(`CompletedProgressHours`)を自分で持つ
@@ -97,7 +98,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | クラス | 役割 |
 |---|---|
 | `DevelopmentTask` | 開発タスク。タスク種別・必要進捗工数・スキル補正後の累積進捗工数を持ち、進捗が必要量に達すると完了扱いになる。進捗の単位は時間相当で、実勤務時間とは区別する |
-| `TaskType` | タスクの種類。FrontendImplementation / BackendImplementation / Database / Infrastructure / Testing / Security / Architecture / Planning / Management / CustomerSupport |
+| `TaskType` | タスクの種類。FrontendImplementation / BackendImplementation / Database / Infrastructure / Testing / Security / Architecture / Planning / Management / CustomerSupport / Sales |
 | `TaskSkillProfile` / `TaskSkillProfiles` | タスクが参照する基本スキルと重みの不変な定義、および種別ごとの初期対応表 |
 | `ProductivityCalculator` | 実勤務工数をスキルと疲労に応じた進捗工数へ変換する、副作用のない計算サービス |
 | `TaskProductProfile` / `TaskProductProfiles` | タスク種別ごとの完了効果と、負債による進捗低下の対象を表す不変な定義と対応表 |
@@ -113,13 +114,17 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | `ProductState` | プロダクト全体の技術的負債と品質を保持し、初期値検証・増減時の上下限制御を行う |
 | `ProductHealthCalculator` | 技術的負債から進捗倍率を返す、副作用のない計算クラス |
 
+### 営業・提携契約（R13、Issue #28）
+
+「営業」で提案に時間を使い、2件から1件を受注する。法人向けと利用者向けの作業を終えて納期までに公開すると、翌週から採用枠が1つ増える。延期・縮小・遅延で公開便益が下がる。縮小して利用者向けの改善を後回しにすると、改善が反映されるまで毎週10%の利用者が離れる。週報で両者の満足度を別々に確認できる。係数・反映時期・対象外は[営業・提携契約](Assets/Docs/Domains/Sales.md)を参照。
+
 ### 追加要望に応える（R12、Issue #27）
 
 収支入力またはCSV取込を公開した翌週に、1件の仕様変更が届く。例えば第2週に収支入力を公開すると、第3週に「定期入力＋祝日の振替」を依頼される。公開期限は第5週。実装完了の翌週から公開できるので、第4週末までに実装を終える必要がある。
 
 - 見積もりは60±12h相当。任意の要件調査（Planning）が8h相当進むと、週報で必要量が分かる。実装を先に進めてもよい。
 - 右側の「仕様変更」で2週の延期、または追加部分を外すスコープ削減を選べる。両方とも各1回。縮小は実装進捗が24h相当未満の間に限り、必要量が24h相当減る。
-- 公開便益は通常4、縮小時2。延期または遅延でさらに1下がる。現時点では契約や残業は扱わない。調整箇所と判定時期は[追加要望の仕様](Assets/Docs/Domains/ChangeRequest.md)を参照。
+- 公開便益は通常4、縮小時2。延期または遅延でさらに1下がる。法人契約の納期とは独立している。調整箇所と判定時期は[追加要望の仕様](Assets/Docs/Domains/ChangeRequest.md)を参照。
 
 ### 技術構成と習熟（R11、Issue #26）
 
@@ -134,7 +139,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 
 ### 採用（R10、Issue #25）
 
-「採用」から候補3人の初期スキルを比較する。面談は合計8hで、分担や週をまたぐ計画が可能。面談が終わった翌週以降に、1人の担当者が4hを使って採用を決める。週末に加入が確定し、翌週から週40h働ける。採用枠は合計2人。面談と採用の時間は開発に使える時間から差し引く。
+「採用」から候補3人の初期スキルを比較する。面談は合計8hで、分担や週をまたぐ計画が可能。面談が終わった翌週以降に、1人の担当者が4hを使って採用を決める。週末に加入が確定し、翌週から週40h働ける。採用枠は基本2人＋契約履行で1人。面談と採用の時間は開発に使える時間から差し引く。
 
 例として第1週にハム森の面談を8h、第2週に採用を4h設定すると、第3週にチームは3人・120hになる。候補の肩書きで担当業務や成長が制限されることはない。係数と対象外の機能は[採用仕様](Assets/Docs/Domains/Recruitment.md)を参照。
 
@@ -155,7 +160,7 @@ var task = new DevelopmentTask("API実装", 40, TaskType.BackendImplementation);
 基本スキル倍率と疲労倍率を組み合わせて、実勤務工数から進捗工数を計算する。未習得は計算上0として扱い、未習得分の重みを他のスキルへ再配分しない。基本スキル倍率の式と例は[TaskSkillProfile](Assets/Docs/Domains/TaskSkillProfile.md)を参照。`Skill`自体のレベル範囲は1〜5のまま。
 
 - BackendImplementationはBackend 70% / Database 20% / Testing 10%。他の9種は対応する単一スキル100%。詳細は[TaskSkillProfile](Assets/Docs/Domains/TaskSkillProfile.md)を参照。
-- CommunicationとSalesは社員の基本スキルとして保持できるが、この初期対応表では参照しない。
+- 営業はSales 70%、CustomerSupport 20%、Planning 10%。Communicationは現時点では参照しない。
 - `AvailableHours` / `AllocatedHours`は実勤務工数を整数で扱い、倍率の影響を受けない。
 - `CompletedProgressHours`は補正後の進捗を`decimal`で蓄積し、週をまたいで端数を保持する。`RequiredProgressHours`は基準となる必要進捗工数で、整数のまま。
 - スキルは週送り時点の値を参照する。必要進捗を超えた分は破棄し、勤務時間を返却・再配分しない。

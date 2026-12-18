@@ -41,6 +41,82 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Sales_PitchAcceptPublishFollowUpAndHireFifthHamster()
+    {
+        Click("menu");
+        Click("motion");
+        Click("sales");
+        var id = Game.Deals[0].Id;
+        Click("seller-" + Game.Employees[1].Id);
+        var hours = _ui.Root.Q<IntegerField>("sales-hours-" + id);
+        int finish = hours.value;
+        hours.value = 41;
+        Click("pitch-" + id);
+        StringAssert.Contains("残り時間", _ui.Root.Q<Label>("sales-status").text);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        _ui.Root.Q<IntegerField>("sales-hours-" + id).value = finish;
+        Click("pitch-" + id);
+        Click("close-sales");
+        Click("recruit");
+        Click("interviewer-" + Game.Employees[0].Id);
+        foreach (var c in Game.Candidates) Click("interview-" + c.Id);
+        Click("close-recruit");
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsNotNull(_ui.Root.Q("deal-report-" + id));
+        Assert.IsFalse(_ui.Session.TryAcceptDeal(id, out _));
+        Click("continue");
+        Click("sales");
+        yield return Capture("sales.png", 1280, 720);
+        Click("decline-" + Game.Deals[1].Id);
+        Click("decline-confirm-" + Game.Deals[1].Id);
+        Click("accept-" + id);
+        Assert.IsFalse(_ui.Root.Q<Button>("publish-contract").enabledSelf);
+        yield return Capture("deal.png", 1280, 720);
+        Click("reduce-contract");
+        Click("close-sales");
+        var core = Game.Tasks.Single(t => t.Id == Game.Contract.CoreId);
+        Assert.IsNotNull(_ui.Root.Q("row-" + core.Id));
+        Allocate(Game.Employees[0], core, 40);
+        Click("recruit");
+        Click("interviewer-" + Game.Employees[1].Id);
+        Click("hire-engineer");
+        Click("hire-pm");
+        Click("close-recruit");
+        AdvanceAndContinue();
+        Assert.AreEqual(4, Game.Employees.Count);
+        Click("sales");
+        Click("publish-contract");
+        Click("close-sales");
+        Assert.AreEqual(0, Game.RemainingHireSlots);
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsNotNull(_ui.Root.Q("deal-report-" + id));
+        yield return Capture("sales-report.png", 1280, 720);
+        Click("continue");
+        Assert.AreEqual(1, Game.RemainingHireSlots);
+        Assert.Greater(Game.Contract.LostUsers, 0);
+        Click("sales");
+        yield return Capture("contract.png", 1280, 720);
+        Click("close-sales");
+        Allocate(Game.Employees[1], Game.Tasks.Single(t => t.Id == Game.Contract.UxId), 24);
+        Click("recruit");
+        Click("hire-cs");
+        Click("close-recruit");
+        AdvanceAndContinue();
+        Assert.IsTrue(Game.Contract.UxDone);
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        yield return AssertOffice(5);
+        Click("hamster-4");
+        StringAssert.Contains(Game.Employees[4].Name, _ui.Root.Q<Label>("allocation-title").text);
+        yield return Capture("office-5.png", 1280, 720);
+        Assert.AreEqual(1, Game.Releases.Count);
+        Assert.AreEqual(0, Game.RemainingHireSlots);
+    }
+
+    [UnityTest]
     public IEnumerator Studio_ExtendsOnJoiningAndRestoresAllSeatsFromSave()
     {
         Click("menu");
@@ -108,7 +184,7 @@ public class PrototypeUITests
         var office = GameObject.Find("Hamware Studio").transform;
         var image = _ui.Root.Q<Image>("studio-view");
         Assert.AreEqual(count, _ui.Root.Query(className: "staff").ToList().Count);
-        for (int i = 0; i < 2 + GameSimulation.HiringCapacity; i++)
+        for (int i = 0; i < 2 + Game.Candidates.Count; i++)
         {
             var bay = office.Find("Bay " + i);
             if (i >= count)

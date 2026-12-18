@@ -41,11 +41,11 @@ public partial class GameSimulation
 {
     public const int HiringCapacity = 2;
     public IReadOnlyList<RecruitmentCandidate> Candidates { get; private set; } = Array.Empty<RecruitmentCandidate>();
-    public int RemainingHireSlots => HiringCapacity - Candidates.Count(c => c.Joined || _allocations.ContainsKey(c.Hiring));
+    public int RemainingHireSlots => HiringCapacity + ContractHireSlots - Candidates.Count(c => c.Joined || _allocations.ContainsKey(c.Hiring));
 
     // 開発バックログや既存タスクの採番には混ぜず、割当・週末確定・再生では共通の勤務として扱う。
     private readonly List<DevelopmentTask> _recruitmentWork = new List<DevelopmentTask>();
-    internal IEnumerable<DevelopmentTask> AllWork => _tasks.Concat(_recruitmentWork);
+    internal IEnumerable<DevelopmentTask> AllWork => _tasks.Concat(_recruitmentWork).Concat(_salesWork);
 
     private void InitializeRecruitment()
     {
@@ -156,6 +156,8 @@ public partial class GameSimulation
     {
         switch (task.Purpose)
         {
+            case TaskPurpose.Sales:
+                return TrySetSalesHours(employee, task.SourceId, hours, out _);
             case TaskPurpose.Interview:
                 return TrySetInterviewHours(employee, task.SourceId, hours, out _);
             case TaskPurpose.Hiring:
