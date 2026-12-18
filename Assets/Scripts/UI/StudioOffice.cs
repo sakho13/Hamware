@@ -15,7 +15,8 @@ internal sealed class StudioOffice : MonoBehaviour
     private Transform warning;
     private readonly List<Transform> icons = new();
     public RenderTexture Image { get; private set; }
-    public bool Still { get; set; }
+    public StudioMotion Motion { get; set; }
+    private bool Still => Motion == StudioMotion.Off;
 
     private sealed class Seat
     {
@@ -418,7 +419,7 @@ internal sealed class StudioOffice : MonoBehaviour
         return seat;
     }
 
-    public void Bind(GameSimulation game, int selected)
+    public void Bind(GameSimulation game, int selected, StudioActivity[] activities)
     {
         warning.gameObject.SetActive(game.Incidents.Active);
         for (int i = 0; i < icons.Count; i++) icons[i].gameObject.SetActive(i < game.Releases.Count);
@@ -439,13 +440,12 @@ internal sealed class StudioOffice : MonoBehaviour
                 seat.Distance = seat.Stride = 0;
                 seat.Returning = seat.Walking = false;
             }
-            seat.Working = employee.AvailableHours < employee.WeeklyAvailableHours;
-            seat.Tired = employee.Fatigue >= PrototypePresentation.SleepyFaceThreshold;
+            seat.Working = activities[i].Working;
+            seat.Tired = activities[i].Tired;
             seat.Rest.gameObject.SetActive(seat.Tired);
             seat.Marker.gameObject.SetActive(i == selected);
             seat.Lamp.gameObject.SetActive(i == selected);
-            seat.Alert.gameObject.SetActive(game.Incidents.Active && game.GetAllocations()
-                .Any(a => a.EmployeeId == employee.Id && a.TaskId == game.Incidents.TaskId));
+            seat.Alert.gameObject.SetActive(activities[i].Repairing);
         }
         Pose(0);
     }
@@ -534,7 +534,7 @@ internal sealed class StudioOffice : MonoBehaviour
         for (int i = 0; i < visible; i++)
         {
             var s = seats[i];
-            if (Still)
+            if (Motion != StudioMotion.Full)
             {
                 s.Root.localPosition = s.Home;
                 s.Walking = s.Returning = false;
@@ -553,10 +553,11 @@ internal sealed class StudioOffice : MonoBehaviour
             s.Body.localPosition = Vector3.up * (.075f * Mathf.Abs(step));
             s.Feet[0].localPosition = new Vector3(-.46f, .17f + .22f * Mathf.Max(0, step), -.23f - step * .26f);
             s.Feet[1].localPosition = new Vector3(.46f, .17f + .22f * Mathf.Max(0, -step), -.23f + step * .26f);
-            s.Head.localPosition = new Vector3(0, (s.Tired ? 2.04f : 2.35f) + .04f * Mathf.Sin(3 * t), -.05f);
-            s.Head.localRotation = Quaternion.Euler(s.Tired ? -5 : typing ? 9 : 21, 0, s.Tired ? 10 : 4 * step + 2 * Mathf.Sin(t * 2));
+            bool asleep = s.Tired && !s.Walking;
+            s.Head.localPosition = new Vector3(0, (asleep ? 1.98f : 2.35f) + .04f * Mathf.Sin(3 * t), asleep ? -.56f : -.05f);
+            s.Head.localRotation = Quaternion.Euler(asleep ? -16 : typing ? 9 : 21, 0, asleep ? 12 : 4 * step + 2 * Mathf.Sin(t * 2));
             s.Eyes.localScale = new Vector3(1, s.Tired || (!Still && t % 3.9f < .11f) ? .17f : 1, 1);
-            s.Paws.localPosition = new Vector3(0, typing ? 2.05f : 1.02f, typing ? -1.69f : onBreak ? -1.12f : -.82f);
+            s.Paws.localPosition = new Vector3(0, typing || asleep ? 2.05f : 1.02f, typing || asleep ? -1.69f : onBreak ? -1.12f : -.82f);
             s.Paws.localRotation = Quaternion.Euler(0, 0, typing ? Mathf.Sin(t * 16) * 10 : step * 12);
             s.Marker.localPosition = Vector3.up * (2.37f + .06f * Mathf.Sin(t * 3));
         }

@@ -9,6 +9,7 @@ using UnityEngine.UIElements;
 
 public class PrototypeUITests
 {
+    private static readonly string[] MotionButtons = { "motion-full", "motion-short", "motion" };
     private HamwareUI _ui;
     private string _slotDirectory;
     private GameSimulation Game => _ui.Session.Simulation;
@@ -63,7 +64,12 @@ public class PrototypeUITests
         Click("recruit");
         Click("hire-engineer");
         Click("close-recruit");
-        AdvanceAndContinue();
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsNotNull(_ui.Root.Q("unlock-team"));
+        Assert.IsNull(_ui.Root.Q("unlock-welcome"));
+        yield return Capture("team-welcome.png", 1280, 720);
+        Click("continue");
         yield return AssertOffice(4);
         for (int i = 0; i < 4; i++)
         {
@@ -84,8 +90,14 @@ public class PrototypeUITests
         yield return AssertOffice(3);
         Click("load-auto");
         Click("confirm-load");
+        Assert.IsNull(_ui.Root.Q("unlock-team"));
+        Assert.IsNotNull(_ui.Root.Q("record-team"));
         Click("continue");
         yield return AssertOffice(4);
+        Click("milestones");
+        Assert.IsTrue(_ui.Root.Q("award-team").ClassListContains("earned"));
+        Assert.IsTrue(_ui.Root.Q("award-welcome").ClassListContains("earned"));
+        yield return Capture("team-album.png", 1280, 720);
     }
 
     private IEnumerator AssertOffice(int count)
@@ -166,7 +178,7 @@ public class PrototypeUITests
         Directory.CreateDirectory(directory);
         Click("cancel-" + Game.Tasks[0].Id);
         Click("menu");
-        Click("motion");
+        Click("motion-full");
         var target = (RenderTexture)_ui.Root.Q<Image>("studio-view").image;
         var previous = Time.captureDeltaTime;
         var frame = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
@@ -229,9 +241,17 @@ public class PrototypeUITests
         Click("advance");
         Click("confirm-week");
         Assert.IsTrue(_ui.Root.Q("highlights").Query<Label>().ToList().Any(l => l.text.Contains("はじめの一歩")));
+        Assert.IsNotNull(_ui.Root.Q("unlock-launch"));
         yield return Capture("first-release.png", 1280, 720);
         Click("continue");
+        Click("history");
+        Assert.IsNull(_ui.Root.Q("unlock-launch"));
+        Assert.IsNotNull(_ui.Root.Q("record-launch"));
+        Click("continue");
         Click("milestones");
+        Assert.AreEqual(8, _ui.Root.Q("album").Query(className: "award").ToList().Count);
+        StringAssert.Contains("収支入力", _ui.Root.Q("award-launch").Q<Label>(className: "award-evidence").text);
+        yield return Capture("medals.png", 1280, 720);
         Assert.IsTrue(_ui.Root.Q("album").Query<Label>().ToList().Any(l => l.text.Contains("第2週")));
         Click("close-modal");
         Click("deadline");
@@ -242,9 +262,11 @@ public class PrototypeUITests
         // The first suggestion spent 31h, below the 40h Node.js proficiency threshold.
         Assert.AreEqual(13, _ui.Root.Q<IntegerField>("hours-" + game.Incidents.TaskId).value);
         Click("apply-" + game.Incidents.TaskId);
+        StringAssert.Contains("復旧", _ui.Root.Q<Label>("reaction").text);
         yield return Capture("studio-recovery.png", 1280, 720);
         Assert.IsTrue(_ui.Root.Q("employee-" + game.Employees[0].Id).Q<Label>(className: "staff-state").text.Contains("復旧"));
         Click("cancel-" + game.Incidents.TaskId);
+        StringAssert.Contains("次は", _ui.Root.Q<Label>("reaction").text);
         Assert.AreEqual(0, game.AllocatedHours);
         Click("suggest-" + game.Incidents.TaskId);
         Click("apply-" + game.Incidents.TaskId);
@@ -253,11 +275,12 @@ public class PrototypeUITests
     }
 
     [UnityTest]
-    public IEnumerator Studio_DisablingMotionAndRevisitingReportPreservesOutcomes()
+    public IEnumerator Studio_MotionAndRevisitingReportPreserveOutcomes(
+        [ValueSource(nameof(MotionButtons))] string mode)
     {
         var expected = ProductCatalog.Create("household", 1972);
         Click("menu");
-        Click("motion");
+        Click(mode);
         for (int i = 0; i < 2; i++)
         {
             Allocate(Game.Employees[i], Game.Tasks[i], 40);
@@ -468,6 +491,7 @@ public class PrototypeUITests
         {
             yield return null;
             var report = _ui.Root.Q("report-content");
+            Assert.IsNotNull(report.Q(i == 0 ? "unlock-growth" : "record-growth"));
             StringAssert.Contains("未習得 → Lv1", report.Q<Label>(className: "growth-note").text);
             Assert.IsTrue(report.Query<Label>().ToList().Any(l => l.text.Contains(task.Name + " 40h × 1")));
             Click("continue");
@@ -632,9 +656,15 @@ public class PrototypeUITests
             if (week == 6)
             {
                 Assert.AreEqual(2, _ui.Root.Query(className: "sleepy").ToList().Count);
+                StringAssert.Contains("休みたい", _ui.Root.Q<Label>("reaction").text);
                 yield return Capture("fatigue.png");
             }
-            if (week == 7) Assert.IsTrue(Game.Employees.All(e => e.Fatigue == 30m));
+            if (week == 7)
+            {
+                Assert.IsTrue(Game.Employees.All(e => e.Fatigue == 30m));
+                StringAssert.DoesNotContain("休みたい", _ui.Root.Q<Label>("reaction").text);
+                Assert.AreEqual(0, _ui.Root.Query(className: "sleepy").ToList().Count);
+            }
         }
         Assert.AreEqual(13, Game.CurrentWeek);
         Assert.AreEqual(12, Game.History.Count);
