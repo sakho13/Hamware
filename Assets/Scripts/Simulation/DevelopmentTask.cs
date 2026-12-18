@@ -17,7 +17,8 @@ public class DevelopmentTask
     public TaskPurpose Purpose { get; }
     public string SourceId { get; }
     public bool IsTechnicalWork => Purpose == TaskPurpose.Migration || Purpose == TaskPurpose.Monitoring;
-    internal bool AppliesProductEffects => Purpose == TaskPurpose.Standard || Purpose == TaskPurpose.Improvement;
+    internal bool AppliesProductEffects => Purpose == TaskPurpose.Standard || Purpose == TaskPurpose.Improvement
+        || Purpose == TaskPurpose.Contract;
 
     /// <summary>
     /// 基本スキルとの対応を決める仕事の種類

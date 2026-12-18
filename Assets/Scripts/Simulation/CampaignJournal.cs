@@ -12,7 +12,7 @@ using System.Text;
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 5;
+    private const int Version = 6;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -45,7 +45,7 @@ internal static class CampaignJournal
         => Replay(data, null, out reportOpen).Game;
 
     private static bool NoPlanningActions(GameSimulation game) =>
-        game.AllocatedHours == 0 &&
+        game.AllocatedHours == 0 && SalesChoices(game, game.CurrentWeek) == 0 &&
         game.Change?.PostponedWeek != game.CurrentWeek &&
         game.Change?.ReducedWeek != game.CurrentWeek &&
         !game.Releases.Any(r => r.Week == game.CurrentWeek) &&
@@ -102,6 +102,26 @@ internal static class CampaignJournal
         return prefix;
     }
 
+    // 下位2bitは契約変更、bit2〜3は提示順に各案件の辞退。
+    private static byte SalesChoices(GameSimulation game, int week)
+    {
+        int choices = 0;
+        for (int i = 0; i < game.Deals.Count; ++i)
+        {
+            var deal = game.Deals[i];
+            if (deal.DeclinedWeek == week) choices |= 4 << i;
+            if (deal.PostponedWeek == week) choices |= (int)ChangeDecision.Postpone;
+            if (deal.ReducedWeek == week) choices |= (int)ChangeDecision.Reduce;
+        }
+        return (byte)choices;
+    }
+
+    private static void ApplyAmendments(GameSimulation game, int choices)
+    {
+        if ((choices & 1) != 0) Require(game.TryAmendContract(ChangeDecision.Postpone, out _));
+        if ((choices & 2) != 0) Require(game.TryAmendContract(ChangeDecision.Reduce, out _));
+    }
+
     private static void ReadPlan(BinaryReader input, GameSimulation game, int version)
     {
         if (version >= 5)
@@ -111,15 +131,25 @@ internal static class CampaignJournal
             foreach (var decision in new[] { ChangeDecision.Postpone, ChangeDecision.Reduce })
                 if ((decisions & (int)decision) != 0) Require(game.TryDecideChange(decision, out _));
         }
+        int sales = version >= 6 ? input.ReadByte() : 0;
+        Require(sales <= 15);
+        for (int i = 0; i < game.Deals.Count; ++i)
+            if ((sales & (4 << i)) != 0) Require(game.TryDeclineDeal(game.Deals[i].Id, out _));
+        // 既存契約は公開判定より先に、新規契約は受注後に変更を適用する。
+        bool hadContract = game.Contract != null;
+        if (hadContract) ApplyAmendments(game, sales);
         int releases = ReadCount(input, game.Features.Count);
         for (int i = 0; i < releases; ++i)
             Require(game.TryRelease(ReadId(input), out _));
-        int orders = ReadCount(input, version >= 4 ? 4 : 2);
+        int orders = ReadCount(input, version >= 6 ? 5 : version >= 4 ? 4 : 2);
         for (int i = 0; i < orders; ++i)
         {
             var purpose = version >= 4 ? (TaskPurpose)input.ReadByte() : TaskPurpose.Improvement;
             switch (purpose)
             {
+                case TaskPurpose.Contract when version >= 6:
+                    Require(game.TryAcceptDeal(ReadId(input), out _));
+                    break;
                 case TaskPurpose.Improvement:
                     Require(game.TryAddImprovement((TaskType)input.ReadInt32(), out _));
                     break;
@@ -134,6 +164,7 @@ internal static class CampaignJournal
             }
         }
 
+        if (!hadContract) ApplyAmendments(game, sales);
         var work = version >= 3 ? game.AllWork : game.Tasks;
         int assignments = ReadCount(input, game.TotalWeeklyHours);
         for (int i = 0; i < assignments; ++i)
@@ -144,6 +175,7 @@ internal static class CampaignJournal
             var employee = game.Employees.SingleOrDefault(e => e.Id == employeeId);
             var task = work.SingleOrDefault(t => t.Id == taskId);
             Require(employee != null && task != null && hours > 0 &&
+                (version >= 6 || task.Purpose != TaskPurpose.Sales) &&
                 game.GetAllocatedHours(employee, task) == 0 && game.ReplayWork(employee, task, hours));
         }
     }
@@ -176,6 +208,7 @@ internal static class CampaignJournal
                 if (game.Change?.ReducedWeek == week) choices |= (int)ChangeDecision.Reduce;
                 output.Write((byte)choices);
             }
+            if (version >= 6) output.Write(SalesChoices(game, week));
             output.Write(releases[week].Count());
             foreach (var release in releases[week]) WriteId(output, release.FeatureId);
             output.Write(improvements[week].Count());
@@ -271,6 +304,32 @@ internal static class CampaignJournal
                 output.Write(change.Planned);
                 output.Write(change.TaskId.ToByteArray());
                 output.Write(change.PlanningId.ToByteArray());
+            }
+        }
+        if (version >= 6)
+        {
+            output.Write(game.Deals.Count);
+            foreach (var deal in game.Deals)
+            {
+                WriteId(output, deal.Id);
+                output.Write(deal.DrawState);
+                output.Write(deal.SalesId.ToByteArray());
+                output.Write(deal.CoreId.ToByteArray());
+                output.Write(deal.UxId.ToByteArray());
+                output.Write(deal.SalesHours);
+                output.Write(deal.Progress);
+                output.Write(deal.DeclinedWeek);
+                output.Write(deal.AcceptedWeek);
+                output.Write(deal.PostponedWeek);
+                output.Write(deal.ReducedWeek);
+                output.Write(deal.DueWeek);
+                output.Write(deal.ReleasedWeek);
+                output.Write(deal.Companies);
+                output.Write(deal.Seats);
+                output.Write(deal.ActiveUsers);
+                output.Write(deal.LostUsers);
+                output.Write(deal.ClientSatisfaction);
+                output.Write(deal.UserSatisfaction);
             }
         }
         output.Write(game.Tasks.Count);

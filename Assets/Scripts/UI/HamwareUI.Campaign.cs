@@ -228,6 +228,14 @@ public sealed partial class HamwareUI
         // 前週の再表示では今週すでに公開した機能も当時の公開候補として扱う。
         foreach (var feature in Game.Features.Where(f => releases.All(r => r.FeatureId != f.Id)))
         {
+            if (feature.Id == Game.Contract?.Id)
+            {
+                var deal = report.Deals.SingleOrDefault(d => d.AcceptedWeek > 0);
+                if (deal != null)
+                    view.Add(Text(deal.Requirement + "　／　" + (deal.CoreProgress >= deal.CoreHours &&
+                        (deal.ReducedWeek > 0 || deal.UxDone) ? "公開可能" : "開発中"), "small"));
+                continue;
+            }
             bool publishedLater = Game.Releases.Any(r => r.FeatureId == feature.Id);
             var ready = Game.CanRelease(feature.Id, out var reason);
             string name = report.Change?.FeatureId == feature.Id ? report.Change.Name : feature.Name;

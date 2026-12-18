@@ -78,6 +78,30 @@ public sealed class PrototypeSession
         return Simulation.TryAddMonitoring(out reason);
     }
 
+    public bool TrySetSalesHours(Employee employee, string id, int hours, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから営業を設定してください。"; return false; }
+        return Simulation.TrySetSalesHours(employee, id, hours, out reason);
+    }
+
+    public bool TryAcceptDeal(string id, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから受注してください。"; return false; }
+        return Simulation.TryAcceptDeal(id, out reason);
+    }
+
+    public bool TryDeclineDeal(string id, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから辞退してください。"; return false; }
+        return Simulation.TryDeclineDeal(id, out reason);
+    }
+
+    public bool TryAmendContract(ChangeDecision decision, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてから契約を変更してください。"; return false; }
+        return Simulation.TryAmendContract(decision, out reason);
+    }
+
     public bool TrySetInterviewHours(Employee employee, string id, int hours, out string reason)
     {
         if (IsShowingReport) { reason = "週報を閉じてから面談時間を設定してください。"; return false; }

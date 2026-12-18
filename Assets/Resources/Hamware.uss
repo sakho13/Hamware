@@ -210,3 +210,18 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .award-stamp { margin-top: 7px; }
 .award-stamp .medal { width: 38px; height: 38px; margin-right: 8px; }
 .award-stamp .stamp { margin-top: 0; }
+
+.sales-room .candidate .growth-note { margin-top: 9px; }
+.sales-room .candidate .actions Button { flex-grow: 1; margin-top: 0; }
+.sales-room .candidate .actions { margin-bottom: 0; }
+.sales-room .candidate .report-line { white-space: normal; }
+.full-team .staff { padding: 9px 6px; }
+.full-team .staff-name { font-size: 16px; }
+.full-team .staff-state { font-size: 13px; }
+.sales-room .candidate { border-top-width: 5px; border-top-color: #88a8aa; }
+.sales-room .candidate.offer-ready { background-color: #ecf5e5; border-top-color: #378268; }
+.offer-ready .badge { color: #fff8d5; background-color: #2d7258; -unity-font-style: bold; }
+.offer-hint { font-size: 17px; color: #275840; margin-top: 18px; margin-bottom: 12px; }
+.sales-room .candidate.offer-risk { background-color: #fff0de; border-top-color: #da7346; }
+.contract-heading { font-size: 21px; -unity-font-style: bold; flex-shrink: 0; }
+.offer-risk .contract-heading { color: #973f2c; }

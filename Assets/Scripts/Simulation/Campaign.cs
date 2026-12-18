@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum TaskPurpose { Standard, Improvement, Recovery, Answer, Faq, Interview, Hiring, Migration, Monitoring }
+public enum TaskPurpose { Standard, Improvement, Recovery, Answer, Faq, Interview, Hiring, Migration, Monitoring, Sales, Contract }
 
 /// <summary>今週の計画に加えた改善。保存時に追加順も維持する。</summary>
 public sealed class ImprovementOrder
@@ -41,6 +41,7 @@ public partial class GameSimulation
         Definition = definition ?? throw new ArgumentNullException(nameof(definition));
         Seed = RandomState = seed;
         InitializeRecruitment();
+        InitializeSales();
     }
 
     // IDはセーブ内で一意。追加順で再構成でき、名前の変更・重複や抽選順に左右されない。

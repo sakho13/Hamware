@@ -126,7 +126,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         scroll.AddToClassList("tasks");
         var pending = Game.Tasks.Where(t => !t.IsCompleted)
             .OrderBy(t => t.Purpose == TaskPurpose.Recovery ? 0 : t.Purpose == TaskPurpose.Answer ? 1 :
-                t.Id == Game.Change?.TaskId || t.Id == Game.Change?.PlanningId ? 2 : 3).ToList();
+                t.Purpose == TaskPurpose.Contract || t.Id == Game.Change?.TaskId || t.Id == Game.Change?.PlanningId ? 2 : 3).ToList();
         foreach (var task in pending) AddTask(scroll, task);
         if (pending.Count == 0) scroll.Add(Text("今ある作業はすべて完了。機能を公開するか、新しい改善を追加しましょう。", "tip"));
         int done = Game.Tasks.Count - pending.Count;
@@ -188,6 +188,13 @@ public sealed partial class HamwareUI : MonoBehaviour
         heading.Add(Text(task.Name, "task-title"));
         heading.Add(Text(blockers.Count > 0 ? "前提待ち" : PrototypePresentation.Kind(task), "badge"));
         row.Add(heading);
+        if (task.Purpose == TaskPurpose.Contract)
+        {
+            var deal = Game.Contract;
+            bool followUp = deal.UxId == task.Id && deal.ReducedWeek > 0;
+            row.Add(Text(deal.Client + (followUp ? "　利用者向け・完了の翌週から離脱を防止" :
+                $"　契約の公開期限 W{deal.DueWeek}"), "growth-note"));
+        }
         var technology = Game.Stack.TechnologyFor(task);
         if (technology.HasValue)
         {
@@ -284,6 +291,9 @@ public sealed partial class HamwareUI : MonoBehaviour
         if (Session.IsShowingReport) return;
         var card = Modal($"Week {Game.CurrentWeek} を確定しますか？");
         card.Add(Text($"割当 {Game.AllocatedHours}h ／ 未割当 {Game.AvailableHours}h\n未割当の時間は休養になります。確定後、この週の割当は変更できません。", "modal-copy"));
+        var contract = Game.Contract;
+        if (contract != null && contract.ReleasedWeek == 0 && Game.CurrentWeek >= contract.DueWeek)
+            card.Add(Text($"{contract.Client} の納期はW{contract.DueWeek}です。未公開のまま進めると契約先の満足度が10下がります。", "warning"));
         foreach (var candidate in Game.Candidates.Where(c => Game.HiringOwner(c.Id) != null))
             card.Add(Text($"{candidate.Name} が翌週から加入します。", "growth-note"));
         card.Add(ActionButton("この計画で1週間進める", "confirm-week", () =>
@@ -320,6 +330,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         _celebrate = false;
         scroll.Add(Text($"実勤務 {report.WorkedHours}h    →    反映した進捗 {N(report.AppliedProgress)}h相当", "report-summary"));
         if (continueRequired) scroll.Add(Text(_message, "small"));
+        DrawSalesReport(scroll, report);
         DrawChangeReport(scroll, report);
         DrawTechnologyReport(scroll, report);
         DrawRecruitmentReport(scroll, report);

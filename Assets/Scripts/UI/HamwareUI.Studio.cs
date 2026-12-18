@@ -35,6 +35,10 @@ public sealed partial class HamwareUI
         hud.Add(Text("満足度  " + N(Game.Customers.Satisfaction), "counter"));
         hud.Add(Text("品質  " + N(Game.Product.Quality), "counter"));
         hud.Add(Text("負債  " + N(Game.Product.TechnicalDebt), "counter"));
+        var contract = Game.Contract;
+        string sales = contract == null ? (Game.Deals.Any(d => d.Ready && d.DeclinedWeek == 0) ? "営業・受注可" : "営業")
+            : contract.ReleasedWeek > 0 ? "契約" : $"納期 W{contract.DueWeek}";
+        hud.Add(ActionButton(sales, "sales", () => { RememberTaskScroll(); ShowSales(); }));
         hud.Add(ActionButton("技術構成", "technology", OpenTechnology));
         hud.Add(ActionButton("実績", "milestones", ShowMilestones));
         hud.Add(ActionButton("メニュー", "menu", ShowMenu));
@@ -131,6 +135,7 @@ public sealed partial class HamwareUI
         line.Add(ActionButton("社員の詳細", "profile", ShowProfile, "quiet"));
         left.Add(line);
         var row = Box("roster");
+        if (Game.Employees.Count >= 5) row.AddToClassList("full-team");
         for (int i = 0; i < Game.Employees.Count; i++)
         {
             int index = i;
@@ -218,6 +223,8 @@ public sealed partial class HamwareUI
                 }
                 app.Add(graph);
             }
+            if (Game.Contract?.ReleasedWeek > 0)
+                app.Add(Text(Game.Contract.Requirement + (Game.Contract.UxDone ? "　／　" + Game.Contract.Usability : ""), "mock-row"));
             if (Live("csv")) app.Add(Text("CSV 取込    members.csv    12行を確認", "mock-row"));
             if (Live("roles")) app.Add(Text("権限管理    開発部   編集可    /    営業部   閲覧のみ", "mock-row"));
             if (Live("audit")) app.Add(Text("監査ログ    ユーザーを追加    検索 …", "mock-row"));

@@ -265,9 +265,10 @@ internal sealed class StudioOffice : MonoBehaviour
         bool expanded = count > 2;
         lens.transform.localRotation = Quaternion.Euler(expanded ? 38 : 36, expanded ? -18 : -24, 0);
         var center = new Vector3(0, 1.36f, expanded ? -2.8f : 0);
+        if (count >= 5) center = new Vector3(-.6f, 1.36f, -4.86f);
         if (count == 3) center += lens.transform.up * .65f;
         lens.transform.localPosition = center - lens.transform.forward * 20;
-        lens.orthographicSize = count == 2 ? 5.9f : count == 3 ? 6.95f : 7.6f;
+        lens.orthographicSize = count == 2 ? 5.9f : count == 3 ? 6.95f : count == 4 ? 7.6f : 8.95f;
     }
 
     private Seat Desk(int index)
@@ -277,6 +278,7 @@ internal sealed class StudioOffice : MonoBehaviour
         bool front = index >= 2;
         float z = front ? -5.9f : 0;
         var seat = new Seat { Bay = Group("Bay " + index, transform) };
+        if (index == 4) seat.Bay.localPosition = Vector3.back * 5.6f;
         if (front) AddAnnex(seat.Bay, side);
         var table = Group("Workstation", seat.Bay);
         table.localPosition = new Vector3(x, 0, z - .18f);
@@ -458,8 +460,8 @@ internal sealed class StudioOffice : MonoBehaviour
         for (int i = 0; i < visible; i++)
         {
             var seat = seats[i];
-            Place(seat.DeskHit, seat.Home + new Vector3(0, 1.02f, -1.65f), 2.16f);
-            Place(seat.PetHit, seat.Root.localPosition + Vector3.up * 1.14f, 1.65f);
+            Place(seat.DeskHit, seat.Bay.localPosition + seat.Home + new Vector3(0, 1.02f, -1.65f), 2.16f);
+            Place(seat.PetHit, seat.Bay.localPosition + seat.Root.localPosition + Vector3.up * 1.14f, 1.65f);
         }
     }
 
