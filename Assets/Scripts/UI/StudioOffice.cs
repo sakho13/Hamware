@@ -8,7 +8,8 @@ internal sealed class StudioOffice : MonoBehaviour
 {
     private const int Ink = 0x432f30, Cream = 0xffefcf, Wood = 0xd18a50;
     private readonly List<Mesh> meshes = new();
-    private readonly Seat[] seats = new Seat[2];
+    private readonly List<Seat> seats = new();
+    private int visible;
     private Material clay;
     private Camera lens;
     private Transform warning;
@@ -20,7 +21,7 @@ internal sealed class StudioOffice : MonoBehaviour
     {
         public Transform Head, Eyes, Paws, Lamp, Alert, Rest, Monitor;
         public bool Working, Tired, Walking, Returning;
-        public Transform Root, Body, Marker, BreakItem;
+        public Transform Bay, Root, Body, Marker, BreakItem;
         public readonly Transform[] Feet = new Transform[2];
         public VisualElement DeskHit, PetHit;
         public Vector3 Home, Corner, Turn, End;
@@ -48,18 +49,14 @@ internal sealed class StudioOffice : MonoBehaviour
         Image.Create();
         lens = new GameObject("Studio Lens").AddComponent<Camera>();
         lens.transform.SetParent(transform, false);
-        lens.transform.localRotation = Quaternion.Euler(36, -24, 0);
-        lens.transform.localPosition = new Vector3(0, 1.36f, 0) - lens.transform.forward * 16;
         lens.targetTexture = Image;
         lens.orthographic = true;
-        lens.orthographicSize = 5.9f;
         lens.cullingMask = 1 << 30;
         lens.clearFlags = CameraClearFlags.SolidColor;
         lens.backgroundColor = new Color32(166, 208, 184, 255);
         lens.nearClipPlane = .1f;
         lens.farClipPlane = 50;
         Room();
-        for (int i = 0; i < 2; i++) seats[i] = Desk(i == 0 ? -2.8f : 2.8f, i == 0 ? 1 : -1);
     }
 
     private void Room()
@@ -114,7 +111,7 @@ internal sealed class StudioOffice : MonoBehaviour
         room.Box(3.46f, 2.47f, 3.49f, .07f, .41f, .06f, Ink);
         room.Box(3.59f, 2.22f, 3.49f, .34f, .08f, .06f, Ink, .01f, 0, -28);
         // 本棚と休憩用のコーヒースタンド
-        room.Box(5.6f, 1.08f, 3.46f, 2.58f, 2.16f, .78f, 0xa76439);
+        room.Box(5.6f, 1.05f, 3.46f, 2.58f, 2.10f, .78f, 0xa76439);
         int[] books = { 0x458c83, 0xfdb84e, 0xe97554, 0xffe9b9, 0x6ea6b7 };
         for (int j = 0; j < 2; j++)
         {
@@ -131,7 +128,7 @@ internal sealed class StudioOffice : MonoBehaviour
         room.Box(-6.29f, .55f, .61f, 1.12f, 1.1f, 2.75f, 0x478a7b);
         room.Box(-6.29f, 1.14f, .61f, 1.28f, .14f, 2.87f, 0xffc879);
         room.Box(-6.29f, 1.67f, 1.1f, .75f, .93f, 1.06f, 0x39474b);
-        room.Box(-5.92f, 1.97f, 1.1f, .36f, .33f, 1.08f, 0xd96a43);
+        room.Box(-5.92f, 1.99f, 1.1f, .36f, .33f, 1.08f, 0xd96a43);
         room.Box(-5.81f, 1.36f, 1.1f, .37f, .3f, .38f, Cream);
         Plant(room, -6.35f, 1.22f, -.24f, .61f);
         for (int i = 0; i < 2; i++)
@@ -191,14 +188,100 @@ internal sealed class StudioOffice : MonoBehaviour
         return group;
     }
 
-    private Seat Desk(float x, int side)
+    // 手前の床を半分ずつ増やす。各区画は机・社員と同じ親の下に置く。
+    private void AddAnnex(Transform bay, int side)
     {
-        var seat = new Seat();
-        var table = Group("Workstation", transform);
-        table.localPosition = new Vector3(x, 0, -.18f);
+        var floor = new StudioMesh();
+        float x = -3.6f * side;
+        const float z = -7f;
+        floor.Box(x + .18f, -.66f, z - .12f, 7.2f, .08f, 5.6f, 0x7caf9b);
+        floor.Box(x, -.37f, z, 7.15f, .46f, 5.6f, 0x945534, .13f);
+        floor.Box(x, -.20f, z, 7.2f, .18f, 5.6f, 0xc07a43);
+        int[] planks = { 0xeab272, 0xf1be86, 0xeab57c, 0xe5ac71, 0xf4c48b };
+        for (int row = 0; row < 8; row++)
+        {
+            float line = -4.55f - row * .70f;
+            float split = 2.15f + row % 3 * 1.21f;
+            floor.Box(-side * split / 2, -.065f, line, split - .016f, .13f, .685f, planks[row % 5]);
+            floor.Box(-side * (7.15f + split) / 2, -.065f, line, 7.15f - split - .016f, .13f, .685f, planks[(row + 2) % 5]);
+        }
+
+        // 来客用カウンターと本のワゴン。通路は机の奥と外側に確保する。
+        if (side > 0)
+        {
+            floor.Box(-7.04f, 1.32f, z, .23f, 2.64f, 5.6f, 0xb5edd1);
+            floor.Box(-7.04f, 2.7f, z, .32f, .16f, 5.6f, Wood);
+            floor.Box(-6.9f, .14f, z, .12f, .28f, 5.6f, Wood);
+            floor.Box(-7.04f, 1.39f, -9.72f, .31f, 2.78f, .2f, Wood);
+            floor.Box(-6.86f, 1.77f, -6.23f, .17f, 1.28f, 2.78f, Wood);
+            floor.Box(-6.75f, 1.77f, -6.23f, .09f, 1.08f, 2.6f, 0xaadeea);
+            floor.Box(-6.68f, 1.77f, -6.23f, .14f, 1.08f, .11f, Cream);
+            floor.Box(-6.74f, 1.19f, -6.23f, .48f, .12f, 2.84f, Cream);
+            floor.Box(-6.27f, .52f, -6.36f, 1.14f, 1.04f, 2.12f, 0x44897d);
+            floor.Box(-6.27f, 1.08f, -6.36f, 1.21f, .11f, 2.27f, 0xffcc85);
+            for (int i = 0; i < 2; i++)
+            {
+                floor.Box(-6.1f, 1.32f, -6.2f + i * .52f, .36f, .37f, .36f, Cream, .08f);
+                floor.Oval(-6.1f, 1.51f, -6.2f + i * .52f, .28f, .02f, .28f, 0x754936);
+            }
+            Plant(floor, -6.3f, 1.14f, -7.02f, .52f);
+        }
+        else
+        {
+            floor.Box(6.41f, .48f, -6.13f, 1.07f, .92f, 2.2f, 0x995733);
+            floor.Box(6.41f, .98f, -6.13f, 1.22f, .14f, 2.35f, 0xf4bd7c);
+            for (int i = 0; i < 3; i++)
+                floor.Box(6.38f, 1.14f + i * .18f, -5.76f, .75f, .17f, 1.03f,
+                    i == 1 ? 0xf5a360 : 0x427a85, .02f, i * 9);
+            Plant(floor, 6.46f, 1.05f, -6.81f, .54f);
+        }
+        Plant(floor, -6.08f * side, 0, -8.85f, .99f);
+        float center = -2.8f * side;
+        floor.Box(center, .032f, -6.93f, 4.81f, .064f, 4.27f, 0xffe5a2);
+        floor.Box(center, .076f, -6.93f, 4.59f, .026f, 4.07f, side > 0 ? 0xcd775a : 0x5a90ae);
+        for (int i = 0; i < 13; i++)
+            floor.Box(center - 2.1f + .35f * i, .026f, -9.17f, .18f, .034f, .26f, Cream);
+        Part(floor, "Annex", bay);
+    }
+
+    private void Resize(int count)
+    {
+        if (count == visible) return;
+        while (seats.Count < count) seats.Add(Desk(seats.Count));
+        for (int i = 0; i < seats.Count; i++)
+        {
+            var seat = seats[i];
+            seat.Bay.gameObject.SetActive(i < count);
+            if (i >= count)
+            {
+                seat.DeskHit = seat.PetHit = null;
+                if (seat.Variant >= 0) seat.Coats[seat.Variant].gameObject.SetActive(false);
+                seat.Variant = -1;
+            }
+        }
+        visible = count;
+        // 3人のL字型は右手前が開いているので、4人の時より少し寄せる。
+        bool expanded = count > 2;
+        lens.transform.localRotation = Quaternion.Euler(expanded ? 38 : 36, expanded ? -18 : -24, 0);
+        var center = new Vector3(0, 1.36f, expanded ? -2.8f : 0);
+        if (count == 3) center += lens.transform.up * .65f;
+        lens.transform.localPosition = center - lens.transform.forward * 20;
+        lens.orthographicSize = count == 2 ? 5.9f : count == 3 ? 6.95f : 7.6f;
+    }
+
+    private Seat Desk(int index)
+    {
+        int side = index % 2 == 0 ? 1 : -1;
+        float x = -2.8f * side;
+        bool front = index >= 2;
+        float z = front ? -5.9f : 0;
+        var seat = new Seat { Bay = Group("Bay " + index, transform) };
+        if (front) AddAnnex(seat.Bay, side);
+        var table = Group("Workstation", seat.Bay);
+        table.localPosition = new Vector3(x, 0, z - .18f);
         table.localScale = Vector3.one * .82f;
         var desk = new StudioMesh();
-        desk.Oval(0, .135f, -.99f, 4.16f, .03f, 2.57f, 0x3c786b);
+        desk.Oval(0, .135f, -.99f, 4.16f, .03f, 2.57f, front ? (side > 0 ? 0xae5c49 : 0x426883) : 0x3c786b);
         for (int i = -1; i <= 1; i += 2)
             for (int j = -1; j <= 1; j += 2)
                 desk.Box(1.46f * i, .61f, -1.04f + .54f * j, .21f, 1, .25f, 0x955537);
@@ -239,14 +322,15 @@ internal sealed class StudioOffice : MonoBehaviour
         seat.Lamp = Part(lamp, "Selected", table);
         Part(desk, "Desk", table);
 
-        seat.Home = new Vector3(x, .10f, .12f);
-        seat.Corner = new Vector3(x, .10f, 1.86f);
-        seat.Turn = new Vector3(side > 0 ? -4.88f : 5.25f, .10f, 1.86f);
-        seat.End = seat.Turn + Vector3.back * (side > 0 ? 1.27f : .73f);
+        seat.Home = new Vector3(x, .10f, z + .12f);
+        seat.Corner = new Vector3(x, .10f, front ? -4.66f : 1.86f);
+        float stopX = front ? -side * 4.95f : (side > 0 ? -4.88f : 5.25f);
+        seat.Turn = new Vector3(stopX, .10f, seat.Corner.z);
+        seat.End = seat.Turn + Vector3.back * (side > 0 && !front ? 1.27f : .73f);
         seat.First = Vector3.Distance(seat.Home, seat.Corner);
         seat.Second = Vector3.Distance(seat.Corner, seat.Turn);
         seat.Last = Vector3.Distance(seat.Turn, seat.End);
-        seat.Root = Group("Hamster", transform);
+        seat.Root = Group("Hamster", seat.Bay);
         seat.Body = Group("Stride", seat.Root);
         seat.Body.localScale = Vector3.one * .56f;
         var shadow = new StudioMesh();
@@ -263,8 +347,8 @@ internal sealed class StudioOffice : MonoBehaviour
             seat.Feet[i] = Part(foot, "Foot", seat.Body);
         }
         var torso = new StudioMesh();
-        torso.Oval(0, 1.12f, .02f, 1.83f, 1.82f, 1.57f, side > 0 ? 0x28877e : 0xe19c3b);
-        torso.Oval(0, 1.53f, 0, 2.03f, .65f, 1.7f, side > 0 ? 0x37a499 : 0xffbf45);
+        torso.Oval(0, 1.12f, .02f, 1.83f, 1.82f, 1.57f, front ? (side > 0 ? 0x78477e : 0x3267a3) : (side > 0 ? 0x28877e : 0xe19c3b));
+        torso.Oval(0, 1.53f, 0, 2.03f, .65f, 1.7f, front ? (side > 0 ? 0xb97ac4 : 0x5494ce) : (side > 0 ? 0x37a499 : 0xffbf45));
         torso.Oval(0, .79f, .82f, .55f, .55f, .51f, Cream);
         Part(torso, "Hood", seat.Body);
         var item = new StudioMesh();
@@ -334,20 +418,17 @@ internal sealed class StudioOffice : MonoBehaviour
         return seat;
     }
 
-    internal static int FirstSeat(GameSimulation game, int selected) =>
-        Mathf.Min(selected / 2 * 2, game.Employees.Count - 2);
-
     public void Bind(GameSimulation game, int selected)
     {
         warning.gameObject.SetActive(game.Incidents.Active);
         for (int i = 0; i < icons.Count; i++) icons[i].gameObject.SetActive(i < game.Releases.Count);
-        int start = FirstSeat(game, selected);
-        for (int i = 0; i < 2; i++)
+        Resize(game.Employees.Count);
+        for (int i = 0; i < visible; i++)
         {
             var seat = seats[i];
-            var employee = game.Employees[start + i];
+            var employee = game.Employees[i];
             int candidate = game.Candidates.ToList().FindIndex(c => c.EmployeeId == employee.Id);
-            int variant = candidate < 0 ? start + i : candidate + 2;
+            int variant = candidate < 0 ? i : candidate + 2;
             if (seat.Variant != variant)
             {
                 if (seat.Variant >= 0) seat.Coats[seat.Variant].gameObject.SetActive(false);
@@ -361,8 +442,8 @@ internal sealed class StudioOffice : MonoBehaviour
             seat.Working = employee.AvailableHours < employee.WeeklyAvailableHours;
             seat.Tired = employee.Fatigue >= PrototypePresentation.SleepyFaceThreshold;
             seat.Rest.gameObject.SetActive(seat.Tired);
-            seat.Marker.gameObject.SetActive(start + i == selected);
-            seat.Lamp.gameObject.SetActive(start + i == selected);
+            seat.Marker.gameObject.SetActive(i == selected);
+            seat.Lamp.gameObject.SetActive(i == selected);
             seat.Alert.gameObject.SetActive(game.Incidents.Active && game.GetAllocations()
                 .Any(a => a.EmployeeId == employee.Id && a.TaskId == game.Incidents.TaskId));
         }
@@ -374,10 +455,11 @@ internal sealed class StudioOffice : MonoBehaviour
         Pose(Mathf.Min(Time.deltaTime, .1f));
         if (view == null || view.panel == null) return;
         Place(phoneHit, new Vector3(0, 1.1f, -2.35f), 1.8f);
-        foreach (var seat in seats)
+        for (int i = 0; i < visible; i++)
         {
-            Place(seat.DeskHit, new Vector3(seat.Home.x, 1.12f, -1.1f), 2.22f);
-            Place(seat.PetHit, seat.Root.localPosition + Vector3.up * .99f, 1.7f);
+            var seat = seats[i];
+            Place(seat.DeskHit, seat.Home + new Vector3(0, 1.02f, -1.65f), 2.16f);
+            Place(seat.PetHit, seat.Root.localPosition + Vector3.up * 1.14f, 1.65f);
         }
     }
 
@@ -449,10 +531,9 @@ internal sealed class StudioOffice : MonoBehaviour
 
     private void Pose(float dt)
     {
-        for (int i = 0; i < seats.Length; i++)
+        for (int i = 0; i < visible; i++)
         {
             var s = seats[i];
-            if (s == null || s.Variant < 0) continue;
             if (Still)
             {
                 s.Root.localPosition = s.Home;
@@ -466,7 +547,7 @@ internal sealed class StudioOffice : MonoBehaviour
             bool typing = s.Working && !s.Tired && s.Distance <= 0;
             bool onBreak = !s.Working && !s.Tired && s.Returning && s.Wait > 0;
             if (s.BreakItem.gameObject.activeSelf != onBreak) s.BreakItem.gameObject.SetActive(onBreak);
-            float facing = s.Walking ? s.Facing : typing ? (i == 0 ? 17 : -17) : -24;
+            float facing = s.Walking ? s.Facing : typing ? (i % 2 == 0 ? 17 : -17) : -24;
             var rotation = Quaternion.Euler(0, facing, 0);
             s.Body.localRotation = Still ? rotation : Quaternion.RotateTowards(s.Body.localRotation, rotation, 560 * dt);
             s.Body.localPosition = Vector3.up * (.075f * Mathf.Abs(step));

@@ -40,6 +40,85 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Studio_ExtendsOnJoiningAndRestoresAllSeatsFromSave()
+    {
+        Click("menu");
+        Click("motion");
+        Click("recruit");
+        Click("interview-cs");
+        Click("interview-engineer");
+        Click("close-recruit");
+        AdvanceAndContinue();
+        Click("recruit");
+        Click("hire-cs");
+        Click("close-recruit");
+        yield return AssertOffice(2);
+        yield return Capture("office-2.png", 1280, 720);
+
+        AdvanceAndContinue();
+        yield return AssertOffice(3);
+        yield return Capture("office-3.png", 1280, 720);
+        Click("save");
+
+        Click("recruit");
+        Click("hire-engineer");
+        Click("close-recruit");
+        AdvanceAndContinue();
+        yield return AssertOffice(4);
+        for (int i = 0; i < 4; i++)
+        {
+            Click("hamster-" + i);
+            StringAssert.Contains(Game.Employees[i].Name, _ui.Root.Q<Label>("allocation-title").text);
+            Click("desk-" + ((i + 1) % 4));
+            StringAssert.Contains(Game.Employees[(i + 1) % 4].Name, _ui.Root.Q<Label>("allocation-title").text);
+            Assert.IsNotNull(_ui.Root.Q("hamster-" + i));
+        }
+        Allocate(Game.Employees[3], Game.Tasks[0], 8);
+        yield return Capture("office-4.png", 1280, 720);
+        Click("phone");
+        Assert.IsNotNull(_ui.Root.Q("app-preview"));
+        Click("close-modal");
+
+        Click("load");
+        Click("confirm-load");
+        yield return AssertOffice(3);
+        Click("load-auto");
+        Click("confirm-load");
+        Click("continue");
+        yield return AssertOffice(4);
+    }
+
+    private IEnumerator AssertOffice(int count)
+    {
+        yield return null;
+        yield return null;
+        Assert.AreEqual(count, Game.Employees.Count);
+        var office = GameObject.Find("Hamware Studio").transform;
+        var image = _ui.Root.Q<Image>("studio-view");
+        Assert.AreEqual(count, _ui.Root.Query(className: "staff").ToList().Count);
+        for (int i = 0; i < 2 + GameSimulation.HiringCapacity; i++)
+        {
+            var bay = office.Find("Bay " + i);
+            if (i >= count)
+            {
+                Assert.IsTrue(bay == null || !bay.gameObject.activeInHierarchy);
+                Assert.IsNull(_ui.Root.Q("desk-" + i));
+                Assert.IsNull(_ui.Root.Q("hamster-" + i));
+                continue;
+            }
+            Assert.IsTrue(bay.Find("Workstation").gameObject.activeInHierarchy);
+            Assert.IsTrue(bay.Find("Hamster").gameObject.activeInHierarchy);
+            if (i >= 2) Assert.IsTrue(bay.Find("Annex").gameObject.activeInHierarchy);
+            foreach (string name in new[] { "desk-" + i, "hamster-" + i })
+            {
+                var hit = _ui.Root.Q<Button>(name);
+                Assert.IsTrue(image.worldBound.Contains(hit.worldBound.center), name);
+                Assert.AreSame(hit, hit.panel.Pick(hit.worldBound.center), name);
+            }
+        }
+    }
+
+    [UnityTest]
     public IEnumerator Studio_IdleWalkTracksSelectionAndReturnsToWork()
     {
         var seed = Game.RandomState;
@@ -371,6 +450,7 @@ public class PrototypeUITests
         Click("continue");
         Assert.AreEqual(4, Game.Employees.Count);
         Assert.AreEqual(160, Game.TotalWeeklyHours);
+        yield return AssertOffice(4);
         var starter = Game.Employees[2];
         Allocate(starter, Game.Tasks[1], 10);
         Assert.AreEqual(30, starter.AvailableHours);

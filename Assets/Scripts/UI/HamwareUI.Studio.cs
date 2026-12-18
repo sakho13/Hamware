@@ -79,10 +79,9 @@ public sealed partial class HamwareUI
         var image = new Image { name = "studio-view", image = _studio.Image, scaleMode = ScaleMode.ScaleToFit };
         image.StretchToParentSize();
         stage.Add(image);
-        int start = StudioOffice.FirstSeat(Game, _selected);
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < Game.Employees.Count; i++)
         {
-            int index = start + i;
+            int index = i;
             var hit = ActionButton("", "desk-" + index, () => Choose(index), "desk-hit");
             var person = Game.Employees[index];
             hit.tooltip = person.Name + " を選ぶ";
