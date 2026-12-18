@@ -98,8 +98,6 @@ public sealed partial class HamwareUI
     {
         _choosing = false;
         _selected = 0;
-        _operations = false;
-        _celebrate = false;
         _scroll = Vector2.zero;
         _message = message;
         Render();
@@ -149,7 +147,7 @@ public sealed partial class HamwareUI
 
     private void RememberTaskScroll()
     {
-        if (!_operations) _scroll = Root.Q<ScrollView>("tasks").scrollOffset;
+        _scroll = Root.Q<ScrollView>("tasks").scrollOffset;
     }
 
     private void AddWork(TaskType type)
