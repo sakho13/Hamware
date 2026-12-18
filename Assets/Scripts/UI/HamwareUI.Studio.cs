@@ -47,11 +47,23 @@ public sealed partial class HamwareUI
         panel.Add(Text($"{Game.Definition.Name}   ／   シード {Game.Seed}", "modal-copy"));
         panel.Add(ActionButton("今の計画を保存", "save", SaveManual, "primary"));
         AddLoadButtons(panel);
-        panel.Add(ActionButton(_studio.Still ? "演出をオンにする" : "演出をオフにする", "motion", () =>
+        var motion = Box("actions");
+        motion.Add(Text("演出", "section-title"));
+        void Option(string label, string id, StudioMotion mode)
         {
-            _studio.Still = !_studio.Still;
-            CloseModal();
-        }));
+            var option = ActionButton(label, id, () =>
+            {
+                _studio.Motion = mode;
+                CloseModal();
+            }, _studio.Motion == mode ? "primary" : "quiet");
+            option.tooltip = mode == StudioMotion.Short ? "席にとどまり、週報の演出を短縮します。" :
+                mode == StudioMotion.Off ? "姿勢を固定し、週報の演出を省略します。" : "散歩や休憩の様子も表示します。";
+            motion.Add(option);
+        }
+        Option("通常", "motion-full", StudioMotion.Full);
+        Option("短縮", "motion-short", StudioMotion.Short);
+        Option("オフ", "motion", StudioMotion.Off);
+        panel.Add(motion);
         panel.Add(ActionButton("新規ゲーム", "restart", ConfirmRestart, "quiet"));
         panel.Add(ActionButton("戻る", "close-modal", CloseModal, "quiet"));
     }
@@ -72,7 +84,8 @@ public sealed partial class HamwareUI
             _studio = new GameObject("Hamware Studio").AddComponent<StudioOffice>();
             _studio.Build();
         }
-        _studio.Bind(Game, _selected);
+        var activities = StudioActivity.From(Game);
+        _studio.Bind(Game, _selected, activities);
         var scene = Box("diorama");
         var stage = Box("stage");
         scene.Add(stage);
@@ -109,6 +122,12 @@ public sealed partial class HamwareUI
         var line = Box("team-heading");
         line.Add(Text("今週のチーム", "section-title"));
         line.Add(Text($"{Game.AllocatedHours} / {Game.TotalWeeklyHours} h", "metric-value"));
+        var selected = activities[_selected];
+        var speech = Text(Game.Employees[_selected].Name + " 「" + selected.Reaction + "」", "reaction");
+        speech.name = "reaction";
+        if (selected.Tired) speech.AddToClassList("resting");
+        else if (selected.Repairing) speech.AddToClassList("rescue");
+        line.Add(speech);
         line.Add(ActionButton("社員の詳細", "profile", ShowProfile, "quiet"));
         left.Add(line);
         var row = Box("roster");
@@ -118,13 +137,12 @@ public sealed partial class HamwareUI
             var e = Game.Employees[i];
             var btn = ActionButton("", "employee-" + e.Id, () => Choose(index), "staff");
             if (i == _selected) btn.AddToClassList("chosen");
-            bool sleepy = e.Fatigue >= PrototypePresentation.SleepyFaceThreshold;
-            if (sleepy) btn.AddToClassList("sleepy");
-            var jobs = Game.GetAllocations().Where(a => a.EmployeeId == e.Id).OrderByDescending(a => a.Hours).ToList();
-            bool rescue = Game.Incidents.Active && jobs.Any(a => a.TaskId == Game.Incidents.TaskId);
+            var activity = activities[i];
+            if (activity.Tired) btn.AddToClassList("sleepy");
+            if (activity.Repairing) btn.AddToClassList("repairing");
+            var jobs = activity.Jobs;
             btn.Add(Text(e.Name + "   残 " + e.AvailableHours + "h", "staff-name"));
-            btn.Add(Text((rescue ? "復旧担当" : jobs.Count > 0 ? "作業中" : "待機中") +
-                (sleepy ? "  眠そう…" : $"   疲労 {N(e.Fatigue)}"), "staff-state"));
+            btn.Add(Text(activity.Label + (activity.Tired ? "  眠い" : "") + $"  疲労 {N(e.Fatigue)}", "staff-state"));
             var track = Box("capacity");
             track.style.width = Length.Percent(88);
             var fill = Box("capacity-fill");
@@ -214,19 +232,43 @@ public sealed partial class HamwareUI
     private void ShowMilestones()
     {
         var all = StudioMilestone.From(Game);
-        var card = Modal($"開発のあしあと    {all.Count(m => m.Week > 0)} / {all.Count}");
+        int count = all.Count(m => m.Earned);
+        var card = Modal($"開発のあしあと     {count} / {all.Count}");
+        card.AddToClassList("awards");
+        var progress = Box("album-progress");
+        foreach (var m in all)
+            progress.Add(Box(m.Earned ? "earned-segment" : "locked-segment"));
+        card.Add(progress);
         var list = new ScrollView { name = "album" };
         list.style.flexShrink = 1;
-        foreach (var m in all)
+        VisualElement row = null;
+        for (int i = 0; i < all.Count; i++)
         {
-            list.Add(Text((m.Week > 0 ? $"第{m.Week}週   " : "未達成   ") + m.Name, m.Week > 0 ? "section-title" : "muted"));
-            list.Add(Text(m.Goal, "modal-copy"));
+            if (i % 2 == 0)
+            {
+                row = Box("award-row");
+                list.Add(row);
+            }
+            var m = all[i];
+            var entry = Box("award");
+            entry.name = "award-" + m.Id;
+            if (m.Earned) entry.AddToClassList("earned");
+            entry.Add(new StudioMedal(m));
+            var copy = Box("award-body");
+            var top = Box("award-header");
+            top.Add(Text(m.Name, "award-title"));
+            top.Add(Text(m.Earned ? $"第{m.Week}週" : "未達成", "award-date"));
+            copy.Add(top);
+            copy.Add(Text(m.Goal, "award-goal"));
+            if (m.Earned) copy.Add(Text(m.Evidence, "award-evidence"));
+            entry.Add(copy);
+            row.Add(entry);
         }
         card.Add(list);
         card.Add(ActionButton("戻る", "close-modal", CloseModal, "primary"));
     }
 
-    private void DrawHighlights(ScrollView view, WeekResult report, bool animate)
+    private void DrawHighlights(ScrollView view, WeekResult report, bool firstView)
     {
         var tile = Box("recap");
         tile.name = "highlights";
@@ -243,15 +285,28 @@ public sealed partial class HamwareUI
                 tile.Add(Text($"{e.Name}   {growth.Type} が Lv{growth.LevelAfter} に成長！", "recap-copy"));
         if (report.Incidents.Started) tile.Add(Text("本番障害   " + report.Incidents.Source + "   次週に復旧できます。", "warning"));
         if (report.Incidents.Recovered) tile.Add(Text("復旧完了！   " + report.Incidents.Source, "recap-copy"));
+        var hires = StudioMilestone.Hires(report).ToList();
+        if (hires.Count > 0)
+        {
+            var names = hires.Select(h => Game.Candidates.Single(c => c.Id == h.SourceId).Name);
+            tile.Add(Text($"第{report.Week + 1}週から{string.Join("・", names)}が加入！  開発室が{report.Employees.Count + hires.Count}席に拡張", "recap-copy"));
+        }
         foreach (var m in StudioMilestone.From(Game).Where(m => m.Week == report.Week))
-            tile.Add(Text("★   実績達成     " + m.Name, "stamp"));
+        {
+            var stamp = Box("award-stamp");
+            stamp.name = (firstView ? "unlock-" : "record-") + m.Id;
+            stamp.Add(new StudioMedal(m));
+            stamp.Add(Text((firstView ? "実績達成！   " : "この週の実績   ") + m.Name, "stamp"));
+            tile.Add(stamp);
+        }
         view.Add(tile);
-        if (!animate || _studio.Still) return;
+        if (!firstView || _studio.Motion == StudioMotion.Off) return;
+        float duration = _studio.Motion == StudioMotion.Short ? .12f : .38f;
         float start = Time.unscaledTime;
         IVisualElementScheduledItem item = null;
         item = tile.schedule.Execute(() =>
         {
-            float t = Mathf.Clamp01((Time.unscaledTime - start) / .38f);
+            float t = Mathf.Clamp01((Time.unscaledTime - start) / duration);
             tile.style.opacity = .91f + .09f * t;
             tile.style.translate = new Translate(0, 12 * (1 - t) * (1 - t));
             if (t >= 1) item.Pause();
