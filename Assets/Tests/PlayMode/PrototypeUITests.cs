@@ -429,6 +429,12 @@ public class PrototypeUITests
         yield return null;
         Assert.AreEqual(count, Game.Employees.Count);
         Assert.IsNull(_ui.Root.Q("planner"));
+        Click("menu");
+        Click("motion");
+        Click("camera-focus");
+        yield return null;
+        Click("camera-home");
+        yield return null;
         yield return Capture($"office-full-{count}.png", 1280, 720);
         yield return null;
         var office = GameObject.Find("Hamware Studio").transform;
@@ -446,6 +452,9 @@ public class PrototypeUITests
             }
             Assert.IsTrue(bay.Find("Workstation").gameObject.activeInHierarchy);
             Assert.IsTrue(bay.Find("Hamster").gameObject.activeInHierarchy);
+            var monitor = bay.Find("Workstation/Console");
+            var towardSeat = Vector3.ProjectOnPlane(bay.Find("Hamster").position - monitor.position, Vector3.up);
+            Assert.Greater(Vector3.Dot(-monitor.forward, towardSeat.normalized), .99f, "モニターの正面が着席位置を向く");
             if (i >= 2) Assert.IsTrue(bay.Find("Annex").gameObject.activeInHierarchy);
             foreach (string name in new[] { "desk-" + i, "hamster-" + i })
             {
@@ -454,6 +463,157 @@ public class PrototypeUITests
                 Assert.AreSame(hit, hit.panel.Pick(hit.worldBound.center), name);
             }
         }
+    }
+
+    private static void Drag(VisualElement target, int button, Vector2 delta)
+    {
+        var start = target.worldBound.center;
+        var input = new Event { type = EventType.MouseDown, button = button, mousePosition = start };
+        using var down = PointerDownEvent.GetPooled(input);
+        down.target = target;
+        target.SendEvent(down);
+        input.type = EventType.MouseDrag;
+        input.mousePosition = start + delta;
+        using var move = PointerMoveEvent.GetPooled(input);
+        move.target = target;
+        target.SendEvent(move);
+        input.type = EventType.MouseUp;
+        using var up = PointerUpEvent.GetPooled(input);
+        up.target = target;
+        target.SendEvent(up);
+    }
+
+    private static void Wheel(VisualElement target, float amount)
+    {
+        var input = new Event { type = EventType.ScrollWheel, delta = Vector2.up * amount,
+            mousePosition = target.worldBound.center };
+        using var wheel = WheelEvent.GetPooled(input);
+        wheel.target = target;
+        target.SendEvent(wheel);
+    }
+
+    private static void LeftClick(VisualElement target, int count)
+    {
+        var input = new Event { type = EventType.MouseUp, button = 0, clickCount = count,
+            mousePosition = target.worldBound.center };
+        using var click = ClickEvent.GetPooled(input);
+        click.target = target;
+        target.SendEvent(click);
+    }
+
+    [UnityTest]
+    public IEnumerator Camera_RotatePanZoomResetAndPickWithMotionOff()
+    {
+        Click("menu");
+        Click("motion");
+        yield return null;
+        yield return null;
+        var lens = GameObject.Find("Studio Lens").GetComponent<Camera>();
+        var home = lens.transform.localPosition;
+        var size = lens.orthographicSize;
+        var stage = _ui.Root.Q("office-stage");
+        var seed = Game.RandomState;
+        Drag(_ui.Root.Q("desk-0"), 1, new Vector2(115, -24));
+        yield return null;
+        var rotated = lens.transform.localPosition;
+        Assert.Greater(Vector3.Distance(home, rotated), 1);
+        Drag(stage, 2, new Vector2(32, 15));
+        yield return null;
+        Assert.Greater(Vector3.Distance(rotated, lens.transform.localPosition), .05f);
+        Wheel(stage, -3);
+        yield return null;
+        yield return null;
+        Assert.Less(lens.orthographicSize, size);
+        Assert.IsNull(_ui.Root.Q("planner"));
+        foreach (string id in new[] { "hamster-0", "hamster-1", "desk-0", "desk-1", "phone" })
+        {
+            var hit = _ui.Root.Q(id);
+            Assert.AreSame(hit, hit.panel.Pick(hit.worldBound.center), id);
+        }
+        yield return Capture("camera-rotate.png", 1280, 720);
+        Click("phone");
+        Assert.IsNotNull(_ui.Root.Q("app-preview"));
+        Click("close-modal");
+        Click("desk-0");
+        yield return null;
+        yield return null;
+        float zoom = lens.orthographicSize;
+        Wheel(_ui.Root.Q("tasks"), 3);
+        yield return null;
+        Assert.AreEqual(zoom, lens.orthographicSize, .01f);
+        Click("close-planner");
+        Click("camera-home");
+        yield return null;
+        yield return null;
+        Assert.Less(Vector3.Distance(home, lens.transform.localPosition), .01f);
+        Assert.AreEqual(size, lens.orthographicSize, .01f);
+        Assert.AreEqual(seed, Game.RandomState);
+        Assert.AreEqual(0, Game.AllocatedHours);
+    }
+
+    [UnityTest]
+    public IEnumerator Camera_DoubleClickFollowsAndSingleClickStillOpensWork()
+    {
+        yield return null;
+        yield return null;
+        var lens = GameObject.Find("Studio Lens").GetComponent<Camera>();
+        var original = lens.orthographicSize;
+        var target = _ui.Root.Q("hamster-1");
+        LeftClick(target, 1);
+        LeftClick(target, 2);
+        yield return new WaitForSecondsRealtime(.35f);
+        Assert.IsNull(_ui.Root.Q("planner"));
+        Assert.Less(lens.orthographicSize, original);
+        yield return new WaitForSecondsRealtime(2.2f);
+        var hit = _ui.Root.Q("hamster-1");
+        Assert.Less(Vector2.Distance(hit.worldBound.center, _ui.Root.Q("studio-view").worldBound.center), 30);
+        Assert.AreSame(hit, hit.panel.Pick(hit.worldBound.center));
+        yield return Capture("camera-follow.png", 1280, 720);
+        Click("camera-home");
+        yield return null;
+        yield return null;
+        LeftClick(_ui.Root.Q("desk-0"), 1);
+        yield return new WaitForSecondsRealtime(.4f);
+        StringAssert.Contains(Game.Employees[0].Name, _ui.Root.Q<Label>("allocation-title").text);
+    }
+
+    [UnityTest]
+    public IEnumerator Camera_BothWorkstationsAndZoomLimits()
+    {
+        Click("menu");
+        Click("motion");
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 8);
+        Click("close-planner");
+        var lens = GameObject.Find("Studio Lens").GetComponent<Camera>();
+        for (int i = 0; i < 2; i++)
+        {
+            Click("employee-" + Game.Employees[i].Id);
+            Click("close-planner");
+            Click("camera-focus");
+            yield return null;
+            yield return null;
+            Drag(_ui.Root.Q("office-stage"), 1, new Vector2(i == 0 ? -170 : 320, 25));
+            yield return null;
+            yield return Capture("camera-seat-" + i + ".png", 1280, 720);
+            Click("camera-home");
+        }
+        Click("camera-focus");
+        yield return Capture("camera-close.png", 1280, 720);
+        for (int i = 0; i < 30; i++) Click("camera-in");
+        yield return null;
+        float min = lens.orthographicSize;
+        Assert.Greater(min, 0);
+        Click("camera-in");
+        yield return null;
+        Assert.AreEqual(min, lens.orthographicSize);
+        for (int i = 0; i < 30; i++) Click("camera-out");
+        yield return null;
+        float max = lens.orthographicSize;
+        Assert.Greater(max, min);
+        Click("camera-out");
+        yield return null;
+        Assert.AreEqual(max, lens.orthographicSize);
+        Assert.AreEqual(16, Game.AllocatedHours);
     }
 
     [UnityTest]
@@ -630,7 +790,10 @@ public class PrototypeUITests
         Assert.AreEqual(13, _ui.Root.Q<IntegerField>("hours-" + game.Incidents.TaskId).value);
         Click("apply-" + game.Incidents.TaskId);
         StringAssert.Contains("復旧", _ui.Root.Q<Label>("reaction").text);
+        Click("camera-focus");
+        Assert.IsTrue(GameObject.Find("Hamware Studio").transform.Find("Bay 0/Workstation/Console/Recovery").gameObject.activeInHierarchy);
         yield return Capture("studio-recovery.png", 1280, 720);
+        Click("camera-home");
         Assert.IsTrue(_ui.Root.Q("employee-" + game.Employees[0].Id).Q<Label>(className: "staff-state").text.Contains("復旧"));
         Click("cancel-" + game.Incidents.TaskId);
         StringAssert.Contains("次は", _ui.Root.Q<Label>("reaction").text);
