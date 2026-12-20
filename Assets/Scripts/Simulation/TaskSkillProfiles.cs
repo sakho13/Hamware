@@ -25,6 +25,13 @@ public static class TaskSkillProfiles
             { TaskType.Architecture, Single(SkillType.Architecture) },
             { TaskType.Planning, Single(SkillType.Planning) },
             { TaskType.Management, Single(SkillType.Management) },
+            { TaskType.Sales, new TaskSkillProfile(new Dictionary<SkillType, decimal>
+                {
+                    { SkillType.Sales, 0.7m },
+                    { SkillType.CustomerSupport, 0.2m },
+                    { SkillType.Planning, 0.1m }
+                })
+            },
             { TaskType.CustomerSupport, Single(SkillType.CustomerSupport) }
         };
 

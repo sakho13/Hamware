@@ -46,7 +46,7 @@ public sealed class StudioMilestone
             w => $"技術的負債  {w.Product.TechnicalDebtBefore:0.##} → {w.Product.TechnicalDebtAfter:0.##}");
         Add("welcome", "ようこそ、開発室へ", "初めて仲間を採用する", w => Hires(w).Any(),
             w => string.Join("、", Hires(w).Select(t => t.Name)) + " が完了");
-        Add("team", "満員御礼", "開発室の4席すべてに仲間が揃う",
+        Add("team", "満員御礼", "開発室に4人以上の仲間が揃う",
             w => w.Employees.Count + Hires(w).Count() >= 2 + GameSimulation.HiringCapacity,
             w => $"第{w.Week + 1}週から {w.Employees.Count + Hires(w).Count()}人で開発");
         return list.AsReadOnly();

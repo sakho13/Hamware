@@ -121,6 +121,12 @@ public partial class GameSimulation
         if (!CanRelease(featureId, out reason)) return false;
         bool update = Change?.FeatureId == featureId;
         int penalty = update ? Change.Benefit - Change.ReleaseBenefit(CurrentWeek) : 0;
+        var contract = Contract;
+        if (contract?.Id == featureId)
+        {
+            penalty = contract.Benefit - contract.ReleaseBenefit(CurrentWeek);
+            ReplaceDeal(contract.Publish(CurrentWeek));
+        }
         _releases.Add(new Release(_features.Find(f => f.Id == featureId), CurrentWeek, penalty));
         if (update) Change = Change.Publish(CurrentWeek);
         return true;

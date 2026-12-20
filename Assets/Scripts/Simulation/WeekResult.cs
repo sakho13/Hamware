@@ -20,12 +20,14 @@ public sealed class WeekResult
     public TechnologyStack NextStack { get; }
     public bool Monitoring { get; }
     public bool NextMonitoring { get; }
+    public IReadOnlyList<SalesDeal> Deals { get; }
     public ChangeRequest Change { get; }
 
     internal WeekResult(int week, IEnumerable<EmployeeWeekResult> employees,
         IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
         IEnumerable<Release> releases, IncidentState incidents, CustomerState customers,
-        TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring, ChangeRequest change)
+        TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring, ChangeRequest change,
+        IReadOnlyList<SalesDeal> deals)
     {
         Releases = releases.ToList().AsReadOnly();
         Incidents = incidents;
@@ -35,6 +37,7 @@ public sealed class WeekResult
         Monitoring = monitoring;
         NextMonitoring = nextMonitoring;
         Change = change;
+        Deals = deals;
         Week = week;
         Employees = employees.ToList().AsReadOnly();
         Tasks = tasks.ToList().AsReadOnly();

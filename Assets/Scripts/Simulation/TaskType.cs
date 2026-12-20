@@ -12,5 +12,6 @@ public enum TaskType
     Architecture,
     Planning,
     Management,
-    CustomerSupport
+    CustomerSupport,
+    Sales
 }

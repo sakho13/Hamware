@@ -16,8 +16,9 @@
 | Planning | Planning: 100% |
 | Management | Management: 100% |
 | CustomerSupport | CustomerSupport: 100% |
+| Sales | Sales 70%、CustomerSupport 20%、Planning 10% |
 
-`Communication`と`Sales`は社員の基本スキルとして保持できるが、今回の初期対応表では意図的に参照しない。対応するタスク種別の追加も今回の対象外とする。
+営業以外で Sales は参照しない。Communication は未使用。
 
 参照スキルと重みは`TaskSkillProfiles`で調整し、生産性倍率の係数は`ProductivityCalculator`の`BaseMultiplier`と`MultiplierPerLevel`で調整する。
 
