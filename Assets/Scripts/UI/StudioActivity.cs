@@ -11,10 +11,13 @@ internal sealed class StudioActivity
     public string Label => Repairing ? "復旧中" : Working ? "おしごと中" : "のんびり中";
     public string Reaction { get; }
 
-    private string Say(GameSimulation game)
+    private string Say(GameSimulation game, Employee employee)
     {
+        if (employee.Schedule.Capacity == 0) return "今週はのんびりするね";
         if (Tired) return "ふぁあ…少し休みたいな";
         if (Repairing) return "本番障害！ 復旧するよ！";
+        if (employee.OvertimeHours > 0) return $"今週は残業{employee.OvertimeHours}hだね";
+        if (employee.Schedule.LeaveHours > 0 && !Working) return "休暇、楽しみだなあ";
         if (!Working) return "次はなにしよう？";
 
         // いちばん長く担当するおしごとについて話す。同じ予定なら再描画しても同じセリフ。
@@ -44,7 +47,7 @@ internal sealed class StudioActivity
         Tired = employee.Fatigue >= PrototypePresentation.SleepyFaceThreshold;
         Jobs = jobs.OrderByDescending(a => a.Hours).ToList();
         Repairing = game.Incidents.Active && Jobs.Any(a => a.TaskId == game.Incidents.TaskId);
-        Reaction = Say(game);
+        Reaction = Say(game, employee);
     }
 
     public static StudioActivity[] From(GameSimulation game)

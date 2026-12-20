@@ -145,10 +145,11 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .team-heading, .roster { flex-direction: row; flex-shrink: 0; align-items: center; }
 .team-heading { height: 58px; }
 .metric-value { margin-left: 18px; flex-grow: 1; color: #47675b; font-size: 17px; }
-.staff { flex-grow: 1; flex-basis: 0; min-width: 0; height: 100px; padding: 9px 12px; align-items: stretch; border-width: 2px; border-radius: 14px; border-color: #e3d6bc; background-color: #fffaf0; }
+.staff { flex-grow: 1; flex-basis: 0; min-width: 0; height: 100px; padding: 5px 12px; align-items: stretch; justify-content: flex-start; border-width: 2px; border-radius: 14px; border-color: #e3d6bc; background-color: #fffaf0; }
 .staff.chosen { border-color: #2e745b; background-color: #e2f1df; }
+.staff Label { flex-grow: 0; flex-shrink: 0; margin: 0; padding: 0; height: 24px; min-height: 0; white-space: nowrap; }
 .staff-name { font-size: 18px; -unity-font-style: bold; -unity-text-align: middle-left; }
-.staff-state { font-size: 15px; color: #53655c; -unity-text-align: middle-left; margin-top: 2px; }
+.staff-state { font-size: 15px; color: #53655c; -unity-text-align: middle-left; }
 .sleepy .staff-state { color: #ac462d; }
 .capacity { height: 8px; background-color: #d9d8c1; border-radius: 4px; margin-top: 8px; }
 .capacity-fill { height: 8px; background-color: #4e946f; border-radius: 4px; }
@@ -219,7 +220,7 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .sales-room .candidate .actions Button { flex-grow: 1; margin-top: 0; }
 .sales-room .candidate .actions { margin-bottom: 0; }
 .sales-room .candidate .report-line { white-space: normal; }
-.full-team .staff { padding: 9px 6px; }
+.full-team .staff { padding: 5px 6px; }
 .full-team .staff-name { font-size: 16px; }
 .full-team .staff-state { font-size: 13px; }
 .sales-room .candidate { border-top-width: 5px; border-top-color: #88a8aa; }
@@ -262,3 +263,28 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .phase { color: #e5efe6; margin-left: 6px; padding: 4px 7px; font-size: 15px; }
 .phase-current { background-color: #ffdb8a; color: #503e20; border-radius: 7px; -unity-font-style: bold; }
 .process-help { padding: 12px 14px; margin: 8px 0; border-radius: 10px; color: #215241; background-color: #e4f2e1; font-size: 17px; }
+
+/* 今週のおしごと時間 */
+.schedule-header, .time-adjust, .time-track { flex-direction: row; align-items: center; flex-shrink: 0; }
+.schedule-header { justify-content: space-between; margin: 5px 0; }
+.schedule-open { background-color: #e3efe8; color: #215c4b; border-color: #a2c8b6; min-height: 37px; padding: 5px 16px; -unity-font-style: bold; }
+.time-plan { width: 780px; max-width: 94%; }
+.time-plan .modal-title { color: #1c5345; }
+.time-adjust { margin-top: 12px; }
+.time-caption { flex-grow: 1; color: #344f43; font-size: 18px; -unity-font-style: bold; }
+.time-hint { margin: 14px 4px 4px; color: #43594c; font-size: 17px; }
+.time-summary { background-color: #eff4e8; border-radius: 16px; padding: 14px 19px; margin: 12px 0 4px; flex-shrink: 0; }
+.time-summary .section-title { margin-top: 0; color: #214f42; }
+.time-track { height: 14px; border-radius: 7px; overflow: hidden; margin: 4px 0 12px; }
+.time-track > VisualElement { height: 100%; flex-basis: 0; }
+.time-work { background-color: #368565; }
+.time-extra { background-color: #db8333; }
+.time-free { background-color: #d7dfce; }
+.time-leave { background-color: #5f8fb0; }
+.time-detail { color: #335749; font-size: 17px; -unity-font-style: bold; }
+.time-fatigue { margin-top: 10px; color: #684925; font-size: 17px; }
+.time-plan .primary { margin-top: 16px; }
+.staff .staff-hours { font-size: 14px; color: #476756; -unity-text-align: middle-left; white-space: nowrap; }
+.staff .staff-hours.on-leave { color: #285e8a; -unity-font-style: bold; }
+.staff .staff-hours.on-extra { color: #984919; -unity-font-style: bold; }
+.full-team .staff-hours { font-size: 13px; }

@@ -30,7 +30,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [営業・提携契約](Assets/Docs/Domains/Sales.md) | [#28](https://github.com/sakho13/Hamware/issues/28) |
 | [見積もり・仕様変更・納期](Assets/Docs/Domains/ChangeRequest.md) | [#27](https://github.com/sakho13/Hamware/issues/27) |
 
-保存形式v9はv1〜v8も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v10はv1〜v9も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 3Dオフィスと週の成果
 
@@ -177,11 +177,17 @@ var task = new DevelopmentTask("API実装", 40, TaskType.BackendImplementation);
 - `CompletedProgressHours`は補正後の進捗を`decimal`で蓄積し、週をまたいで端数を保持する。`RequiredProgressHours`は基準となる必要進捗工数で、整数のまま。
 - スキルは週送り時点の値を参照する。必要進捗を超えた分は破棄し、勤務時間を返却・再配分しない。
 
-### 稼働量と疲労
+### 今週の残業・休暇とつかれ
+
+「今週のおしごと」でなかまを選び、「残業・休暇」を開く。通常は週40h。1人ずつ今週だけ、残業枠を最大8h追加するか、休暇を最大40h確保できる。既に入れたおしごとが新しい上限を超える場合は、先に割当を減らす。来週は全員が通常枠に戻る。
+
+- 30h（通常枠の75%）でつかれは変わらず、40hで＋10。残業枠を増やしても、実際に40hを超えた分だけ1hにつき＋2。48h働くと計＋26。
+- 休暇8hなら上限32h。同じ28h働いても、つかれ10なら翌週は通常の8から休暇ありの4に下がる。下限は0。
+- 上限は WeeklySchedule.MaxOvertimeHours、負担と回復は FatigueCalculator で調整する。
 
 - 社員は勤務の稼働率に応じて疲労が蓄積・回復し、疲労が高いほど進捗が下がる。基本スキル自体の値は変えない。
 - 全タスクの進捗反映後に疲労を更新し、当週の負荷は翌週から効く。無割当の社員も回復する。
-- 疲労の値域・増減式・数値例・精度と調整方法は[Fatigue](Assets/Docs/Domains/Fatigue.md)を参照。残業、休暇は対象外。
+- 疲労の値域・増減式・数値例・精度と調整方法は[Fatigue](Assets/Docs/Domains/Fatigue.md)を参照。給与、法定休暇、日次勤怠は扱わない。
 
 ### 技術的負債と品質
 

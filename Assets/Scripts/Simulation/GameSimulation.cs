@@ -31,7 +31,17 @@ public partial class GameSimulation
     /// <summary>当週の割当済み実勤務時間。補正後の進捗とは異なる。</summary>
     public int AllocatedHours => _allocations.Values.SelectMany(d => d.Values).Sum();
     /// <summary>在籍社員の週あたり勤務時間の上限合計。</summary>
-    public int TotalWeeklyHours => _employees.Sum(e => e.WeeklyAvailableHours);
+    public int TotalWeeklyHours => _employees.Sum(e => e.Schedule.Capacity);
+
+    public bool TrySetSchedule(Employee employee, int overtimeLimit, int leaveHours, out string reason)
+    {
+        if (employee == null || !_employees.Contains(employee))
+        {
+            reason = "今週のチームからなかまを選んでね。";
+            return false;
+        }
+        return employee.TrySetSchedule(overtimeLimit, leaveHours, out reason);
+    }
     /// <summary>登録順のタスク一覧。コレクションへの追加・削除はできない。</summary>
     public IReadOnlyList<DevelopmentTask> Tasks { get; }
     /// <summary>登録順の社員一覧。コレクションへの追加・削除はできない。</summary>

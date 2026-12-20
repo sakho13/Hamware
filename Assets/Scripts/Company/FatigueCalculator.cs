@@ -10,6 +10,8 @@ public static class FatigueCalculator
 
     /// <summary>疲労が増減しない週の稼働率。表示もこの値を参照する。</summary>
     public const decimal NeutralUtilization = 0.75m;
+    private const decimal OvertimeCost = 2m;
+    private const decimal LeaveRecovery = 0.5m;
     private const decimal ChangePerUtilization = 40m;
     private const decimal MinProductivityMultiplier = 0.5m;
 
@@ -34,8 +36,22 @@ public static class FatigueCalculator
             throw new ArgumentOutOfRangeException(nameof(workedHours), "実勤務工数は0以上かつ週の利用可能工数以下である必要があります。");
         }
 
-        decimal utilization = (decimal)workedHours / weeklyAvailableHours;
-        decimal change = ChangePerUtilization * (utilization - NeutralUtilization);
+        return Next(currentFatigue, workedHours, weeklyAvailableHours, 0, 0);
+    }
+
+    public static decimal CalculateNextFatigue(decimal currentFatigue, int workedHours, WeeklySchedule schedule)
+    {
+        ValidateFatigue(currentFatigue, nameof(currentFatigue));
+        if (schedule == null) throw new ArgumentNullException(nameof(schedule));
+        int overtime = schedule.OvertimeWorked(workedHours);
+        return Next(currentFatigue, workedHours - overtime, schedule.RegularHours, overtime, schedule.LeaveHours);
+    }
+
+    private static decimal Next(decimal currentFatigue, int regularWorked, int regularHours, int overtime, int leave)
+    {
+        decimal utilization = (decimal)regularWorked / regularHours;
+        decimal change = ChangePerUtilization * (utilization - NeutralUtilization)
+            + OvertimeCost * overtime - LeaveRecovery * leave;
         return Math.Max(MinFatigue, Math.Min(MaxFatigue, currentFatigue + change));
     }
 
