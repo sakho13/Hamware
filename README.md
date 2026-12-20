@@ -25,10 +25,11 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [実務による基本スキルの成長](Assets/Docs/Domains/Skill.md) | [#24](https://github.com/sakho13/Hamware/issues/24) |
 | [候補比較・面談・採用](Assets/Docs/Domains/Recruitment.md) | [#25](https://github.com/sakho13/Hamware/issues/25) |
 | [技術構成・習熟・監視](Assets/Docs/Domains/Technology.md) | [#26](https://github.com/sakho13/Hamware/issues/26) |
+| [AI方針とレビュー](Assets/Docs/Domains/AiPolicy.md) | [#29](https://github.com/sakho13/Hamware/issues/29) |
 | [営業・提携契約](Assets/Docs/Domains/Sales.md) | [#28](https://github.com/sakho13/Hamware/issues/28) |
 | [見積もり・仕様変更・納期](Assets/Docs/Domains/ChangeRequest.md) | [#27](https://github.com/sakho13/Hamware/issues/27) |
 
-保存形式v6はv1〜v5も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v7はv1〜v6も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 3Dオフィスと週の成果
 
@@ -113,6 +114,10 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 |---|---|
 | `ProductState` | プロダクト全体の技術的負債と品質を保持し、初期値検証・増減時の上下限制御を行う |
 | `ProductHealthCalculator` | 技術的負債から進捗倍率を返す、副作用のない計算クラス |
+
+### AI方針とレビュー（R14、Issue #29）
+
+「AI方針」で毎週、AIなし・補助・エージェントを選ぶ。週の費用は順に0・2・5、画面とAPIの実装速度は1倍・1.2倍・1.6倍。予算は最大6で毎週1回復する。経験の浅い担当者ほど確認が必要になり、レビューを省くと品質が下がって翌週以降の障害確率も上がる。Testingが得意な社員にレビューを任せるか、実装を優先するかを選べる。数値はゲーム内の設定で、実際のAI利用・課金はない。[係数と反映時期](Assets/Docs/Domains/AiPolicy.md)
 
 ### 営業・提携契約（R13、Issue #28）
 

@@ -373,7 +373,8 @@ public class GameSaveTests
         int stack = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4;
         // v5は変更開始週と当週の決定ビットを追加。
         // v6は営業の決定ビットを追加。
-        int pair = stack + 1 + data[stack] + 4 + 1 + 1 + 4 + 4 + 4;
+        // v7はAIプランIDを1バイト追加。
+        int pair = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 4 + 4 + 4;
         switch (problem)
         {
             case "version": data[4]++; break;

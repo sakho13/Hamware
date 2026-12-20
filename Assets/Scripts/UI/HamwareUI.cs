@@ -195,6 +195,8 @@ public sealed partial class HamwareUI : MonoBehaviour
             row.Add(Text(deal.Client + (followUp ? "　利用者向け・完了の翌週から離脱を防止" :
                 $"　契約の公開期限 W{deal.DueWeek}"), "growth-note"));
         }
+        if (Game.CurrentAi != AiPlan.Off && AiPlan.Supports(task))
+            row.Add(Text($"AI {Game.CurrentAi.Name}  ×{N(Game.CurrentAi.Speed)}　／　レビューは「AI方針」で設定", "growth-note"));
         var technology = Game.Stack.TechnologyFor(task);
         if (technology.HasValue)
         {
@@ -291,6 +293,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         if (Session.IsShowingReport) return;
         var card = Modal($"Week {Game.CurrentWeek} を確定しますか？");
         card.Add(Text($"割当 {Game.AllocatedHours}h ／ 未割当 {Game.AvailableHours}h\n未割当の時間は休養になります。確定後、この週の割当は変更できません。", "modal-copy"));
+        if (Game.CanReview) card.Add(Text(AiSummary(Game.PreviewAi()), "modal-copy"));
         var contract = Game.Contract;
         if (contract != null && contract.ReleasedWeek == 0 && Game.CurrentWeek >= contract.DueWeek)
             card.Add(Text($"{contract.Client} の納期はW{contract.DueWeek}です。未公開のまま進めると契約先の満足度が10下がります。", "warning"));
@@ -330,6 +333,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         _celebrate = false;
         scroll.Add(Text($"実勤務 {report.WorkedHours}h    →    反映した進捗 {N(report.AppliedProgress)}h相当", "report-summary"));
         if (continueRequired) scroll.Add(Text(_message, "small"));
+        DrawAiReport(scroll, report);
         DrawSalesReport(scroll, report);
         DrawChangeReport(scroll, report);
         DrawTechnologyReport(scroll, report);
@@ -337,7 +341,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         DrawOperationsReport(scroll, report);
         var p = report.Product;
         scroll.Add(Text($"技術的負債  {N(p.TechnicalDebtBefore)} → {N(p.TechnicalDebtAfter)}    ／    品質  {N(p.QualityBefore)} → {N(p.QualityAfter)}", "report-metrics"));
-        scroll.Add(Text($"完了効果の合計：負債 {Signed(p.RequestedTechnicalDebtChange)}、品質 {Signed(p.RequestedQualityChange)}\n上下限適用後の変化：負債 {Signed(p.AppliedTechnicalDebtChange)}、品質 {Signed(p.AppliedQualityChange)}", "small"));
+        scroll.Add(Text($"今週の変化の合計：負債 {Signed(p.RequestedTechnicalDebtChange)}、品質 {Signed(p.RequestedQualityChange)}\n上下限適用後の変化：負債 {Signed(p.AppliedTechnicalDebtChange)}、品質 {Signed(p.AppliedQualityChange)}", "small"));
         scroll.Add(Text("チームの様子", "section-title"));
         if (report.Employees.Any(e => e.Growth.Count > 0))
             scroll.Add(Text("実勤務1hで関連スキルに合計1 XP。新しいレベルは翌週から有効です。", "small"));
@@ -369,6 +373,7 @@ public sealed partial class HamwareUI : MonoBehaviour
                 string tech = c.Technology.HasValue
                     ? $" × 構成{N(c.StackMultiplier)} × {PrototypePresentation.TechnologyName(c.Technology.Value)}習熟{N(c.PracticeMultiplier)}"
                     : "";
+                if (c.AiMultiplier != 1m) tech += $" × AI{N(c.AiMultiplier)}";
                 scroll.Add(Text($"  {c.EmployeeName}   {c.WorkedHours}h × スキル{N(c.SkillMultiplier)} × 疲労{N(c.FatigueMultiplier)} × 負債{N(c.DebtMultiplier)}{tech} = {N(c.CalculatedProgress)}h相当", "small"));
             }
             if (task.DiscardedProgress > 0)
