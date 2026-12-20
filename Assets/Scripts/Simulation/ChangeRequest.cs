@@ -10,6 +10,16 @@ public sealed class ChangeRequest
     public const int PlanningHours = 8;
     public const int OptionalHours = 24;
     public const int ExtensionWeeks = 2;
+    public ProcessPhase ArrivalPhase { get; }
+    public int ReworkHours => ArrivalPhase switch
+    {
+        ProcessPhase.Development => 4,
+        ProcessPhase.Implementation => 16,
+        ProcessPhase.Verification => 24,
+        _ => 0
+    };
+    public bool NeedsSurvey => (ArrivalPhase == ProcessPhase.Implementation || ArrivalPhase == ProcessPhase.Verification)
+        && Planned < PlanningHours;
     public int OfferedWeek { get; }
     public int DueWeek => OfferedWeek + 2 + (PostponedWeek > 0 ? ExtensionWeeks : 0);
     public int PostponedWeek { get; }
@@ -29,27 +39,29 @@ public sealed class ChangeRequest
     public decimal Planned { get; }
     public uint DrawState { get; }
     public int ActualHours { get; }
-    public bool Known => Planned >= PlanningHours || Progress >= ActualHours;
-    public int Estimate => Known ? ActualHours : 60 - (ReducedWeek > 0 ? OptionalHours : 0);
+    public bool Known => ArrivalPhase == ProcessPhase.Design || Planned >= PlanningHours || Progress >= ActualHours;
+    public int Estimate => Known ? ActualHours : 60 + ReworkHours - (ReducedWeek > 0 ? OptionalHours : 0);
     public int Uncertainty => Known ? 0 : 12;
     public decimal RemainingLow => Math.Max(0m, Estimate - Uncertainty - Progress);
     public decimal RemainingHigh => Math.Max(0m, Estimate + Uncertainty - Progress);
 
-    internal ChangeRequest(string origin, int week, Guid task, Guid planning, uint seed)
+    internal ChangeRequest(string origin, int week, Guid task, Guid planning, uint seed, ProcessPhase arrival = ProcessPhase.Free)
     {
+        ArrivalPhase = arrival;
         OriginId = origin;
         OfferedWeek = week;
         TaskId = task;
         PlanningId = planning;
         // 独立した乱数列。見積調査で障害や問い合わせの抽選順を変えない。
         var random = new WeekRandom(seed ^ 0x43484745u);
-        ActualHours = 48 + 12 * (int)(random.Draw() * 3m);
+        ActualHours = 48 + ReworkHours + 12 * (int)(random.Draw() * 3m);
         DrawState = random.State;
     }
 
     private ChangeRequest(ChangeRequest old, decimal progress, decimal planned, int released,
         int postponed, int reduced)
     {
+        ArrivalPhase = old.ArrivalPhase;
         OriginId = old.OriginId;
         OfferedWeek = old.OfferedWeek;
         TaskId = old.TaskId;
@@ -93,19 +105,20 @@ public partial class GameSimulation
         ChangeStartWeek = week;
     }
 
-    private ChangeRequest PrepareChange(PreparedWeek prepared, List<DevelopmentTask> additions)
+    private ChangeRequest PrepareChange(PreparedWeek prepared, List<DevelopmentTask> additions, ProcessPhase arrival)
     {
         if (Change != null) return Change.After(prepared);
         if (Definition == null || CurrentWeek < ChangeStartWeek) return null;
         string origin = Definition.IsBusiness ? "csv" : "entry";
-        if (!_releases.Any(r => r.FeatureId == origin)) return null;
+        if (!_releases.Any(r => r.FeatureId == origin && r.Week + Process.FeedbackDelay <= CurrentWeek)) return null;
         var request = new ChangeRequest(origin, checked(CurrentWeek + 1), NextId(additions.Count),
-            NextId(additions.Count + 1), Seed);
+            NextId(additions.Count + 1), Seed, arrival);
         if (_features.Any(f => f.Id == request.FeatureId))
             throw new InvalidOperationException("追加要望の機能IDが重複しています。");
         additions.Add(new DevelopmentTask(request.TaskId, request.CoreName + "の実装", request.ActualHours,
             TaskType.BackendImplementation, TaskPurpose.Standard, request.FeatureId));
-        additions.Add(new DevelopmentTask(request.PlanningId, request.CoreName + "の要件調査・仕様書作成",
+        additions.Add(new DevelopmentTask(request.PlanningId, request.CoreName +
+            (request.NeedsSurvey ? "の影響調査" : "の要件調査・仕様書作成"),
             ChangeRequest.PlanningHours, TaskType.Planning, TaskPurpose.Standard, request.FeatureId));
         return request;
     }
@@ -124,6 +137,8 @@ public partial class GameSimulation
         {
             if (Change.ReducedWeek != 0) reason = "すでに縮小済みです。";
             else if (Change.Progress >= ChangeRequest.OptionalHours) reason = "実装が24h相当以上進んだため縮小できません。";
+            else if (!Process.CanReduce) reason = Process.Method == DevelopmentProcess.Waterfall
+                ? "工程待ち　縮小は設計工程で判断します。" : "工程待ち　次のスプリント計画で縮小できます。";
             else reason = null;
         }
         else reason = "不明な変更操作です。";

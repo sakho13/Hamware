@@ -108,11 +108,12 @@ public sealed partial class HamwareUI : MonoBehaviour
         tabs.Add(ActionButton(ready > 0 ? $"公開できる機能  {ready}件" : "公開・運用", "service-tab",
             () => SwitchTab(true), _operations ? "primary" : "quiet"));
         planner.Add(tabs);
+        if (!Game.Process.IsFree) planner.Add(ProcessBar());
         var backlog = Box("backlog");
         var title = Text($"{Game.Employees[_selected].Name}の工数を配分", "section-title");
         title.name = "allocation-title";
         backlog.Add(title);
-        backlog.Add(Text("時間を選び、予測を見て「設定」で確定します。", "muted"));
+        if (Game.Process.IsFree) backlog.Add(Text("時間を選び、予測を見て「設定」で確定します。", "muted"));
         var improvements = Box("actions");
         improvements.Add(ActionButton("＋ テストを追加", "add-testing", () => AddWork(TaskType.Testing)));
         improvements.Add(ActionButton("＋ 設計改善を追加", "add-architecture", () => AddWork(TaskType.Architecture)));
@@ -125,7 +126,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         var scroll = new ScrollView { name = "tasks" };
         scroll.AddToClassList("tasks");
         var pending = Game.Tasks.Where(t => !t.IsCompleted)
-            .OrderBy(t => t.Purpose == TaskPurpose.Recovery ? 0 : t.Purpose == TaskPurpose.Answer ? 1 :
+            .OrderBy(t => t.Purpose == TaskPurpose.Process ? -1 : t.Purpose == TaskPurpose.Recovery ? 0 : t.Purpose == TaskPurpose.Answer ? 1 :
                 t.Purpose == TaskPurpose.Contract || t.Id == Game.Change?.TaskId || t.Id == Game.Change?.PlanningId ? 2 : 3).ToList();
         foreach (var task in pending) AddTask(scroll, task);
         if (pending.Count == 0) scroll.Add(Text("今ある作業はすべて完了。機能を公開するか、新しい改善を追加しましょう。", "tip"));
@@ -180,13 +181,15 @@ public sealed partial class HamwareUI : MonoBehaviour
     private void AddTask(ScrollView parent, DevelopmentTask task)
     {
         var blockers = Game.GetBlockers(task);
+        string wait = Game.ProcessBlocker(task);
+        bool available = blockers.Count == 0 && wait == null;
         var employee = Game.Employees[_selected];
         var row = Box("task-card");
         row.name = "row-" + task.Id;
         if (task.Purpose == TaskPurpose.Recovery) row.AddToClassList("urgent");
         var heading = Box("task-heading");
         heading.Add(Text(task.Name, "task-title"));
-        heading.Add(Text(blockers.Count > 0 ? "前提待ち" : PrototypePresentation.Kind(task), "badge"));
+        heading.Add(Text(blockers.Count > 0 ? "前提待ち" : wait != null ? "工程待ち" : PrototypePresentation.Kind(task), "badge"));
         row.Add(heading);
         if (task.Purpose == TaskPurpose.Contract)
         {
@@ -203,13 +206,14 @@ public sealed partial class HamwareUI : MonoBehaviour
             int hours = employee.TechnologyHours(technology.Value);
             row.Add(Text($"{PrototypePresentation.TechnologyName(technology.Value)}   構成 ×{N(Game.Stack.RateFor(task))}   習熟 ×{N(TechnologyPractice.Rate(hours))}", "tech-note"));
         }
-        if (task.IsTechnicalWork)
-            row.Add(Text($"実勤務で進行   ／   追加できる時間はあと {Game.RemainingTechnicalHours(task)}h", "tech-note"));
+        if (task.UsesFixedHours)
+            row.Add(Text($"実勤務で進行   ／   追加できる時間はあと {Game.RemainingFixedHours(task)}h", "tech-note"));
         var change = Game.Change;
         bool estimate = change?.TaskId == task.Id && !change.Known;
         if (change?.TaskId == task.Id) row.Add(Text(change.Name + "　" + EstimateLine(change), "growth-note"));
         if (change?.PlanningId == task.Id)
-            row.Add(Text("任意の調査です。完了すると必要量が確定します。", "growth-note"));
+            row.Add(Text(change.NeedsSurvey ? "実装前に必須の影響調査です。" :
+                change.Known ? "工数は確定済みです。" : "任意の調査です。完了すると必要量が確定します。", "growth-note"));
         row.Add(new ProgressBar
         {
             value = (float)(task.CompletedProgressHours / (estimate ? change.Estimate + change.Uncertainty : task.RequiredProgressHours) * 100m),
@@ -227,11 +231,11 @@ public sealed partial class HamwareUI : MonoBehaviour
         edit.Add(input);
         edit.Add(Text("h", "unit"));
         int max = employee.AvailableHours + Game.GetAllocatedHours(employee, task);
-        if (task.IsTechnicalWork) max = Math.Min(max, Game.RemainingTechnicalHours(task) + Game.GetAllocatedHours(employee, task));
+        if (task.UsesFixedHours) max = Math.Min(max, Game.RemainingFixedHours(task) + Game.GetAllocatedHours(employee, task));
         edit.Add(ActionButton("＋", "plus-" + task.Id, () => input.value = input.value >= max ? max : Math.Max(0, input.value) + 1, "step"));
         var forecast = Text("", "prediction");
         forecast.name = "forecast-" + task.Id;
-        if (blockers.Count == 0)
+        if (available)
         {
             var original = Game.Forecast(employee, task, Game.GetAllocatedHours(employee, task));
             int target = original.FinishHours ?? max;
@@ -250,9 +254,10 @@ public sealed partial class HamwareUI : MonoBehaviour
         }
         edit.Add(ActionButton("設定", "apply-" + task.Id, () => SetHours(task, input.value), "set-hours"));
         edit.Add(ActionButton("取消", "cancel-" + task.Id, () => SetHours(task, 0), "quiet"));
-        edit.SetEnabled(blockers.Count == 0);
+        edit.SetEnabled(available);
         row.Add(edit);
-        if (blockers.Count == 0) row.Add(forecast);
+        if (available) row.Add(forecast);
+        if (wait != null) row.Add(Text(wait, "warning"));
         row.Add(Text(blockers.Count > 0 ? "先に完了する仕事　" + string.Join("、", blockers.Select(b => b.Name)) :
             PrototypePresentation.Effect(task, Game.Customers), blockers.Count > 0 ? "warning" : "small"));
         parent.Add(row);
@@ -333,6 +338,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         _celebrate = false;
         scroll.Add(Text($"実勤務 {report.WorkedHours}h    →    反映した進捗 {N(report.AppliedProgress)}h相当", "report-summary"));
         if (continueRequired) scroll.Add(Text(_message, "small"));
+        DrawProcessReport(scroll, report);
         DrawAiReport(scroll, report);
         DrawSalesReport(scroll, report);
         DrawChangeReport(scroll, report);
@@ -365,7 +371,7 @@ public sealed partial class HamwareUI : MonoBehaviour
             scroll.Add(Text($"{(task.CompletedThisWeek ? "[完了] " : "")}{task.Name}  ·  {N(task.ProgressBefore)} → {N(task.ProgressAfter)} / {total} h相当", "report-line"));
             foreach (var c in task.Contributions)
             {
-                if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring)
+                if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring || task.Purpose == TaskPurpose.Process)
                 {
                     scroll.Add(Text($"  {c.EmployeeName}   実勤務 {c.WorkedHours}h", "small"));
                     continue;
@@ -397,6 +403,8 @@ public sealed partial class HamwareUI : MonoBehaviour
         switch (failure.AllocationReason)
         {
             case AllocationFailure.ExceedsTechnicalWork: return "移行・監視の残り時間を超えています。他の担当者の割当も確認してください。";
+            case AllocationFailure.ProcessBlocked: return "現在の工程では割り当てられません。工程と影響調査を確認してください。";
+            case AllocationFailure.ExceedsProcessWork: return "会議・工程の残り時間を超えています。";
             case AllocationFailure.UnmetPrerequisite: return "前提となる仕事を先に完了してください。";
             case AllocationFailure.InvalidHours: return "時間は0以上の整数で入力してください。";
             case AllocationFailure.InsufficientHours: return "残り時間を超えています。他の割当を減らすか、入力時間を減らしてください。";

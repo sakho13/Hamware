@@ -12,7 +12,7 @@ internal sealed class WeekProcessor
         decimal debtMultiplier, TechnologyStack stack, AiPlan plan = null)
     {
         decimal multiplier = TaskProductProfiles.Get(task.Type).IsDebtSensitive ? debtMultiplier : 1m;
-        bool fixedTime = task.IsTechnicalWork || task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
+        bool fixedTime = task.UsesFixedHours || task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
         return new WorkContribution(employee, TaskSkillProfiles.Get(task.Type), hours, multiplier, fixedTime,
             stack?.TechnologyFor(task), stack?.RateFor(task) ?? 1m,
             AiPlan.Supports(task) ? plan?.Speed ?? 1m : 1m);

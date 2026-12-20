@@ -25,11 +25,12 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [実務による基本スキルの成長](Assets/Docs/Domains/Skill.md) | [#24](https://github.com/sakho13/Hamware/issues/24) |
 | [候補比較・面談・採用](Assets/Docs/Domains/Recruitment.md) | [#25](https://github.com/sakho13/Hamware/issues/25) |
 | [技術構成・習熟・監視](Assets/Docs/Domains/Technology.md) | [#26](https://github.com/sakho13/Hamware/issues/26) |
+| [開発工程・会議・顧客の声](Assets/Docs/Domains/DevelopmentProcess.md) | [#30](https://github.com/sakho13/Hamware/issues/30) |
 | [AI方針とレビュー](Assets/Docs/Domains/AiPolicy.md) | [#29](https://github.com/sakho13/Hamware/issues/29) |
 | [営業・提携契約](Assets/Docs/Domains/Sales.md) | [#28](https://github.com/sakho13/Hamware/issues/28) |
 | [見積もり・仕様変更・納期](Assets/Docs/Domains/ChangeRequest.md) | [#27](https://github.com/sakho13/Hamware/issues/27) |
 
-保存形式v7はv1〜v6も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
+保存形式v8はv1〜v7も読み込める。旧セーブでは過去の週を従来の規則で復元し、再開する計画週から新しい規則を適用する。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[計画・週報](Assets/Docs/Domains/PlanningAndReports.md)を参照。
 
 ## 3Dオフィスと週の成果
 
@@ -115,6 +116,12 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | `ProductState` | プロダクト全体の技術的負債と品質を保持し、初期値検証・増減時の上下限制御を行う |
 | `ProductHealthCalculator` | 技術的負債から進捗倍率を返す、副作用のない計算クラス |
 
+### 開発プロセス（R15、Issue #30）
+
+新規ゲームで自由進行・Scrum・Waterfallを選ぶ。途中での切替は不可。従来のセーブは自由進行で再開する。Scrumでは計画4h、開発1週、レビュー4hと振り返り2hを繰り返し、未完のままでも試作への声が届く。Waterfallでは設計12hの後、少なくとも1機能を完成させて検証8hに進む。設計時点で受けた追加要望の工数は確定し、その後は変更に手戻りが生じる。
+
+会議・工程作業も勤務時間を使う。進行中の工程を押すと次の条件と公開待ちの機能を確認できる。復旧・サポート・品質改善などは工程外でも進められる。[係数・受付条件・対象外](Assets/Docs/Domains/DevelopmentProcess.md)
+
 ### AI方針とレビュー（R14、Issue #29）
 
 「AI方針」で毎週、AIなし・補助・エージェントを選ぶ。週の費用は順に0・2・5、画面とAPIの実装速度は1倍・1.2倍・1.6倍。予算は最大6で毎週1回復する。経験の浅い担当者ほど確認が必要になり、レビューを省くと品質が下がって翌週以降の障害確率も上がる。Testingが得意な社員にレビューを任せるか、実装を優先するかを選べる。数値はゲーム内の設定で、実際のAI利用・課金はない。[係数と反映時期](Assets/Docs/Domains/AiPolicy.md)
@@ -125,7 +132,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 
 ### 追加要望に応える（R12、Issue #27）
 
-収支入力またはCSV取込を公開した翌週に、1件の仕様変更が届く。例えば第2週に収支入力を公開すると、第3週に「定期入力＋祝日の振替」を依頼される。公開期限は第5週。実装完了の翌週から公開できるので、第4週末までに実装を終える必要がある。
+自由進行では収支入力またはCSV取込を公開した翌週に、1件の仕様変更が届く。例えば第2週に収支入力を公開すると、第3週に「定期入力＋祝日の振替」を依頼される。公開期限は第5週。実装完了の翌週から公開できるので、第4週末までに実装を終える必要がある。
 
 - 見積もりは60±12h相当。任意の要件調査（Planning）が8h相当進むと、週報で必要量が分かる。実装を先に進めてもよい。
 - 右側の「仕様変更」で2週の延期、または追加部分を外すスコープ削減を選べる。両方とも各1回。縮小は実装進捗が24h相当未満の間に限り、必要量が24h相当減る。

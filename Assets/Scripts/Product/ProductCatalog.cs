@@ -46,11 +46,13 @@ public static class ProductCatalog
     });
 
     /// <summary>すべての初期化に成功したゲームだけを返す。未知のIDは代替シナリオに変換しない。</summary>
-    public static GameSimulation Create(string id, uint seed = 1)
+    public static GameSimulation Create(string id, uint seed = 1, DevelopmentProcess process = DevelopmentProcess.Free)
     {
         var definition = All.SingleOrDefault(d => d.Id == id);
         if (definition == null) throw new ArgumentException("未知のプロダクトです。", nameof(id));
-        return definition.Create(seed);
+        var game = definition.Create(seed);
+        if (!game.TrySelectProcess(process, out var reason)) throw new ArgumentException(reason, nameof(process));
+        return game;
     }
 
     private static void BuildHousehold(GameSimulation game)

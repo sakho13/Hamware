@@ -21,6 +21,9 @@ public sealed class WeekResult
     public bool Monitoring { get; }
     public bool NextMonitoring { get; }
     public IReadOnlyList<SalesDeal> Deals { get; }
+    public ProcessState Process { get; }
+    public ProcessState NextProcess { get; }
+    public string Feedback { get; }
     public AiWeek Ai { get; }
     public ChangeRequest Change { get; }
 
@@ -28,7 +31,7 @@ public sealed class WeekResult
         IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
         IEnumerable<Release> releases, IncidentState incidents, CustomerState customers,
         TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring, ChangeRequest change,
-        IReadOnlyList<SalesDeal> deals, AiWeek ai)
+        IReadOnlyList<SalesDeal> deals, AiWeek ai, ProcessState process, ProcessState nextProcess, string feedback)
     {
         Releases = releases.ToList().AsReadOnly();
         Incidents = incidents;
@@ -40,6 +43,9 @@ public sealed class WeekResult
         Change = change;
         Deals = deals;
         Ai = ai;
+        Process = process;
+        NextProcess = nextProcess;
+        Feedback = feedback;
         Week = week;
         Employees = employees.ToList().AsReadOnly();
         Tasks = tasks.ToList().AsReadOnly();

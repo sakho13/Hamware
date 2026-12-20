@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum TaskPurpose { Standard, Improvement, Recovery, Answer, Faq, Interview, Hiring, Migration, Monitoring, Sales, Contract, AiReview }
+public enum TaskPurpose { Standard, Improvement, Recovery, Answer, Faq, Interview, Hiring, Migration, Monitoring, Sales, Contract, AiReview, Process }
 
 /// <summary>今週の計画に加えた改善。保存時に追加順も維持する。</summary>
 public sealed class ImprovementOrder

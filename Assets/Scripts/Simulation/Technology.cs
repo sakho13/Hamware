@@ -154,6 +154,8 @@ public partial class GameSimulation
         return false;
     }
 
-    public int RemainingTechnicalHours(DevelopmentTask task) => task.RequiredProgressHours
+    public int RemainingTechnicalHours(DevelopmentTask task) => RemainingFixedHours(task);
+
+    public int RemainingFixedHours(DevelopmentTask task) => task.RequiredProgressHours
         - (int)task.CompletedProgressHours - (_allocations.TryGetValue(task, out var hours) ? hours.Values.Sum() : 0);
 }

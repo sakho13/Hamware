@@ -356,6 +356,7 @@ public class GameSaveTests
     [TestCase("checkpoint")]
     [TestCase("recruitment")]
     [TestCase("stack")]
+    [TestCase("process")]
     [TestCase("employee")]
     [TestCase("duplicate")]
     [TestCase("count")]
@@ -374,10 +375,12 @@ public class GameSaveTests
         // v5は変更開始週と当週の決定ビットを追加。
         // v6は営業の決定ビットを追加。
         // v7はAIプランIDを1バイト追加。
-        int pair = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 4 + 4 + 4;
+        // v8は変更開始週の直後に開発方式を1バイト追加。
+        int pair = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4 + 4;
         switch (problem)
         {
             case "version": data[4]++; break;
+            case "process": data[stack + 1 + data[stack] + 4] = 255; break;
             case "stack": data[stack + 1] = 0; break;
             case "recruitment": data[data.Length - checksumLength - 1] ^= 1; break;
             case "checkpoint": data[pair + pairBytes * 2] ^= 1; break;
