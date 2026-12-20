@@ -100,13 +100,29 @@ public sealed partial class HamwareUI : MonoBehaviour
 
         DrawHud(page);
         var workspace = Box("workspace");
-        workspace.Add(DrawStudio());
+        var activities = StudioActivity.From(Game);
+        workspace.Add(DrawStudio(activities));
+        if (_view != OfficeView.Overview) workspace.Add(DrawPlanner());
+        page.Add(workspace);
+        page.Add(DrawTeam(activities));
+        var footer = Box("footer");
+        var status = Text(_message, "status");
+        status.name = "status";
+        footer.Add(status);
+        var history = ActionButton("先週のふりかえり", "history", () => ShowReport(false), "quiet");
+        history.SetEnabled(Game.LastWeekResult != null);
+        footer.Add(history);
+        footer.Add(ActionButton("1週間進める →", "advance", ConfirmWeek, "primary"));
+        page.Add(footer);
+        if (Session.IsShowingReport) ShowReport(true);
+    }
+
+    private VisualElement DrawPlanner()
+    {
         var planner = Box("planner");
-        var tabs = Box("planner-tabs");
-        int ready = Game.Features.Count(f => Game.CanRelease(f.Id, out _));
-        tabs.Add(ActionButton("今週のおしごと", "work-tab", () => SwitchTab(false), !_operations ? "primary" : "quiet"));
-        tabs.Add(ActionButton(ready > 0 ? $"公開できる機能  {ready}件" : "公開・運用", "service-tab",
-            () => SwitchTab(true), _operations ? "primary" : "quiet"));
+        planner.name = "planner";
+        var tabs = PlannerLinks();
+        tabs.Add(ActionButton("閉じる", "close-planner", () => SwitchView(OfficeView.Overview), "close-planner"));
         planner.Add(tabs);
         if (!Game.Process.IsFree) planner.Add(ProcessBar());
         var backlog = Box("backlog");
@@ -122,11 +138,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         var improvements = Box("actions");
         improvements.Add(ActionButton("＋ テストを追加", "add-testing", () => AddWork(TaskType.Testing)));
         improvements.Add(ActionButton("＋ 設計改善を追加", "add-architecture", () => AddWork(TaskType.Architecture)));
-        improvements.Add(ActionButton($"なかま探し  {RoomForFriends}", "recruit", () =>
-        {
-            RememberTaskScroll();
-            ShowRecruitment();
-        }, "recruit-button"));
+        improvements.Add(RecruitButton());
         backlog.Add(improvements);
         var scroll = new ScrollView { name = "tasks" };
         scroll.AddToClassList("tasks");
@@ -152,20 +164,9 @@ public sealed partial class HamwareUI : MonoBehaviour
         planner.Add(backlog);
         var operations = Operations();
         planner.Add(operations);
-        backlog.style.display = _operations ? DisplayStyle.None : DisplayStyle.Flex;
-        operations.style.display = _operations ? DisplayStyle.Flex : DisplayStyle.None;
-        workspace.Add(planner);
-        page.Add(workspace);
-        var footer = Box("footer");
-        var status = Text(_message, "status");
-        status.name = "status";
-        footer.Add(status);
-        var history = ActionButton("先週のふりかえり", "history", () => ShowReport(false), "quiet");
-        history.SetEnabled(Game.LastWeekResult != null);
-        footer.Add(history);
-        footer.Add(ActionButton("1週間進める →", "advance", ConfirmWeek, "primary"));
-        page.Add(footer);
-        if (Session.IsShowingReport) ShowReport(true);
+        backlog.style.display = _view == OfficeView.Service ? DisplayStyle.None : DisplayStyle.Flex;
+        operations.style.display = _view == OfficeView.Service ? DisplayStyle.Flex : DisplayStyle.None;
+        return planner;
     }
 
     private static VisualElement Hamster(decimal fatigue, int variant)
@@ -325,7 +326,7 @@ public sealed partial class HamwareUI : MonoBehaviour
                 Render();
                 return;
             }
-            _operations = false;
+            _view = OfficeView.Overview;
             _scroll = Vector2.zero;
             _celebrate = true;
             _message = Session.TrySave(AutoPath, out var error)

@@ -134,6 +134,7 @@ public class PrototypeUITests
         Click("confirm-restart");
         Assert.AreEqual(ProcessPhase.Planning, Game.Process.Phase);
         var plan = Game.ProcessSteps.Single();
+        Click("work-tab");
         var blocked = _ui.Root.Q("row-" + Game.Tasks[0].Id);
         Assert.IsFalse(blocked.Q<Button>("apply-" + Game.Tasks[0].Id).enabledInHierarchy);
         Assert.IsTrue(blocked.Query<Label>().ToList().Any(l => l.text.Contains("工程待ち")));
@@ -198,6 +199,9 @@ public class PrototypeUITests
         Assert.IsNull(Game.Change);
         AdvanceAndContinue();
         Assert.IsTrue(Game.Change.NeedsSurvey);
+        Click("deadline");
+        Click("change-work");
+        Assert.IsNotNull(_ui.Root.Q("row-" + Game.Change.PlanningId));
         Click("service-tab");
         Assert.IsFalse(_ui.Root.Q<Button>("change-reduce").enabledSelf);
         Assert.IsTrue(_ui.Root.Q<Button>("change-postpone").enabledSelf);
@@ -307,6 +311,7 @@ public class PrototypeUITests
         Click("reduce-contract");
         Click("close-sales");
         var core = Game.Tasks.Single(t => t.Id == Game.Contract.CoreId);
+        Click("contract-deadline");
         Assert.IsNotNull(_ui.Root.Q("row-" + core.Id));
         Allocate(Game.Employees[0], core, 40);
         Click("recruit");
@@ -423,6 +428,9 @@ public class PrototypeUITests
         yield return null;
         yield return null;
         Assert.AreEqual(count, Game.Employees.Count);
+        Assert.IsNull(_ui.Root.Q("planner"));
+        yield return Capture($"office-full-{count}.png", 1280, 720);
+        yield return null;
         var office = GameObject.Find("Hamware Studio").transform;
         var image = _ui.Root.Q<Image>("studio-view");
         Assert.AreEqual(count, _ui.Root.Query(className: "staff").ToList().Count);
@@ -449,6 +457,39 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Studio_OverviewOpensOnlyTheRequestedPanel()
+    {
+        yield return null;
+        Assert.IsNull(_ui.Root.Q("planner"));
+        Assert.IsNull(_ui.Root.Q("tasks"));
+        var fullWidth = _ui.Root.Q("studio-view").worldBound.width;
+        var seed = Game.RandomState;
+        yield return Capture("office-overview.png", 1280, 720);
+        foreach (var id in new[] { "desk-1", "hamster-1", "employee-" + Game.Employees[1].Id })
+        {
+            Click(id);
+            yield return null;
+            yield return null;
+            var planner = _ui.Root.Q("planner");
+            var office = _ui.Root.Q("studio-view");
+            Assert.Less(office.worldBound.width, fullWidth);
+            Assert.LessOrEqual(office.worldBound.xMax, planner.worldBound.xMin);
+            Assert.IsTrue(planner.Contains(planner.panel.Pick(planner.worldBound.center)));
+            StringAssert.Contains(Game.Employees[1].Name, planner.Q<Label>("allocation-title").text);
+            Click("close-planner");
+            Assert.IsNull(_ui.Root.Q("planner"));
+        }
+        Click("service-tab");
+        Assert.AreEqual(DisplayStyle.Flex, _ui.Root.Q("operations").style.display.value);
+        Click("close-planner");
+        yield return null;
+        yield return null;
+        Assert.AreEqual(fullWidth, _ui.Root.Q("studio-view").worldBound.width, 1);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        Assert.AreEqual(seed, Game.RandomState);
+    }
+
+    [UnityTest]
     public IEnumerator Studio_IdleWalkTracksSelectionAndReturnsToWork()
     {
         var seed = Game.RandomState;
@@ -468,6 +509,8 @@ public class PrototypeUITests
         yield return Capture("walk.png", 1280, 720);
         Click("suggest-" + Game.Tasks[0].Id);
         Click("apply-" + Game.Tasks[0].Id);
+        Click("close-planner");
+        yield return null;
         yield return null;
         hit = _ui.Root.Q("hamster-0");
         until = Time.realtimeSinceStartup + 6;
@@ -494,6 +537,7 @@ public class PrototypeUITests
         var directory = System.Environment.GetEnvironmentVariable("HAMWARE_WALK_FRAMES");
         if (string.IsNullOrEmpty(directory)) yield break;
         Directory.CreateDirectory(directory);
+        Click("work-tab");
         Click("cancel-" + Game.Tasks[0].Id);
         Click("menu");
         Click("motion-full");
@@ -572,9 +616,14 @@ public class PrototypeUITests
         yield return Capture("medals.png", 1280, 720);
         Assert.IsTrue(_ui.Root.Q("album").Query<Label>().ToList().Any(l => l.text.Contains("第2週")));
         Click("close-modal");
+        yield return Capture("office-notices.png", 1280, 720);
         Click("deadline");
         Assert.AreEqual(DisplayStyle.Flex, _ui.Root.Q("operations").style.display.value);
+        Click("change-work");
+        Assert.AreEqual(DisplayStyle.None, _ui.Root.Q("operations").style.display.value);
+        Click("close-planner");
         Click("alert");
+        Assert.IsTrue(_ui.Root.Q("row-" + game.Incidents.TaskId).ClassListContains("urgent"));
         Click("desk-0");
         Click("suggest-" + game.Incidents.TaskId);
         // The first suggestion spent 31h, below the 40h Node.js proficiency threshold.
@@ -646,6 +695,7 @@ public class PrototypeUITests
         AdvanceAndContinue();
         Click("release-entry");
         AdvanceAndContinue();
+        Click("service-tab");
         Assert.IsTrue(_ui.Root.Q("change-card").Query<Label>().ToList().Any(l => l.text.Contains("48〜72")));
         yield return null;
         Click("service-tab");
@@ -676,12 +726,14 @@ public class PrototypeUITests
         yield return Capture("change-report.png", 1280, 720);
         Click("continue");
         Assert.IsTrue(Game.Change.Known);
+        Click("service-tab");
         Assert.IsFalse(_ui.Root.Q<Button>("release-" + Game.Change.FeatureId).enabledInHierarchy);
         while (Game.CurrentWeek < Game.Change.DueWeek - 1) AdvanceAndContinue();
         Click("advance");
         Click("confirm-week");
         Assert.IsTrue(_ui.Root.Q("report-content").Query<Label>().ToList().Any(l => l.text.Contains("次週が期限")));
         Click("continue");
+        Click("deadline");
         Assert.IsTrue(_ui.Root.Q("change-card").Query<Label>().ToList().Any(l => l.text.Contains("今週が期限")));
     }
 
@@ -735,6 +787,7 @@ public class PrototypeUITests
         Assert.AreSame(TechnologyStack.Sql, Game.Stack);
         Assert.AreEqual(1, Game.Releases.Count);
         Assert.AreEqual(40, Game.Employees[0].TechnologyHours(TechnologyId.Firebase));
+        Click("service-tab");
         Assert.IsTrue(_ui.Root.Q("operations").Query<Label>().ToList().Any(l => l.text.Contains("タイムアウト")));
         yield return Capture("technology-operations.png", 1280, 720);
     }
@@ -866,6 +919,7 @@ public class PrototypeUITests
     {
         var first = Game.Features.First();
         var blocked = Game.Tasks.First(t => Game.GetBlockers(t).Count > 0);
+        Click("work-tab");
         Assert.IsFalse(_ui.Root.Q<Button>("apply-" + blocked.Id).enabledInHierarchy);
         Assert.IsFalse(_ui.Root.Q<Button>("release-" + first.Id).enabledInHierarchy);
         StringAssert.Contains(Game.GetBlockers(blocked).First().Name,
@@ -876,6 +930,7 @@ public class PrototypeUITests
             foreach (var employee in Game.Employees) Allocate(employee, task, 40);
             AdvanceAndContinue();
         }
+        Click("service-tab");
         Assert.IsTrue(_ui.Root.Q<Button>("release-" + first.Id).enabledInHierarchy);
         Click("release-" + first.Id);
         Assert.AreEqual(1, Game.Releases.Count);
@@ -885,6 +940,7 @@ public class PrototypeUITests
         Assert.IsTrue(Game.Incidents.Started);
         Assert.AreEqual(1, Game.LastWeekResult.Releases.Count);
         var question = Game.Customers.Inquiries.Single();
+        Click("alert");
         Assert.IsNotNull(_ui.Root.Q("row-" + Game.Incidents.TaskId));
         Assert.IsNotNull(_ui.Root.Q("row-" + question.TaskId));
         var recovery = Game.Tasks.Single(t => t.Id == Game.Incidents.TaskId);
@@ -1111,6 +1167,7 @@ public class PrototypeUITests
             AdvanceAndContinue();
         }
         Assert.IsTrue(Game.Tasks.All(t => t.IsCompleted));
+        Click("work-tab");
         Assert.IsEmpty(_ui.Root.Query<Button>(className: "set-hours").ToList());
         StringAssert.Contains(Game.Tasks.Count.ToString(), _ui.Root.Q<Foldout>().text);
         int previous = Game.CurrentWeek;
@@ -1207,10 +1264,15 @@ public class PrototypeUITests
     private void Click(string name)
     {
         if (name == "save" || name == "load" || name == "load-auto" || name == "restart") Click("menu");
-        if ((name.StartsWith("release-") || name.StartsWith("change-")) &&
-            _ui.Root.Q("operations").style.display.value == DisplayStyle.None) Click("service-tab");
-        if ((name.StartsWith("add-") || name == "recruit") &&
-            _ui.Root.Q("operations").style.display.value != DisplayStyle.None) Click("work-tab");
+        if (name.StartsWith("release-") || name.StartsWith("change-"))
+        {
+            if (_ui.Root.Q("operations")?.style.display.value != DisplayStyle.Flex) Click("service-tab");
+        }
+        if (name.StartsWith("add-") || name == "recruit")
+        {
+            if (_ui.Root.Q("operations")?.style.display.value == DisplayStyle.Flex ||
+                _ui.Root.Q<Button>(name) == null) Click("work-tab");
+        }
         var button = _ui.Root.Q<Button>(name);
         Assert.IsNotNull(button, name);
         Assert.IsNotNull(button.panel, "現在表示中のボタンだけにイベントを送る");
