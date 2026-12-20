@@ -29,7 +29,14 @@ public sealed partial class HamwareUI
         view.Add(Text("仕様変更", "section-title"));
         var card = Box("feature");
         card.name = "change-card";
-        card.Add(Text(c.Name, "feature-title"));
+        var heading = Box("task-heading");
+        heading.Add(Text(c.Name, "task-title"));
+        if (c.Progress < c.ActualHours)
+        {
+            var task = c.NeedsSurvey && !c.Known ? c.PlanningId : c.TaskId;
+            heading.Add(ActionButton("おしごとへ  ›", "change-work", () => FocusTask(task), "quiet"));
+        }
+        card.Add(heading);
         if (c.ArrivalPhase != ProcessPhase.Free) card.Add(Text(ChangeImpact(c), "growth-note"));
         card.Add(Text(DeadlineLine(c, Game.CurrentWeek), Game.CurrentWeek >= c.DueWeek ? "warning" : "growth-note"));
         card.Add(Text(EstimateLine(c), "small"));

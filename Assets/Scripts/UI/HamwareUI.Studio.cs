@@ -6,15 +6,39 @@ using UnityEngine.UIElements;
 public sealed partial class HamwareUI
 {
     private StudioOffice _studio;
-    private bool _operations;
+    private enum OfficeView { Overview, Work, Service }
+    private OfficeView _view;
     private bool _celebrate;
 
-    private void SwitchTab(bool operations)
+    private void SwitchView(OfficeView view)
     {
         RememberTaskScroll();
-        _operations = operations;
+        _view = view;
         Render();
     }
+
+    private VisualElement PlannerLinks()
+    {
+        var links = Box(_view == OfficeView.Overview ? "office-links" : "planner-tabs");
+        int ready = Game.Features.Count(f => Game.CanRelease(f.Id, out _));
+        links.Add(ActionButton("今週のおしごと", "work-tab", () => SwitchView(OfficeView.Work),
+            _view == OfficeView.Service ? "quiet" : "primary"));
+        links.Add(ActionButton(ready > 0 ? $"公開・運用  ({ready})" : "公開・運用", "service-tab",
+            () => SwitchView(OfficeView.Service), _view == OfficeView.Service ? "primary" : "quiet"));
+        if (_view == OfficeView.Overview)
+        {
+            links.Add(RecruitButton());
+            if (!Game.Process.IsFree)
+                links.Add(ActionButton("工程  ›  " + PhaseName(Game.Process.Phase), "process", ShowProcess));
+        }
+        return links;
+    }
+
+    private Button RecruitButton() => ActionButton($"なかま探し  {RoomForFriends}", "recruit", () =>
+    {
+        RememberTaskScroll();
+        ShowRecruitment();
+    }, "recruit-button");
 
     private static string ForecastText(WorkForecast f)
     {
@@ -78,21 +102,17 @@ public sealed partial class HamwareUI
 
     private void Choose(int index)
     {
-        RememberTaskScroll();
         _selected = index;
-        _operations = false;
-        Render();
+        SwitchView(OfficeView.Work);
     }
 
-    private VisualElement DrawStudio()
+    private VisualElement DrawStudio(StudioActivity[] activities)
     {
-        var left = Box("studio-side");
         if (_studio == null)
         {
             _studio = new GameObject("Hamware Studio").AddComponent<StudioOffice>();
             _studio.Build();
         }
-        var activities = StudioActivity.From(Game);
         _studio.Bind(Game, _selected, activities);
         var scene = Box("diorama");
         var stage = Box("stage");
@@ -118,26 +138,57 @@ public sealed partial class HamwareUI
         _studio.Track(image, phone);
         var caption = Box("scene-caption");
         caption.Add(ActionButton(Game.Definition.Name + "  ›", "product", ShowProduct, "product-link"));
-        var c = Game.Change;
         if (Game.Incidents.Active)
-            caption.Add(ActionButton("！ 本番障害   " + Game.Incidents.Source, "alert", () => FocusTask(Game.Incidents.TaskId), "incident-link"));
-        if (c != null && c.ReleasedWeek == 0)
-            caption.Add(ActionButton($"追加要望   第{c.DueWeek}週まで", "deadline", () => SwitchTab(true), "product-link"));
-        else if (!Game.Incidents.Active)
-            caption.Add(ActionButton($"公開済み   {Game.Releases.Count} / {Game.Features.Count}", "published", () => SwitchTab(true), "product-link"));
+            caption.Add(ActionButton("！ 本番障害  ›", "alert", () => FocusTask(Game.Incidents.TaskId), "incident-link"));
+        var change = Game.Change;
+        if (change != null && change.ReleasedWeek == 0)
+            caption.Add(DeadlineButton("追加要望", change.DueWeek, "deadline", ShowChange));
+        var deal = Game.Contract;
+        if (deal != null && deal.ReleasedWeek == 0)
+            caption.Add(DeadlineButton("契約", deal.DueWeek, "contract-deadline", () =>
+            {
+                if (deal.CoreProgress < deal.CoreHours) FocusTask(deal.CoreId);
+                else if (!deal.UxDone && deal.ReducedWeek == 0) FocusTask(deal.UxId);
+                else ShowSales();
+            }));
         scene.Add(caption);
-        left.Add(scene);
+        if (_view == OfficeView.Overview)
+        {
+            scene.AddToClassList("overview");
+            scene.Add(PlannerLinks());
+        }
+        return scene;
+    }
+
+    private Button DeadlineButton(string label, int due, string id, Action open)
+    {
+        string when = due < Game.CurrentWeek ? "期限超過" : due == Game.CurrentWeek ? "今週まで" : $"W{due}まで";
+        return ActionButton($"{label}  {when}  ›", id, open, due <= Game.CurrentWeek ? "incident-link" : "product-link");
+    }
+
+    private void ShowChange()
+    {
+        SwitchView(OfficeView.Service);
+        var list = Root.Q<ScrollView>("operations");
+        list.schedule.Execute(() => list.ScrollTo(list.Q("change-card")));
+    }
+
+    private VisualElement DrawTeam(StudioActivity[] activities)
+    {
+        var team = Box("team-dock");
         var line = Box("team-heading");
-        line.Add(Text("今週のチーム", "section-title"));
-        line.Add(Text($"{Game.AllocatedHours} / {Game.TotalWeeklyHours} h", "metric-value"));
         var selected = activities[_selected];
         var speech = Text(Game.Employees[_selected].Name + " 「" + selected.Reaction + "」", "reaction");
         speech.name = "reaction";
         if (selected.Tired) speech.AddToClassList("resting");
         else if (selected.Repairing) speech.AddToClassList("rescue");
         line.Add(speech);
-        line.Add(ActionButton("プロフィール", "profile", ShowProfile, "quiet"));
-        left.Add(line);
+        var actions = Box("team-actions");
+        actions.Add(Text("今週", "muted"));
+        actions.Add(Text($"{Game.AllocatedHours} / {Game.TotalWeeklyHours} h", "metric-value"));
+        actions.Add(ActionButton("プロフィール", "profile", ShowProfile, "quiet"));
+        line.Add(actions);
+        team.Add(line);
         var row = Box("roster");
         if (Game.Employees.Count >= 5) row.AddToClassList("full-team");
         for (int i = 0; i < Game.Employees.Count; i++)
@@ -169,14 +220,13 @@ public sealed partial class HamwareUI
             btn.tooltip = plan.Capacity == 0 ? "今週は休暇だよ" : jobs.Count > 0 ? string.Join("\n", jobs.Select(a => $"{PrototypePresentation.WorkName(a.TaskName)}  {a.Hours}h")) : "あいた時間はおやすみだよ";
             row.Add(btn);
         }
-        left.Add(row);
-        return left;
+        team.Add(row);
+        return team;
     }
 
     private void FocusTask(Guid id)
     {
-        _operations = false;
-        Render();
+        SwitchView(OfficeView.Work);
         var list = Root.Q<ScrollView>("tasks");
         list.schedule.Execute(() => list.ScrollTo(list.Q("row-" + id)));
     }
@@ -248,7 +298,7 @@ public sealed partial class HamwareUI
         }
         body.Add(app);
         modal.Add(body);
-        modal.Add(ActionButton("公開・運用を見る", "go-service", () => SwitchTab(true), "primary"));
+        modal.Add(ActionButton("公開・運用を見る", "go-service", () => SwitchView(OfficeView.Service), "primary"));
         modal.Add(ActionButton("戻る", "close-modal", CloseModal, "quiet"));
     }
 

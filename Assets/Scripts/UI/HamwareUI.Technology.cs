@@ -91,12 +91,9 @@ public sealed partial class HamwareUI
 
     private void ShowTechnicalWork(DevelopmentTask added)
     {
-        if (added != null) _operations = false;
-        if (added != null) _message = $"「{added.Name}」を追加しました。みんなで合計{added.RequiredProgressHours}hの予定を入れてね。";
-        Render();
-        if (added == null) return;
-        var list = Root.Q<ScrollView>("tasks");
-        list.schedule.Execute(() => list.ScrollTo(list.Q("row-" + added.Id)));
+        if (added == null) { Render(); return; }
+        _message = $"「{added.Name}」を追加しました。みんなで合計{added.RequiredProgressHours}hの予定を入れてね。";
+        FocusTask(added.Id);
     }
 
     private static void DrawTechnologyReport(VisualElement scroll, WeekResult report)

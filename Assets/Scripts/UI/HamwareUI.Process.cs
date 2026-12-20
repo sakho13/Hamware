@@ -107,7 +107,7 @@ public sealed partial class HamwareUI
         var last = Game.History.LastOrDefault(w => w.Feedback != null);
         if (last != null) body.Add(Text($"W{last.Week}　{last.Feedback}", "process-help"));
         modal.Add(body);
-        modal.Add(ActionButton("公開・運用を見る", "process-service", () => SwitchTab(true), "primary"));
+        modal.Add(ActionButton("公開・運用を見る", "process-service", () => SwitchView(OfficeView.Service), "primary"));
         modal.Add(ActionButton("戻る", "close-process", CloseModal, "quiet"));
     }
 

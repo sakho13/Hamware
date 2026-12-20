@@ -125,26 +125,36 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 
 /* 開発室 */
 .studio-page { padding: 0; background-color: #f6eedb; color: #263e35; }
-.studio-head { height: 78px; flex-direction: row; align-items: center; background-color: #224f42; padding: 0 24px; flex-shrink: 0; }
+.studio-head { height: 64px; flex-direction: row; align-items: center; background-color: #224f42; padding: 0 24px; flex-shrink: 0; }
 .studio-head .logo { color: #fff3ce; margin-right: 28px; font-size: 32px; }
 .studio-head .week { color: #ffce76; font-size: 24px; margin-right: 20px; }
 .studio-head Button { padding: 6px 14px; background-color: #356454; color: #fff7e4; border-color: #608072; }
 .studio-head Button:hover { background-color: #477765; }
 .counter { color: #fffae9; font-size: 19px; flex-grow: 1; -unity-font-style: bold; }
-.studio-page .workspace { margin: 18px 22px 4px; }
-.studio-side { width: 55%; margin-right: 18px; flex-shrink: 0; }
+.studio-page .workspace { margin: 10px 16px 6px; }
 .diorama { flex-grow: 1; flex-basis: 0; min-height: 0; background-color: #a6d0b8; border-radius: 22px; overflow: hidden; }
-.stage { position: absolute; top: 46px; bottom: 0; left: 0; right: 0; }
+.stage { position: absolute; top: 58px; bottom: 0; left: 0; right: 0; }
 .desk-hit, .phone-hit { position: absolute; margin: 0; padding: 0; background-color: rgba(0,0,0,0); border-width: 0; border-radius: 50px; }
 .desk-hit:hover, .phone-hit:hover { background-color: rgba(255,242,170,.10); }
 .desk-hit:focus, .phone-hit:focus { border-width: 2px; border-color: #fff4cb; }
-.scene-caption { position: absolute; left: 16px; right: 16px; top: 14px; flex-direction: row; justify-content: space-between; }
-.product-link, .incident-link { background-color: #fff6dd; border-width: 0; border-radius: 22px; font-size: 18px; -unity-font-style: bold; padding: 8px 18px; }
+.scene-caption { position: absolute; left: 10px; top: 7px; flex-direction: row; }
+.overview .stage { top: 0; }
+.overview .scene-caption { flex-direction: column; align-items: flex-start; top: 12px; left: 14px; }
+.office-links { position: absolute; right: 14px; top: 12px; width: 212px; background-color: #fff9ed; padding: 6px; border-radius: 18px; }
+.office-links Button { font-size: 17px; -unity-font-style: bold; margin: 3px; padding: 9px 6px; }
+.office-links .primary { background-color: #245e49; min-height: 50px; }
+.office-links .primary:hover { background-color: #174633; }
+.office-links .quiet { background-color: #f6ebd4; border-width: 0; }
+.office-links .quiet:hover { background-color: #efdfbc; }
+.product-link, .incident-link { background-color: #fff6dd; border-width: 0; border-radius: 22px; font-size: 16px; -unity-font-style: bold; padding: 7px 13px; }
 .incident-link { background-color: #ad432e; color: white; }
 .incident-link:hover { background-color: #933b29; }
-.team-heading, .roster { flex-direction: row; flex-shrink: 0; align-items: center; }
-.team-heading { height: 58px; }
-.metric-value { margin-left: 18px; flex-grow: 1; color: #47675b; font-size: 17px; }
+.team-dock { flex-direction: row; align-items: center; flex-shrink: 0; margin: 0 13px 5px; }
+.team-heading { width: 360px; margin: 0 6px 0 3px; flex-shrink: 0; }
+.team-actions { flex-direction: row; align-items: center; }
+.team-actions .quiet { min-height: 32px; padding: 4px 10px; margin-right: 0; }
+.metric-value { flex-grow: 1; color: #47675b; font-size: 17px; -unity-font-style: bold; }
+.roster { flex-direction: row; flex-grow: 1; flex-basis: 0; }
 .staff { flex-grow: 1; flex-basis: 0; min-width: 0; height: 100px; padding: 5px 12px; align-items: stretch; justify-content: flex-start; border-width: 2px; border-radius: 14px; border-color: #e3d6bc; background-color: #fffaf0; }
 .staff.chosen { border-color: #2e745b; background-color: #e2f1df; }
 .staff Label { flex-grow: 0; flex-shrink: 0; margin: 0; padding: 0; height: 24px; min-height: 0; white-space: nowrap; }
@@ -153,9 +163,10 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .sleepy .staff-state { color: #ac462d; }
 .capacity { height: 8px; background-color: #d9d8c1; border-radius: 4px; margin-top: 8px; }
 .capacity-fill { height: 8px; background-color: #4e946f; border-radius: 4px; }
-.planner { flex-grow: 1; flex-basis: 0; min-width: 0; background-color: #fff9ed; border-width: 2px; border-color: #e3cfab; border-radius: 22px; padding: 12px 16px; }
+.planner { width: 44%; min-width: 620px; flex-shrink: 0; margin-left: 14px; background-color: #fff9ed; border-width: 2px; border-color: #e3cfab; border-radius: 22px; padding: 12px 16px; }
 .planner-tabs { flex-direction: row; flex-shrink: 0; margin-bottom: 5px; }
 .planner-tabs Button { flex-grow: 1; flex-basis: 0; font-size: 19px; -unity-font-style: bold; }
+.planner-tabs .close-planner { flex-grow: 0; flex-basis: auto; font-size: 16px; padding: 6px 14px; }
 .planner-tabs .quiet { background-color: #f2e7d0; border-width: 0; }
 .planner .operations { width: auto; flex-grow: 1; flex-basis: 0; margin: 0; padding: 4px; min-height: 0; }
 .planner .task-card { padding: 12px 14px; border-color: #ebddc4; border-width: 1px; border-left-width: 6px; border-left-color: #66a78a; flex-shrink: 0; }
@@ -170,7 +181,7 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .hours-input { width: 68px; }
 .prediction { font-size: 15px; color: #76502c; background-color: #fff2d5; padding: 7px; border-radius: 7px; margin-top: 5px; }
 .can-finish { color: #21573f; background-color: #e2f1dd; }
-.studio-page .footer { background-color: #fff8e8; padding: 10px 22px; margin-top: 10px; border-top-width: 1px; border-top-color: #e3d6bc; }
+.studio-page .footer { background-color: #fff8e8; padding: 3px 16px; border-top-width: 1px; border-top-color: #e3d6bc; }
 .studio-page .status { font-size: 17px; }
 #advance { font-size: 21px; padding: 13px 33px; }
 .preview-app { background-color: #e5ecdc; padding: 18px; border-radius: 14px; margin-bottom: 18px; }
@@ -185,7 +196,7 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .staff .capacity { position: absolute; bottom: 7px; left: 6%; height: 7px; }
 .staff .capacity-fill { flex-shrink: 0; height: 7px; }
 
-.reaction { font-size: 17px; color: #205543; background-color: #e0eedc; border-radius: 16px; padding: 6px 14px; margin-right: 12px; }
+.reaction { font-size: 17px; color: #205543; background-color: #e0eedc; border-radius: 12px; padding: 5px 10px; margin: 0; min-height: 40px; -unity-text-align: middle-left; }
 .reaction.rescue { color: #973723; background-color: #fce0c8; }
 .reaction.resting { color: #65488a; background-color: #efe1f5; }
 .staff.repairing .capacity-fill { background-color: #bf5434; }
