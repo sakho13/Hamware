@@ -1,6 +1,7 @@
 /// <summary>開始や復元は検証後に切り替える。週報確認中は計画を変更しない。</summary>
 public sealed class PrototypeSession
 {
+    internal const string ReportOpenMessage = "ふりかえりを閉じてから、来週の予定を決めよう。";
     public GameSimulation Simulation { get; private set; }
     public bool IsShowingReport { get; private set; }
 
@@ -33,19 +34,19 @@ public sealed class PrototypeSession
 
     public bool TryDecideChange(ChangeDecision decision, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから変更してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryDecideChange(decision, out reason);
     }
 
     public bool TryRelease(string featureId, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから公開してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryRelease(featureId, out reason);
     }
 
     public bool TryAddImprovement(TaskType type, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから追加してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryAddImprovement(type, out reason);
     }
 
@@ -63,73 +64,73 @@ public sealed class PrototypeSession
 
     public bool TryChooseInitialStack(string id, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから構成を選択してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryChooseInitialStack(id, out reason);
     }
 
     public bool TryMigrate(string id, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから移行を計画してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryMigrate(id, out reason);
     }
 
     public bool TryAddMonitoring(out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから監視を計画してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryAddMonitoring(out reason);
     }
 
     public bool TrySetAiPlan(int id, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてからAI方針を選んでください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TrySetAiPlan(id, out reason);
     }
 
     public bool TrySetReviewHours(Employee employee, int hours, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてからレビューを割り当ててください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TrySetReviewHours(employee, hours, out reason);
     }
 
     public bool TrySetSalesHours(Employee employee, string id, int hours, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから営業を設定してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TrySetSalesHours(employee, id, hours, out reason);
     }
 
     public bool TryAcceptDeal(string id, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから受注してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryAcceptDeal(id, out reason);
     }
 
     public bool TryDeclineDeal(string id, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから辞退してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryDeclineDeal(id, out reason);
     }
 
     public bool TryAmendContract(ChangeDecision decision, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから契約を変更してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryAmendContract(decision, out reason);
     }
 
     public bool TrySetInterviewHours(Employee employee, string id, int hours, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから面談時間を設定してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TrySetInterviewHours(employee, id, hours, out reason);
     }
 
     public bool TryHire(Employee employee, string id, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから採用してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryHire(employee, id, out reason);
     }
 
     public bool TryCancelHire(string id, out string reason)
     {
-        if (IsShowingReport) { reason = "週報を閉じてから採用予定を変更してください。"; return false; }
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryCancelHire(id, out reason);
     }
 

@@ -46,11 +46,11 @@ public partial class GameSimulation
         var deal = Deals.FirstOrDefault(d => d.Id == id);
         reason = OfferBlocker(deal);
         if (reason != null) return false;
-        if (!_employees.Contains(employee)) reason = "担当者を選んでください。";
+        if (!_employees.Contains(employee)) reason = "担当するなかまを選んでね。";
         else if (deal.Ready) reason = "提案が完了しています。受注か辞退を選んでください。";
         else if (hours < 0) reason = "営業時間は0以上で指定してください。";
         else if (!SetHoursCore(employee, _salesWork.Single(t => t.Id == deal.SalesId), hours, out _))
-            reason = $"担当者の残り時間は{employee.AvailableHours}hです。";
+            reason = $"{employee.Name}の残り時間は{employee.AvailableHours}hだよ。";
         return reason == null;
     }
 

@@ -103,11 +103,11 @@ public partial class GameSimulation
     public bool TrySetReviewHours(Employee employee, int hours, out string reason)
     {
         reason = null;
-        if (!_employees.Contains(employee)) reason = "担当者を選んでください。";
+        if (!_employees.Contains(employee)) reason = "担当するなかまを選んでね。";
         else if (!CanReview || _review == null) reason = "AIの利用予定と持ち越した未確認分がありません。";
         else if (hours < 0) reason = "レビュー時間は0以上で指定してください。";
         else if (!SetHoursCore(employee, _review, hours, out _))
-            reason = $"担当者の残り時間は{employee.AvailableHours}hです。";
+            reason = $"{employee.Name}の残り時間は{employee.AvailableHours}hだよ。";
         return reason == null;
     }
 

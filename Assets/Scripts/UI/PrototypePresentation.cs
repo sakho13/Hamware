@@ -8,12 +8,23 @@ public static class PrototypePresentation
     public const decimal RestMessageThreshold = 30m;
     public const decimal SleepyFaceThreshold = 60m;
 
+    // 保存時の照合に使う作業名と実績の根拠はそのままに、画面でだけ言い換える。
+    public static string WorkName(string name) =>
+        name.Replace("の面談", "とおはなし").Replace("の採用手続き", "のお迎え準備");
+
+    public static string AwardEvidence(StudioMilestone award) => award.Id switch
+    {
+        "welcome" => WorkName(award.Evidence),
+        "nap" => award.Evidence.Replace("社員", "なかま").Replace("実勤務", "おしごと時間"),
+        _ => award.Evidence
+    };
+
     public static string FatigueMessage(decimal fatigue)
         => fatigue >= SleepyFaceThreshold ? "少し休みたい…" :
             fatigue >= RestMessageThreshold ? "ひと息つこう" : "今日も、こつこつ。";
 
     public static string RestHint(int weeklyHours)
-        => $"休養も、大切な仕事。\n週{weeklyHours}hのうち{weeklyHours * FatigueCalculator.NeutralUtilization:0.###}hで疲労は変わらず、\n少なく働くと回復します。";
+        => $"おやすみも大切だよ。\n週{weeklyHours}hのうち、おしごとが{weeklyHours * FatigueCalculator.NeutralUtilization:0.###}hならつかれはそのまま。\nそれより短いと、つかれが取れるよ。";
 
     public static string Kind(TaskType type)
     {
@@ -62,7 +73,7 @@ public static class PrototypePresentation
 
     public static string GrowthSources(SkillGrowth gain)
     {
-        var parts = gain.Sources.Select(s => $"{s.TaskName} {s.Hours}h × {s.Weight:0.##}");
+        var parts = gain.Sources.Select(s => $"{WorkName(s.TaskName)} {s.Hours}h × {s.Weight:0.##}");
         var capped = gain.Sources.Sum(s => s.Points) - gain.Earned;
         return string.Join(" ＋ ", parts) + (capped > 0m ? $"（上限超過 {capped:0.##} XP）" : "");
     }
@@ -86,7 +97,7 @@ public static class PrototypePresentation
         switch (task.Purpose)
         {
             case TaskPurpose.Process:
-                return "社員で分担できます。週を確定すると工程に反映されます。";
+                return "みんなで分けられるよ。週を進めると工程に反映されるよ。";
             case TaskPurpose.Migration:
                 return "完了した翌週から新しい構成で稼働します。公開機能は引き継ぎます。";
             case TaskPurpose.Monitoring:
@@ -136,7 +147,7 @@ public static class PrototypePresentation
         if (state.Recovered || state.Active)
         {
             var status = state.Recovered ? "復旧済み" : state.Started ? "新規障害" : "未復旧";
-            return $"{status}　{state.Source}（Week {state.StartedWeek} 発生）／ 直近の復旧作業 {state.WorkedHours}h\n{state.Diagnosis(monitoring)}";
+            return $"{status}　{state.Source}（第{state.StartedWeek}週に発生）／ 直近の復旧作業 {state.WorkedHours}h\n{state.Diagnosis(monitoring)}";
         }
         return state.Risk == 0 ? "公開済み。週末に障害の発生を判定します。" :
             $"稼働中　／　前回の障害発生確率 {state.Risk:0.##%}";

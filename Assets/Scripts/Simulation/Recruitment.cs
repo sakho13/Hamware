@@ -99,10 +99,10 @@ public partial class GameSimulation
     private string RecruitmentBlocker(Employee employee, RecruitmentCandidate candidate)
     {
         if (candidate == null) return "候補者が見つかりません。";
-        if (!_employees.Contains(employee)) return "在籍中の担当者を選んでください。";
-        if (candidate.Joined) return "すでに加入しています。";
-        if (_allocations.ContainsKey(candidate.Hiring)) return "すでに翌週の加入が予定されています。";
-        if (RemainingHireSlots <= 0) return "採用枠が残っていません。";
+        if (!_employees.Contains(employee)) return "チームのなかまを選んでね。";
+        if (candidate.Joined) return "もうなかまになっているよ。";
+        if (_allocations.ContainsKey(candidate.Hiring)) return "来週からなかまになるよ。";
+        if (RemainingHireSlots <= 0) return "今はもう満員だよ。";
         return null;
     }
 
@@ -111,14 +111,14 @@ public partial class GameSimulation
         var candidate = Candidate(id);
         reason = RecruitmentBlocker(employee, candidate);
         if (reason != null) return false;
-        if (candidate.Interviewed) reason = "面談は完了しています。";
+        if (candidate.Interviewed) reason = "おはなしはもう終わっているよ。";
         else
         {
             int previous = PlannedInterviewHours(id, employee);
             int max = RecruitmentCandidate.InterviewHours - candidate.InterviewedHours
                 - PlannedInterviewHours(id) + previous;
-            if (hours < 0 || hours > max) reason = $"この担当者の面談時間は0〜{max}hで設定してください。";
-            else if (hours - previous > employee.AvailableHours) reason = $"担当者の残り時間は{employee.AvailableHours}hです。";
+            if (hours < 0 || hours > max) reason = $"おはなしの時間は0〜{max}hで決めてね。";
+            else if (hours - previous > employee.AvailableHours) reason = $"{employee.Name}の残り時間は{employee.AvailableHours}hだよ。";
         }
         if (reason != null) return false;
         return SetRecruitmentWork(employee, candidate.Interview, hours, out reason);
@@ -130,11 +130,11 @@ public partial class GameSimulation
         reason = RecruitmentBlocker(employee, candidate);
         if (reason != null) return false;
         if (!candidate.Interviewed)
-            reason = $"面談を合計{RecruitmentCandidate.InterviewHours}h行い、週を確定してください。";
+            reason = $"合計{RecruitmentCandidate.InterviewHours}hおはなしして、週を進めてね。";
         else if (employee.AvailableHours < RecruitmentCandidate.HiringHours)
-            reason = $"採用手続きには担当者の残り時間が{RecruitmentCandidate.HiringHours}h必要です。";
+            reason = $"お迎えの準備には{RecruitmentCandidate.HiringHours}h必要だよ。";
         else if (RemainingHireSlots == 1 && Candidates.Any(c => _allocations.ContainsKey(c.Interview)))
-            reason = "最後の枠を使う前に、今週の他の面談を取り消してください。";
+            reason = "あと1人だけ誘えるよ。先にほかのおはなしの予定を取り消してね。";
         return reason == null;
     }
 
@@ -147,14 +147,14 @@ public partial class GameSimulation
     public bool TryCancelHire(string id, out string reason)
     {
         var owner = HiringOwner(id);
-        if (owner == null) { reason = "取り消せる採用予定がありません。"; return false; }
+        if (owner == null) { reason = "取り消せるお誘いがないよ。"; return false; }
         return SetRecruitmentWork(owner, Candidate(id).Hiring, 0, out reason);
     }
 
     private bool SetRecruitmentWork(Employee employee, DevelopmentTask task, int hours, out string reason)
     {
         bool ok = SetHoursCore(employee, task, hours, out _);
-        reason = ok ? null : "担当者の残り時間が不足しています。";
+        reason = ok ? null : "残り時間が足りないよ。";
         return ok;
     }
 

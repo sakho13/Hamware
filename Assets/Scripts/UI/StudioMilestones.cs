@@ -36,7 +36,7 @@ public sealed partial class HamwareUI
             top.Add(Text(m.Earned ? $"第{m.Week}週" : "未達成", "award-date"));
             copy.Add(top);
             copy.Add(Text(m.Goal, "award-goal"));
-            if (m.Earned) copy.Add(Text(m.Evidence, "award-evidence"));
+            if (m.Earned) copy.Add(Text(PrototypePresentation.AwardEvidence(m), "award-evidence"));
             else if (m.Id == "trio")
             {
                 var counter = Text($"確定済み {album.ReleaseCount} / {MilestoneAlbum.ReleaseGoal} 件", "award-progress");

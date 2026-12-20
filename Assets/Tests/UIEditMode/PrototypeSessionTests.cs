@@ -15,7 +15,7 @@ public class PrototypeSessionTests
         Assert.IsTrue(s.TryRelease("entry", out _));
         Assert.IsTrue(s.TryAdvanceWeek());
         Assert.IsFalse(s.TryDecideChange(ChangeDecision.Reduce, out var reason));
-        StringAssert.Contains("週報", reason);
+        StringAssert.Contains("ふりかえり", reason);
         s.ContinuePlanning();
         Assert.IsTrue(s.TryDecideChange(ChangeDecision.Reduce, out _));
         Assert.AreEqual(0, g.LastWeekResult.Change.ReducedWeek);
@@ -30,7 +30,7 @@ public class PrototypeSessionTests
         for (int i = 0; i < 2; i++) Assert.IsTrue(game.TryAllocateHours(game.Employees[i], game.Tasks[i], 40));
         Assert.IsTrue(session.TryAdvanceWeek());
         Assert.IsFalse(session.TryMigrate("node-pg", out var message));
-        StringAssert.Contains("週報", message);
+        StringAssert.Contains("ふりかえり", message);
         Assert.IsFalse(session.TryChooseInitialStack("node-pg", out _));
         Assert.IsFalse(session.TryAddMonitoring(out _));
         session.ContinuePlanning();
@@ -54,11 +54,11 @@ public class PrototypeSessionTests
         Assert.IsTrue(session.TrySetInterviewHours(e, "engineer", 8, out _));
         Assert.IsTrue(session.TryAdvanceWeek());
         Assert.IsFalse(session.TrySetInterviewHours(e, "pm", 8, out var reason));
-        StringAssert.Contains("週報", reason);
+        StringAssert.Contains("ふりかえり", reason);
         Assert.IsFalse(session.TryHire(e, "engineer", out reason));
-        StringAssert.Contains("週報", reason);
+        StringAssert.Contains("ふりかえり", reason);
         Assert.IsFalse(session.TryCancelHire("engineer", out reason));
-        StringAssert.Contains("週報", reason);
+        StringAssert.Contains("ふりかえり", reason);
         Assert.AreEqual(80, g.AvailableHours);
         session.ContinuePlanning();
         Assert.IsTrue(session.TryHire(e, "engineer", out _));
@@ -182,7 +182,7 @@ public class PrototypeSessionTests
         var feature = PrepareFirstFeature(session);
         var game = session.Simulation;
         Assert.IsFalse(session.TryRelease(feature.Id, out var refusal));
-        StringAssert.Contains("週報", refusal);
+        StringAssert.Contains("ふりかえり", refusal);
         Assert.IsFalse(session.TryAddImprovement(TaskType.Testing, out _));
         Assert.IsEmpty(game.Releases);
         session.ContinuePlanning();
@@ -287,7 +287,7 @@ public class PrototypeSessionTests
     public void RestHint_UsesTheDomainUtilization(int weeklyHours)
     {
         string expected = (weeklyHours * FatigueCalculator.NeutralUtilization).ToString("0.###");
-        StringAssert.Contains("うち" + expected + "h", PrototypePresentation.RestHint(weeklyHours));
+        StringAssert.Contains("おしごとが" + expected + "h", PrototypePresentation.RestHint(weeklyHours));
     }
 
     [Test]

@@ -3,6 +3,8 @@ using UnityEngine.UIElements;
 
 public sealed partial class HamwareUI
 {
+    private string RoomForFriends => Game.RemainingHireSlots == 0 ? "満員" : $"あと{Game.RemainingHireSlots}人";
+
     private void ShowRecruitment(string message = "", bool failed = false)
     {
         if (Session.IsShowingReport) return;
@@ -12,10 +14,10 @@ public sealed partial class HamwareUI
             if (!failed && message.Length > 0) _message = message;
             Render();
         }
-        var card = Modal($"採用候補   ／   残り {Game.RemainingHireSlots} 枠");
+        var card = Modal($"なかま探し   ／   {RoomForFriends}");
         card.AddToClassList("recruitment");
         var staff = Box("actions");
-        staff.Add(Text("担当者", "section-title"));
+        staff.Add(Text("だれに頼む？", "section-title"));
         for (int i = 0; i < Game.Employees.Count; ++i)
         {
             int index = i;
@@ -24,20 +26,20 @@ public sealed partial class HamwareUI
                 () => { _selected = index; ShowRecruitment(); }, index == _selected ? "primary" : "quiet"));
         }
         card.Add(staff);
-        card.Add(Text($"面談は合計{RecruitmentCandidate.InterviewHours}h。週や担当者を分けられます。面談を終えた翌週以降に採用を決めると、その次の週から働けます。", "muted"));
+        card.Add(Text($"おはなしは合計{RecruitmentCandidate.InterviewHours}h。何週かに分けても、みんなで分けてもOK！ 終わった翌週から誘えて、誘った次の週になかまになるよ。", "muted"));
         var scroll = new ScrollView();
         var row = Box("candidate-row");
         int variant = 2;
         foreach (var c in Game.Candidates) row.Add(CandidateCard(c, variant++));
         scroll.Add(row);
         card.Add(scroll);
-        var status = Text(message.Length == 0 ? "肩書きは得意分野の目安です。加入後はどの仕事も担当できます。" : message,
+        var status = Text(message.Length == 0 ? "肩書きは得意なことのヒント。なかまになったら、どのおしごとも頼めるよ。" : message,
             failed ? "warning" : "growth-note");
         status.name = "recruit-status";
         card.Add(status);
-        card.Add(ActionButton("計画に戻る", "close-recruit", () =>
+        card.Add(ActionButton("予定に戻る", "close-recruit", () =>
         {
-            _message = $"採用枠は残り{Game.RemainingHireSlots}人。週の確定までは面談と採用を変更できます。";
+            _message = "週を進めるまでは、おはなしもお誘いも変更できるよ。";
             Render();
         }, "quiet"));
     }
@@ -63,26 +65,26 @@ public sealed partial class HamwareUI
         }
         var owner = Game.HiringOwner(c.Id);
         if (c.Joined)
-            panel.Add(Text("加入済み", "growth-note"));
+            panel.Add(Text("もうなかまだよ", "growth-note"));
         else if (owner != null)
         {
-            panel.Add(Text($"Week {Game.CurrentWeek + 1} に加入予定", "growth-note"));
-            panel.Add(Text($"手続き   {owner.Name}  {RecruitmentCandidate.HiringHours}h", "small"));
-            panel.Add(ActionButton("採用を取り消す", "cancel-hire-" + c.Id, () =>
+            panel.Add(Text($"第{Game.CurrentWeek + 1}週からなかま入り！", "growth-note"));
+            panel.Add(Text($"お迎えの準備{owner.Name}  {RecruitmentCandidate.HiringHours}h", "small"));
+            panel.Add(ActionButton("お誘いを取り消す", "cancel-hire-" + c.Id, () =>
             {
                 bool ok = Session.TryCancelHire(c.Id, out var reason);
-                ShowRecruitment(ok ? $"{c.Name} の採用予定を取り消しました。" : reason, !ok);
+                ShowRecruitment(ok ? $"{c.Name}へのお誘いを取り消したよ。" : reason, !ok);
             }));
         }
         else if (Game.RemainingHireSlots == 0)
-            panel.Add(Text("採用枠が残っていません。", "warning"));
+            panel.Add(Text("今はもう満員だよ。", "warning"));
         else if (c.Interviewed)
         {
-            panel.Add(Text($"面談完了   ／   週{RecruitmentCandidate.WeeklyHours}h勤務", "growth-note"));
-            var hire = ActionButton($"採用を決める  {RecruitmentCandidate.HiringHours}h", "hire-" + c.Id, () =>
+            panel.Add(Text($"おはなし済み   ／   週{RecruitmentCandidate.WeeklyHours}h働けるよ", "growth-note"));
+            var hire = ActionButton($"なかまに誘う   {RecruitmentCandidate.HiringHours}h", "hire-" + c.Id, () =>
             {
                 bool ok = Session.TryHire(employee, c.Id, out var reason);
-                ShowRecruitment(ok ? $"{c.Name} が翌週から加入します。" : reason, !ok);
+                ShowRecruitment(ok ? $"{c.Name}が来週からなかまになるよ！" : reason, !ok);
             }, "primary");
             bool enabled = Game.CanHire(employee, c.Id, out var blocker);
             hire.SetEnabled(enabled);
@@ -94,28 +96,30 @@ public sealed partial class HamwareUI
             int planned = Game.PlannedInterviewHours(c.Id);
             int current = Game.PlannedInterviewHours(c.Id, employee);
             int remaining = RecruitmentCandidate.InterviewHours - c.InterviewedHours - planned;
-            panel.Add(Text($"面談済み {c.InterviewedHours}h   ＋   今週 {planned}h", "growth-note"));
+            panel.Add(Text($"おはなし {c.InterviewedHours}h   ＋   今週 {planned}h", "growth-note"));
             var assignments = Game.Employees.Where(e => Game.PlannedInterviewHours(c.Id, e) > 0)
                 .Select(e => $"{e.Name} {Game.PlannedInterviewHours(c.Id, e)}h");
-            panel.Add(Text(planned > 0 ? string.Join(" ／ ", assignments) : "今週の担当者は未設定です。", "small"));
+            panel.Add(Text(planned > 0 ? string.Join(" ／ ", assignments) : "今週はまだ予定がないよ。", "small"));
             var edit = Box("task-edit");
             var input = new IntegerField { name = "interview-hours-" + c.Id,
                 value = current > 0 ? current : System.Math.Min(remaining, employee.AvailableHours) };
             input.AddToClassList("hours-input");
-            input.tooltip = $"{employee.Name} の今週の合計面談時間。0で取消";
+            input.tooltip = $"{employee.Name}が今週おはなしする時間。0で取り消せるよ。";
             edit.Add(input);
             edit.Add(Text("h", "unit"));
-            var interview = ActionButton("面談を設定", "interview-" + c.Id, () =>
+            var interview = ActionButton("おはなしする", "interview-" + c.Id, () =>
             {
                 bool ok = Session.TrySetInterviewHours(employee, c.Id, input.value, out var reason);
-                ShowRecruitment(ok ? $"{employee.Name} の {c.Name} との面談を {input.value}h に設定しました。" : reason, !ok);
+                string message = input.value == 0 ? $"{employee.Name}と{c.Name}のおはなしを取り消したよ。"
+                    : $"{employee.Name}と{c.Name}のおはなしを {input.value}h にしたよ。";
+                ShowRecruitment(ok ? message : reason, !ok);
             });
             interview.SetEnabled(current > 0 || (remaining > 0 && employee.AvailableHours > 0));
             edit.Add(interview);
             panel.Add(edit);
             if (remaining > 0 && current == 0 && employee.AvailableHours == 0)
-                panel.Add(Text("担当者の残り時間がありません。", "warning"));
-            else panel.Add(Text(remaining == 0 ? "今週の確定で面談完了です。" : $"あと {remaining}h 必要です。0hで取消。", "small"));
+                panel.Add(Text("今週の空き時間がないよ。", "warning"));
+            else panel.Add(Text(remaining == 0 ? "来週から誘えるよ！" : $"あと {remaining}h。0hで取り消せるよ。", "small"));
         }
         return panel;
     }
@@ -124,13 +128,13 @@ public sealed partial class HamwareUI
     {
         var work = report.Tasks.Where(t => t.Purpose == TaskPurpose.Interview || t.Purpose == TaskPurpose.Hiring).ToList();
         if (work.Count == 0) return;
-        scroll.Add(Text("採用活動", "section-title"));
+        scroll.Add(Text("なかま探し", "section-title"));
         foreach (var task in work)
         {
             string detail = task.Purpose == TaskPurpose.Hiring
-                ? $"Week {report.Week + 1} から加入（週{RecruitmentCandidate.WeeklyHours}h）"
-                : $"累計 {task.ProgressAfter:0}/{task.RequiredProgress}h" + (task.CompletedThisWeek ? "   面談完了" : "");
-            var line = Text($"{task.Name}   ／   {detail}", "report-line");
+                ? $"第{report.Week + 1}週からなかま入り（週{RecruitmentCandidate.WeeklyHours}h）"
+                : $"累計 {task.ProgressAfter:0}/{task.RequiredProgress}h" + (task.CompletedThisWeek ? "   おはなし完了" : "");
+            var line = Text($"{PrototypePresentation.WorkName(task.Name)}   ／   {detail}", "report-line");
             line.name = "recruit-result-" + task.SourceId;
             scroll.Add(line);
             scroll.Add(Text(string.Join(" ／ ", task.Contributions.Select(c => $"{c.EmployeeName} {c.WorkedHours}h")), "small"));

@@ -79,7 +79,7 @@ public sealed class MilestoneAlbum
     {
         new("launch", "はじめの一歩", "初めて機能を公開する", (w, _) =>
             w.Releases.Count > 0 ? Publications(w) + " を公開" : null),
-        new("growth", "ひと皮むけた", "社員がスキルを習得・レベルアップする", (w, _) =>
+        new("growth", "ひと皮むけた", "なかまがスキルを覚えるか、レベルアップする", (w, _) =>
             string.Join("、", w.Employees.SelectMany(e => e.Growth.Where(g => g.LeveledUp)
                 .Select(g => $"{e.Name}  {g.Type} Lv{g.LevelAfter}")))),
         new("incident", "鳴りやまないアラート", "初めて本番障害を経験する", (w, _) =>
@@ -92,9 +92,9 @@ public sealed class MilestoneAlbum
         new("debt", "未来の自分におまかせ", "技術的負債が100に達する（引き継ぎ案件）", (w, _) =>
             w.Product.TechnicalDebtAfter >= 100m
                 ? FormattableString.Invariant($"技術的負債  {w.Product.TechnicalDebtBefore:0.##} → {w.Product.TechnicalDebtAfter:0.##}") : null),
-        new("welcome", "ようこそ、開発室へ", "初めて仲間を採用する", (w, _) =>
+        new("welcome", "ようこそ、開発室へ", "初めて新しいなかまを迎える", (w, _) =>
             w.Hires.Any() ? string.Join("、", w.Hires.Select(t => t.Name)) + " が完了" : null),
-        new("team", "満員御礼", "開発室に4人以上の仲間が揃う", (w, _) =>
+        new("team", "満員御礼", "開発室になかまが4人以上そろう", (w, _) =>
         {
             int count = w.Employees.Count + w.Hires.Count();
             return count >= 2 + GameSimulation.HiringCapacity ? $"第{w.Week + 1}週から {count}人で開発" : null;
