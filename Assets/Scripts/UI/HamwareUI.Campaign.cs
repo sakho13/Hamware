@@ -27,15 +27,19 @@ public sealed partial class HamwareUI
         foreach (var definition in ProductCatalog.All)
         {
             bool business = definition.IsBusiness;
+            bool inherited = definition.Id == ProductCatalog.InheritedId;
             var card = Box("choice-card");
+            if (inherited) card.AddToClassList("inherited");
             var heading = Box("choice-heading");
-            heading.Add(Hamster(0, business ? 1 : 0));
+            heading.Add(Hamster(0, inherited ? 2 : business ? 1 : 0));
             var name = Box("employee-info");
-            name.Add(Text(business ? "ToB   ／   法人向け" : "ToC   ／   個人向け", "muted"));
+            name.Add(Text(inherited ? "挑戦   ／   負債 " + definition.InitialDebt : business ? "ToB   ／   法人向け" : "ToC   ／   個人向け", "muted"));
             name.Add(Text(definition.Name, "employee-name"));
             heading.Add(name);
             card.Add(heading);
-            card.Add(Text(business
+            card.Add(Text(inherited
+                ? "負債の多い家計簿アプリ。設計を直すか、機能を先に作るかを選びます。"
+                : business
                 ? "CSV取込、権限管理、監査ログを整備。各社からの具体的な要望に応えます。"
                 : "日々の入力を手軽にして、家計の変化をグラフで表示。利用者が増えると質問も増えます。", "choice-copy"));
             card.Add(ActionButton("このサービスで始める →", "start-" + definition.Id,

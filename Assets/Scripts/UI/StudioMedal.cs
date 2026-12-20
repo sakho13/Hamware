@@ -43,7 +43,7 @@ internal sealed class StudioMedal : VisualElement
         {
             "launch" => 0x206859, "growth" => 0x51804b, "incident" => 0xbf4a35,
             "recovery" => 0x347b94, "deadline" => 0x545b94, "debt" => 0x994a39,
-            "welcome" => 0xad5a2e, _ => 0x74568b
+            "welcome" => 0xad5a2e, "trio" => 0x236d8c, "nap" => 0x51458e, _ => 0x74568b
         };
         if (!award.Earned) enamel = 0xd4d4c7;
         int mark = award.Earned ? 0xfff3cc : 0x777e73;
@@ -85,6 +85,18 @@ internal sealed class StudioMedal : VisualElement
                 Circle(enamel, 34, 35, 2.5f);
                 Circle(enamel, 46, 35, 2.5f);
                 Shape(enamel, 37,40, 43,40, 40,43);
+                break;
+            case "trio":
+                void Star(float x, float y) => Shape(mark, x,y-9, x+3,y-3, x+9,y-2, x+5,y+2,
+                    x+6,y+8, x,y+5, x-6,y+8, x-5,y+2, x-9,y-2, x-3,y-3);
+                Star(40, 21);
+                Star(29, 39);
+                Star(51, 39);
+                break;
+            case "nap":
+                Circle(mark, 39, 34, 17);
+                Circle(enamel, 46, 27, 15);
+                Shape(mark, 50,18, 52,24, 58,26, 52,28, 50,34, 48,28, 42,26, 48,24);
                 break;
             case "team":
                 for (int i = 0; i < 4; i++) Circle(mark, 32 + 16 * (i % 2), 25 + 16 * (i / 2), 6.6f);

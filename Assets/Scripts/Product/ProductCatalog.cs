@@ -39,10 +39,13 @@ public sealed class ProductDefinition
 /// <summary>セーブで使う定義IDと構築手順。各タスクは前提より後に登録する。</summary>
 public static class ProductCatalog
 {
+    public const string InheritedId = "inherited";
+
     public static IReadOnlyList<ProductDefinition> All { get; } = Array.AsReadOnly(new[]
     {
         new ProductDefinition("household", "家計簿アプリ", false, 10m, 70m, BuildHousehold),
-        new ProductDefinition("business", "業務サービス", true, 15m, 75m, BuildBusiness)
+        new ProductDefinition("business", "業務サービス", true, 15m, 75m, BuildBusiness),
+        new ProductDefinition(InheritedId, "引き継ぎ案件", false, 92m, 70m, BuildHousehold)
     });
 
     /// <summary>すべての初期化に成功したゲームだけを返す。未知のIDは代替シナリオに変換しない。</summary>

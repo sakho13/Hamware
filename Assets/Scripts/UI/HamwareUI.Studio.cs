@@ -240,45 +240,6 @@ public sealed partial class HamwareUI
         modal.Add(ActionButton("戻る", "close-modal", CloseModal, "quiet"));
     }
 
-    private void ShowMilestones()
-    {
-        var all = StudioMilestone.From(Game);
-        int count = all.Count(m => m.Earned);
-        var card = Modal($"開発のあしあと     {count} / {all.Count}");
-        card.AddToClassList("awards");
-        var progress = Box("album-progress");
-        foreach (var m in all)
-            progress.Add(Box(m.Earned ? "earned-segment" : "locked-segment"));
-        card.Add(progress);
-        var list = new ScrollView { name = "album" };
-        list.style.flexShrink = 1;
-        VisualElement row = null;
-        for (int i = 0; i < all.Count; i++)
-        {
-            if (i % 2 == 0)
-            {
-                row = Box("award-row");
-                list.Add(row);
-            }
-            var m = all[i];
-            var entry = Box("award");
-            entry.name = "award-" + m.Id;
-            if (m.Earned) entry.AddToClassList("earned");
-            entry.Add(new StudioMedal(m));
-            var copy = Box("award-body");
-            var top = Box("award-header");
-            top.Add(Text(m.Name, "award-title"));
-            top.Add(Text(m.Earned ? $"第{m.Week}週" : "未達成", "award-date"));
-            copy.Add(top);
-            copy.Add(Text(m.Goal, "award-goal"));
-            if (m.Earned) copy.Add(Text(m.Evidence, "award-evidence"));
-            entry.Add(copy);
-            row.Add(entry);
-        }
-        card.Add(list);
-        card.Add(ActionButton("戻る", "close-modal", CloseModal, "primary"));
-    }
-
     private void DrawHighlights(ScrollView view, WeekResult report, bool firstView)
     {
         var tile = Box("recap");
@@ -296,18 +257,22 @@ public sealed partial class HamwareUI
                 tile.Add(Text($"{e.Name}   {growth.Type} が Lv{growth.LevelAfter} に成長！", "recap-copy"));
         if (report.Incidents.Started) tile.Add(Text("本番障害   " + report.Incidents.Source + "   次週に復旧できます。", "warning"));
         if (report.Incidents.Recovered) tile.Add(Text("復旧完了！   " + report.Incidents.Source, "recap-copy"));
-        var hires = StudioMilestone.Hires(report).ToList();
+        var hires = report.Hires.ToList();
         if (hires.Count > 0)
         {
             var names = hires.Select(h => Game.Candidates.Single(c => c.Id == h.SourceId).Name);
             tile.Add(Text($"第{report.Week + 1}週から{string.Join("・", names)}が加入！  開発室が{report.Employees.Count + hires.Count}席に拡張", "recap-copy"));
         }
-        foreach (var m in StudioMilestone.From(Game).Where(m => m.Week == report.Week))
+        bool notify = firstView && Game.Milestones.LastNotificationWeek == report.Week;
+        foreach (var m in Game.Milestones.Entries.Where(m => m.Week == report.Week))
         {
             var stamp = Box("award-stamp");
-            stamp.name = (firstView ? "unlock-" : "record-") + m.Id;
+            stamp.name = (notify ? "unlock-" : "record-") + m.Id;
             stamp.Add(new StudioMedal(m));
-            stamp.Add(Text((firstView ? "実績達成！   " : "この週の実績   ") + m.Name, "stamp"));
+            var detail = Box("award-body");
+            detail.Add(Text((notify ? "実績達成！   " : "この週の実績   ") + m.Name, "stamp"));
+            detail.Add(Text(m.Evidence, "stamp-evidence"));
+            stamp.Add(detail);
             tile.Add(stamp);
         }
         view.Add(tile);
