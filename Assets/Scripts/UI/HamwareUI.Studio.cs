@@ -151,14 +151,22 @@ public sealed partial class HamwareUI
             if (activity.Repairing) btn.AddToClassList("repairing");
             var jobs = activity.Jobs;
             btn.Add(Text(e.Name + "   残 " + e.AvailableHours + "h", "staff-name"));
-            btn.Add(Text(activity.Label + (activity.Tired ? "  ねむい" : "") + $"  つかれ {N(e.Fatigue)}", "staff-state"));
+            var plan = e.Schedule;
+            var status = plan.LeaveHours == plan.RegularHours ? "休暇中" : activity.Label;
+            btn.Add(Text($"{status}  つかれ {N(e.Fatigue)}", "staff-state"));
+            string timing = plan.LeaveHours > 0 ? $"通常{e.RegularWorkedHours}h　休暇{plan.LeaveHours}h"
+                : plan.OvertimeLimit > 0 ? $"通常{e.RegularWorkedHours}h　残業{e.OvertimeHours}/{plan.OvertimeLimit}h"
+                : $"通常 {e.RegularWorkedHours}/{plan.RegularHours}h";
+            var time = Text(timing, "staff-hours");
+            if (!plan.IsStandard) time.AddToClassList(plan.LeaveHours > 0 ? "on-leave" : "on-extra");
+            btn.Add(time);
             var track = Box("capacity");
             track.style.width = Length.Percent(88);
             var fill = Box("capacity-fill");
-            fill.style.width = Length.Percent(100f * e.AvailableHours / e.WeeklyAvailableHours);
+            fill.style.width = Length.Percent(plan.Capacity == 0 ? 0f : 100f * e.AvailableHours / plan.Capacity);
             track.Add(fill);
             btn.Add(track);
-            btn.tooltip = jobs.Count > 0 ? string.Join("\n", jobs.Select(a => $"{PrototypePresentation.WorkName(a.TaskName)}  {a.Hours}h")) : "あいた時間はおやすみだよ";
+            btn.tooltip = plan.Capacity == 0 ? "今週は休暇だよ" : jobs.Count > 0 ? string.Join("\n", jobs.Select(a => $"{PrototypePresentation.WorkName(a.TaskName)}  {a.Hours}h")) : "あいた時間はおやすみだよ";
             row.Add(btn);
         }
         left.Add(row);
@@ -180,11 +188,15 @@ public sealed partial class HamwareUI
         var list = new ScrollView();
         list.style.flexShrink = 1;
         list.Add(Text($"つかれ {N(e.Fatigue)}   ／   " + PrototypePresentation.FatigueMessage(e.Fatigue), "section-title"));
-        list.Add(Text(PrototypePresentation.RestHint(e.WeeklyAvailableHours), "tip"));
+        list.Add(Text(e.Schedule.LeaveHours > 0
+            ? $"今週は休暇が{e.Schedule.LeaveHours}h。おしごとの時間が同じなら、休暇を入れたほうがつかれがよく取れるよ。"
+            : PrototypePresentation.RestHint(e.WeeklyAvailableHours), "tip"));
         list.Add(Text("今週のおしごと", "section-title"));
         foreach (var a in Game.GetAllocations().Where(a => a.EmployeeId == e.Id))
             list.Add(Text($"{PrototypePresentation.WorkName(a.TaskName)}    {a.Hours}h"));
-        list.Add(Text($"おやすみ     {e.AvailableHours}h", "small"));
+        list.Add(Text($"おやすみ {RestHours(e)}h", "small"));
+        list.Add(Text(Breakdown(e.RegularWorkedHours, e.OvertimeHours, e.Schedule.LeaveHours), "time-detail"));
+        list.Add(Text($"来週のつかれ　{N(e.Fatigue)} → {FatiguePreview(e, e.Schedule, e.AssignedHours)}", "small"));
         list.Add(Text("基本スキル", "section-title"));
         list.Add(Text(PrototypePresentation.SkillSummary(e), "skills"));
         var last = Game.LastWeekResult?.Employees.FirstOrDefault(x => x.EmployeeId == e.Id);

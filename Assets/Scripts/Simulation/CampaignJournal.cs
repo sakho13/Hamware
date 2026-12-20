@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v9の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v10の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 9;
+    private const int Version = 10;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -45,6 +45,7 @@ internal static class CampaignJournal
         => Replay(data, null, out reportOpen).Game;
 
     private static bool NoPlanningActions(GameSimulation game) =>
+        game.Employees.All(e => e.Schedule.IsStandard) &&
         game.CurrentAi == AiPlan.Off && game.AllocatedHours == 0 && SalesChoices(game, game.CurrentWeek) == 0 &&
         game.Change?.PostponedWeek != game.CurrentWeek &&
         game.Change?.ReducedWeek != game.CurrentWeek &&
@@ -169,6 +170,10 @@ internal static class CampaignJournal
         }
 
         if (!hadContract) ApplyAmendments(game, sales);
+        // その週の在籍順に復元する。加入予定の社員は翌週から読み込む。
+        if (version >= 10)
+            foreach (var employee in game.Employees)
+                Require(game.TrySetSchedule(employee, input.ReadByte(), input.ReadByte(), out _));
         var work = version >= 3 ? game.AllWork : game.Tasks;
         int assignments = ReadCount(input, game.TotalWeeklyHours);
         for (int i = 0; i < assignments; ++i)
@@ -229,13 +234,18 @@ internal static class CampaignJournal
 
             if (week == game.CurrentWeek)
             {
+                if (version >= 10)
+                    foreach (var employee in game.Employees) WriteSchedule(output, employee.Schedule);
                 var plan = game.GetAllocations();
                 output.Write(plan.Count);
                 foreach (var a in plan) WriteAllocation(output, a.EmployeeId, a.TaskId, a.Hours);
             }
             else
             {
-                var tasks = game.History[week - 1].Tasks;
+                var report = game.History[week - 1];
+                if (version >= 10)
+                    foreach (var employee in report.Employees) WriteSchedule(output, employee.Schedule);
+                var tasks = report.Tasks;
                 output.Write(tasks.Sum(t => t.Contributions.Count));
                 foreach (var task in tasks)
                     foreach (var c in task.Contributions)
@@ -246,6 +256,12 @@ internal static class CampaignJournal
         WriteCheckpoint(output, game, version);
         output.Flush();
         return stream.ToArray();
+    }
+
+    private static void WriteSchedule(BinaryWriter output, WeeklySchedule schedule)
+    {
+        output.Write(checked((byte)schedule.OvertimeLimit));
+        output.Write(checked((byte)schedule.LeaveHours));
     }
 
     private static void WriteAllocation(BinaryWriter output, Guid employee, Guid task, int hours)
@@ -267,6 +283,7 @@ internal static class CampaignJournal
             output.Write(e.Id.ToByteArray());
             output.Write(e.Name);
             output.Write(e.WeeklyAvailableHours);
+            if (version >= 10) WriteSchedule(output, e.Schedule);
             output.Write(e.AvailableHours);
             output.Write(e.Fatigue);
             output.Write(e.Skills.Count);

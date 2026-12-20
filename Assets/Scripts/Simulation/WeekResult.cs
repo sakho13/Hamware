@@ -62,16 +62,20 @@ public sealed class EmployeeWeekResult
     public Guid EmployeeId { get; }
     public string Name { get; }
     public int WorkedHours { get; }
+    public WeeklySchedule Schedule { get; }
+    public int OvertimeHours => Schedule.OvertimeWorked(WorkedHours);
+    public int RegularWorkedHours => WorkedHours - OvertimeHours;
     public decimal FatigueBefore { get; }
     public decimal FatigueAfter { get; }
     public IReadOnlyList<SkillGrowth> Growth { get; }
     public IReadOnlyList<TechnologyPractice> Practice { get; }
 
-    internal EmployeeWeekResult(Guid employeeId, string name, int workedHours, decimal fatigueBefore,
+    internal EmployeeWeekResult(Guid employeeId, string name, WeeklySchedule schedule, int workedHours, decimal fatigueBefore,
         decimal fatigueAfter, IReadOnlyList<SkillGrowth> growth, IReadOnlyList<TechnologyPractice> practice)
     {
         EmployeeId = employeeId;
         Name = name;
+        Schedule = schedule;
         WorkedHours = workedHours;
         FatigueBefore = fatigueBefore;
         FatigueAfter = fatigueAfter;

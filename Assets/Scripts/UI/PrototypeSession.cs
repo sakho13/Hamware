@@ -50,6 +50,12 @@ public sealed class PrototypeSession
         return Simulation.TryAddImprovement(type, out reason);
     }
 
+    public bool TrySetSchedule(Employee employee, int overtime, int leave, out string reason)
+    {
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
+        return Simulation.TrySetSchedule(employee, overtime, leave, out reason);
+    }
+
     public bool TrySetHours(Employee employee, DevelopmentTask task, int hours, out PlanningFailure failure)
     {
         if (IsShowingReport)

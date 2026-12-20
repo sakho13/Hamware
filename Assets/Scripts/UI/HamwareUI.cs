@@ -112,7 +112,12 @@ public sealed partial class HamwareUI : MonoBehaviour
         var backlog = Box("backlog");
         var title = Text($"{Game.Employees[_selected].Name}のおしごとを決めよう", "section-title");
         title.name = "allocation-title";
-        backlog.Add(title);
+        var header = Box("schedule-header");
+        header.Add(title);
+        var selected = Game.Employees[_selected];
+        header.Add(ActionButton(selected.Schedule.IsStandard ? "残業・休暇" : ScheduleLabel(selected.Schedule) + "  ›",
+            "schedule", ShowSchedule, "schedule-open"));
+        backlog.Add(header);
         if (Game.Process.IsFree) backlog.Add(Text("時間を選んで、どれくらい進むか見てみよう。「決定」で予定に入るよ。", "muted"));
         var improvements = Box("actions");
         improvements.Add(ActionButton("＋ テストを追加", "add-testing", () => AddWork(TaskType.Testing)));
@@ -297,13 +302,17 @@ public sealed partial class HamwareUI : MonoBehaviour
     {
         if (Session.IsShowingReport) return;
         var card = Modal($"第{Game.CurrentWeek}週はこの予定でいい？");
-        card.Add(Text($"おしごと {Game.AllocatedHours}h　／　おやすみ {Game.AvailableHours}h\nあいた時間はみんなのおやすみ。週を進めると、今週の予定は変更できないよ。", "modal-copy"));
-        if (Game.CanReview) card.Add(Text(AiSummary(Game.PreviewAi()), "modal-copy"));
+        var details = new ScrollView();
+        details.style.flexShrink = 1;
+        card.Add(details);
+        details.Add(Text($"おしごと {Game.AllocatedHours}h　／　おやすみ {Game.Employees.Sum(RestHours)}h\nあいた時間はみんなのおやすみ。週を進めると、今週の予定は変更できないよ。", "modal-copy"));
+        AddScheduleSummary(details);
+        if (Game.CanReview) details.Add(Text(AiSummary(Game.PreviewAi()), "modal-copy"));
         var contract = Game.Contract;
         if (contract != null && contract.ReleasedWeek == 0 && Game.CurrentWeek >= contract.DueWeek)
-            card.Add(Text($"{contract.Client} の納期はW{contract.DueWeek}です。未公開のまま進めると契約先の満足度が10下がります。", "warning"));
+            details.Add(Text($"{contract.Client} の納期はW{contract.DueWeek}です。未公開のまま進めると契約先の満足度が10下がります。", "warning"));
         foreach (var candidate in Game.Candidates.Where(c => Game.HiringOwner(c.Id) != null))
-            card.Add(Text($"{candidate.Name}が来週からなかまになるよ！", "growth-note"));
+            details.Add(Text($"{candidate.Name}が来週からなかまになるよ！", "growth-note"));
         card.Add(ActionButton("この予定で1週間進める", "confirm-week", () =>
         {
             try
@@ -337,6 +346,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         DrawHighlights(scroll, report, continueRequired && _celebrate);
         _celebrate = false;
         scroll.Add(Text($"おしごと時間 {report.WorkedHours}h    →    進んだ量 {N(report.AppliedProgress)}h相当", "report-summary"));
+        AddScheduleReport(scroll, report);
         if (continueRequired) scroll.Add(Text(_message, "small"));
         DrawProcessReport(scroll, report);
         DrawAiReport(scroll, report);
@@ -354,6 +364,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         foreach (var employee in report.Employees)
         {
             scroll.Add(Text($"{employee.Name}  ·  おしごと {employee.WorkedHours}h  ·  つかれ {N(employee.FatigueBefore)} → {N(employee.FatigueAfter)}", "report-line"));
+            scroll.Add(Text(Breakdown(employee.RegularWorkedHours, employee.OvertimeHours, employee.Schedule.LeaveHours), "small"));
             foreach (var gain in employee.Growth)
             {
                 scroll.Add(Text(PrototypePresentation.GrowthLine(gain), "growth-note"));

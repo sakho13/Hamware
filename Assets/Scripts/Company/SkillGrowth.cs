@@ -78,7 +78,7 @@ public sealed class SkillGrowth
                 }
             }
         }
-        if (total != employee.WeeklyAvailableHours - employee.AvailableHours)
+        if (total != employee.AssignedHours)
             throw new InvalidOperationException("社員の勤務時間と実務経験の元になる工数が一致しません。");
         return bySkill.OrderBy(pair => pair.Key).Select(pair =>
         {

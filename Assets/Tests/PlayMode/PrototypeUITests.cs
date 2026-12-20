@@ -346,6 +346,16 @@ public class PrototypeUITests
         yield return Capture("office-5.png", 1280, 720);
         Assert.AreEqual(1, Game.Releases.Count);
         Assert.AreEqual(0, Game.RemainingHireSlots);
+        for (int i = 0; i < 5; i++)
+        {
+            Click("hamster-" + i);
+            Click("schedule");
+            Click(i % 2 == 0 ? "schedule-Overtime" : "schedule-Leave");
+            Click("apply-schedule");
+        }
+        yield return Capture("hours-five.png", 1280, 720);
+        Click("advance");
+        yield return Capture("hours-five-confirm.png", 1280, 720);
     }
 
     [UnityTest]
@@ -920,6 +930,88 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator WeeklySchedule_PreviewLimitConflictAndRestoreReport()
+    {
+        var e = Game.Employees[0];
+        Allocate(e, Game.Tasks[0], 40);
+        Click("schedule");
+        Click("schedule-Overtime");
+        Click("schedule-minus");
+        StringAssert.Contains("40 / 47h", _ui.Root.Q<Label>("schedule-budget").text);
+        Click("schedule-plus");
+        StringAssert.Contains("48h働くと 26", _ui.Root.Q<Label>("schedule-fatigue").text);
+        Assert.AreEqual(0, e.AvailableHours);
+        yield return Capture("hours-overtime.png", 1280, 720);
+        Click("apply-schedule");
+        Assert.AreEqual(8, e.AvailableHours);
+        Allocate(e, Game.Tasks[0], 48);
+        Click("schedule");
+        Click("schedule-Regular");
+        StringAssert.Contains("8h減らして", _ui.Root.Q<Label>("schedule-warning").text);
+        Assert.IsFalse(_ui.Root.Q<Button>("apply-schedule").enabledSelf);
+        yield return Capture("hours-conflict.png", 1280, 720);
+        Click("cancel-schedule");
+        Assert.AreEqual(8, e.OvertimeHours);
+        Click("employee-" + Game.Employees[1].Id);
+        Click("schedule");
+        Click("schedule-Leave");
+        Click("schedule-max");
+        Click("apply-schedule");
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(0, Game.AvailableHours);
+        Assert.AreEqual(40, Game.Employees[1].Schedule.LeaveHours);
+        Assert.AreEqual(8, Game.Employees[0].OvertimeHours);
+        Click("employee-" + Game.Employees[0].Id);
+        yield return Capture("hours-team.png", 1280, 720);
+        Click("advance");
+        yield return Capture("hours-confirm.png", 1280, 720);
+        Click("confirm-week");
+        Assert.IsFalse(_ui.Session.TrySetSchedule(Game.Employees[0], 0, 8, out _));
+        Assert.IsTrue(_ui.Root.Q("schedule-report").Query<Label>().ToList()
+            .Any(l => l.text.Contains("残業 8h") && l.text.Contains("つかれ 0 → 26")));
+        yield return Capture("hours-report.png", 1280, 720);
+        Click("continue");
+        Click("load-auto");
+        Click("confirm-load");
+        Assert.IsTrue(_ui.Root.Q("schedule-report").Query<Label>().ToList().Any(l => l.text.Contains("休暇 40h")));
+        Click("continue");
+        Assert.AreEqual(26m, Game.Employees[0].Fatigue);
+        Assert.IsTrue(Game.Employees.All(x => x.Schedule.IsStandard && x.AvailableHours == 40));
+    }
+
+    [UnityTest]
+    public IEnumerator WeeklySchedule_LeaveRecoveryMatchesPreview()
+    {
+        var e = Game.Employees[0];
+        Allocate(e, Game.Tasks[0], 40);
+        AdvanceAndContinue();
+        Allocate(e, Game.Tasks[1], 28);
+        Click("schedule");
+        StringAssert.Contains("10 → 8", _ui.Root.Q<Label>("schedule-fatigue").text);
+        Click("schedule-Leave");
+        var hours = _ui.Root.Q<IntegerField>("schedule-hours");
+        hours.value = 16;
+        StringAssert.Contains("4h減らして", _ui.Root.Q<Label>("schedule-warning").text);
+        Assert.IsFalse(_ui.Root.Q<Button>("apply-schedule").enabledSelf);
+        hours.value = 8;
+        StringAssert.Contains("10 → 4", _ui.Root.Q<Label>("schedule-fatigue").text);
+        StringAssert.Contains("28 / 32h", _ui.Root.Q<Label>("schedule-budget").text);
+        yield return Capture("hours-leave.png", 1280, 720);
+        Click("apply-schedule");
+        Assert.AreEqual(4, e.AvailableHours);
+        Click("profile");
+        Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text.Contains("今週は休暇が8h")));
+        Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text.Contains("おやすみ 4h")));
+        yield return Capture("hours-profile.png", 1280, 720);
+        Click("close-modal");
+        AdvanceAndContinue();
+        Assert.AreEqual(4m, e.Fatigue);
+        Assert.AreEqual(40, e.AvailableHours);
+    }
+
+    [UnityTest]
     public IEnumerator FriendlyPlanningKeepsTechnicalTermsAndSeparatesTimeFromProgress()
     {
         Assert.AreEqual("今週のおしごと", _ui.Root.Q<Button>("work-tab").text);
@@ -1147,6 +1239,9 @@ public class PrototypeUITests
             foreach (var staff in _ui.Root.Query(className: "staff").ToList())
             {
                 Assert.Greater(staff.worldBound.width, 0);
+                var time = staff.Q(className: "staff-hours");
+                Assert.LessOrEqual(time.worldBound.yMax, staff.Q(className: "capacity").worldBound.yMin,
+                    "予定の内訳は残り時間のバーより上に収める");
                 Assert.LessOrEqual(staff.worldBound.yMax, _ui.Root.worldBound.yMax);
             }
             var footer = _ui.Root.Q(className: "footer");

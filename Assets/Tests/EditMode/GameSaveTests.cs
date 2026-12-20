@@ -357,6 +357,10 @@ public class GameSaveTests
     [TestCase("recruitment")]
     [TestCase("stack")]
     [TestCase("process")]
+    [TestCase("overtime")]
+    [TestCase("leave")]
+    [TestCase("both")]
+    [TestCase("overbooked")]
     [TestCase("employee")]
     [TestCase("duplicate")]
     [TestCase("count")]
@@ -376,9 +380,15 @@ public class GameSaveTests
         // v6は営業の決定ビットを追加。
         // v7はAIプランIDを1バイト追加。
         // v8は変更開始週の直後に開発方式を1バイト追加。
-        int pair = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4 + 4;
+        // v10は割当件数の直前に在籍順の残業枠・休暇を各1バイト追加。
+        int schedule = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4;
+        int pair = schedule + 2 * game.Employees.Count + 4;
         switch (problem)
         {
+            case "overtime": data[schedule] = 9; break;
+            case "leave": data[schedule + 1] = 41; break;
+            case "both": data[schedule] = data[schedule + 1] = 1; break;
+            case "overbooked": data[schedule + 1] = 40; break;
             case "version": data[4]++; break;
             case "process": data[stack + 1 + data[stack] + 4] = 255; break;
             case "stack": data[stack + 1] = 0; break;

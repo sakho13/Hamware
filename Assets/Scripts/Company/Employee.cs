@@ -28,17 +28,24 @@ public class Employee
     /// </summary>
     public string Name { get; }
 
-    /// <summary>
-    /// 1週間に割り当てられる勤務工数の上限(時間)
-    /// </summary>
-    public int WeeklyAvailableHours { get; }
+    /// <summary>通常の週の時間。今週の割当上限は Schedule.Capacity。</summary>
+    public int WeeklyAvailableHours => _standard.RegularHours;
+    private readonly WeeklySchedule _standard;
+    public WeeklySchedule Schedule { get; private set; }
+    public int AssignedHours { get; private set; }
+    public int AvailableHours => Schedule.Capacity - AssignedHours;
+    public int OvertimeHours => Schedule.OvertimeWorked(AssignedHours);
+    public int RegularWorkedHours => AssignedHours - OvertimeHours;
 
-    /// <summary>
-    /// 今週まだ割り当てられていない残り利用可能工数(時間)。
-    /// コンストラクタでWeeklyAvailableHoursへ初期化され、
-    /// 割当時に内部で消費され、週末のCompleteWeekでWeeklyAvailableHoursへ戻る。
-    /// </summary>
-    public int AvailableHours { get; private set; }
+    public bool TryPreviewSchedule(int overtime, int leave, out WeeklySchedule plan, out string reason)
+        => Schedule.TryPlan(overtime, leave, AssignedHours, out plan, out reason);
+
+    internal bool TrySetSchedule(int overtime, int leave, out string reason)
+    {
+        if (!TryPreviewSchedule(overtime, leave, out var plan, out reason)) return false;
+        Schedule = plan;
+        return true;
+    }
 
     /// <summary>
     /// 疲労値(0〜100)。週末に実勤務工数から更新され、翌週の生産性へ影響する。
@@ -83,8 +90,8 @@ public class Employee
         }
 
         Name = name;
-        WeeklyAvailableHours = weeklyAvailableHours;
-        AvailableHours = weeklyAvailableHours;
+        _standard = new WeeklySchedule(weeklyAvailableHours);
+        Schedule = _standard;
         Fatigue = initialFatigue;
 
         if (initialSkills != null)
@@ -108,7 +115,7 @@ public class Employee
             return false;
         }
 
-        AvailableHours -= hours;
+        AssignedHours += hours;
         return true;
     }
 
@@ -117,15 +124,16 @@ public class Employee
     /// </summary>
     internal void ReturnAllocatedHours(int hours)
     {
-        if (hours < 0 || hours > WeeklyAvailableHours - AvailableHours)
+        if (hours < 0 || hours > AssignedHours)
             throw new ArgumentOutOfRangeException(nameof(hours));
-        AvailableHours += hours;
+        AssignedHours -= hours;
     }
 
     /// <summary>社員自身の週末処理の確定時だけ週の工数を復元する。</summary>
     private void ResetWeeklyHours()
     {
-        AvailableHours = WeeklyAvailableHours;
+        AssignedHours = 0;
+        Schedule = _standard;
     }
 
     /// <summary>
@@ -141,10 +149,10 @@ public class Employee
     internal PreparedChange<EmployeeWeekResult> PrepareWeekCompletion(
         IReadOnlyList<TaskWeekResult> work = null)
     {
-        int availableBefore = AvailableHours;
+        var schedule = Schedule;
         decimal fatigueBefore = Fatigue;
-        int workedHours = WeeklyAvailableHours - availableBefore;
-        decimal fatigueAfter = FatigueCalculator.CalculateNextFatigue(fatigueBefore, workedHours, WeeklyAvailableHours);
+        int workedHours = AssignedHours;
+        decimal fatigueAfter = FatigueCalculator.CalculateNextFatigue(fatigueBefore, workedHours, schedule);
         long revision = _skillRevision;
         var growth = work == null ? Array.Empty<SkillGrowth>() : SkillGrowth.Calculate(this, work);
         var practice = work == null ? Array.Empty<TechnologyPractice>() : TechnologyPractice.Calculate(this, work);
@@ -167,9 +175,9 @@ public class Employee
                 else experience.Remove(gain.Type);
             }
         }
-        var result = new EmployeeWeekResult(Id, Name, workedHours, fatigueBefore, fatigueAfter, growth, practice);
+        var result = new EmployeeWeekResult(Id, Name, schedule, workedHours, fatigueBefore, fatigueAfter, growth, practice);
         return new PreparedChange<EmployeeWeekResult>(result,
-            () => AvailableHours == availableBefore && Fatigue == fatigueBefore && _skillRevision == revision,
+            () => Schedule == schedule && AssignedHours == workedHours && Fatigue == fatigueBefore && _skillRevision == revision,
             () =>
             {
                 _skills = skills;

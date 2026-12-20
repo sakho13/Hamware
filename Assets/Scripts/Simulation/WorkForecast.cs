@@ -54,8 +54,8 @@ public partial class GameSimulation
             }
             finish = left;
         }
-        int used = employee.WeeklyAvailableHours - employee.AvailableHours - old + hours;
+        int used = employee.AssignedHours - old + hours;
         return new WorkForecast(Calculate(hours), low, high, finish,
-            FatigueCalculator.CalculateNextFatigue(employee.Fatigue, used, employee.WeeklyAvailableHours));
+            FatigueCalculator.CalculateNextFatigue(employee.Fatigue, used, employee.Schedule));
     }
 }
