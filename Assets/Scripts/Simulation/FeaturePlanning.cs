@@ -111,6 +111,13 @@ public partial class GameSimulation
             reason = "未完了の作業 " + string.Join("、", pending);
             return false;
         }
+        if (!Process.IsFree && !Process.Approved.Contains(featureId))
+        {
+            reason = Process.Method == DevelopmentProcess.Scrum
+                ? "工程待ち　レビューと振り返りを終えてください。"
+                : "工程待ち　実装工程を終えて受入検証を完了してください。";
+            return false;
+        }
         reason = string.Empty;
         return true;
     }

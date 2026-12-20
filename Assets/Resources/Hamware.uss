@@ -245,3 +245,16 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .ai-review .actions Button { padding: 5px 12px; }
 .ai-summary { font-size: 17px; color: #20523f; background-color: #e1f2dd; margin-top: 12px; padding: 12px 18px; border-radius: 12px; -unity-font-style: bold; }
 .ai-summary.ai-caution { color: #904222; background-color: #ffebd2; }
+
+.method-picker { background-color: #faf6e9; border-color: #e4d8bf; border-width: 1px; border-radius: 16px; padding: 10px 15px; margin-bottom: 16px; }
+.method-options { flex-direction: row; }
+.method-options Button { flex-grow: 1; flex-basis: 0; -unity-font-style: bold; }
+.method-options .method-selected { background-color: #245b4d; color: #fff3cc; border-color: #245b4d; }
+.method-note { color: #254e42; font-size: 17px; margin: 8px 4px 0; }
+.method-picker .small { margin: 4px 4px 0; }
+.process-bar { flex-direction: row; flex-shrink: 0; align-items: center; background-color: #245548; padding: 6px 9px; border-width: 0; }
+.process-bar:hover { background-color: #316858; }
+.process-title { font-size: 17px; color: #fff3ce; flex-grow: 1; -unity-font-style: bold; }
+.phase { color: #e5efe6; margin-left: 6px; padding: 4px 7px; font-size: 15px; }
+.phase-current { background-color: #ffdb8a; color: #503e20; border-radius: 7px; -unity-font-style: bold; }
+.process-help { padding: 12px 14px; margin: 8px 0; border-radius: 10px; color: #215241; background-color: #e4f2e1; font-size: 17px; }

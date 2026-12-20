@@ -71,6 +71,7 @@ public static class PrototypePresentation
     {
         switch (task.Purpose)
         {
+            case TaskPurpose.Process: return "工程作業";
             case TaskPurpose.Migration: return "構成移行";
             case TaskPurpose.Monitoring: return "監視導入";
             case TaskPurpose.Recovery: return "本番障害";
@@ -84,6 +85,8 @@ public static class PrototypePresentation
     {
         switch (task.Purpose)
         {
+            case TaskPurpose.Process:
+                return "社員で分担できます。週を確定すると工程に反映されます。";
             case TaskPurpose.Migration:
                 return "完了した翌週から新しい構成で稼働します。公開機能は引き継ぎます。";
             case TaskPurpose.Monitoring:

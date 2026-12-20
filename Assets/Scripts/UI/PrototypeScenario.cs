@@ -5,12 +5,13 @@ public static class PrototypeScenario
 {
     public static GameSimulation Create() => ProductCatalog.Create("household");
 
-    public static bool TryCreate(string id, uint seed, out GameSimulation game, out string error)
+    public static bool TryCreate(string id, uint seed, out GameSimulation game, out string error,
+        DevelopmentProcess process = DevelopmentProcess.Free)
     {
         game = null;
         try
         {
-            game = ProductCatalog.Create(id, seed);
+            game = ProductCatalog.Create(id, seed, process);
             error = "";
             return true;
         }

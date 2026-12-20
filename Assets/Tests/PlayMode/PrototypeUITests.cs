@@ -41,6 +41,86 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Process_ScrumReviewAndPartialMeetingResume()
+    {
+        Click("restart");
+        Click("method-Scrum");
+        Click("confirm-restart");
+        Assert.AreEqual(ProcessPhase.Planning, Game.Process.Phase);
+        var plan = Game.ProcessSteps.Single();
+        var blocked = _ui.Root.Q("row-" + Game.Tasks[0].Id);
+        Assert.IsFalse(blocked.Q<Button>("apply-" + Game.Tasks[0].Id).enabledInHierarchy);
+        Assert.IsTrue(blocked.Query<Label>().ToList().Any(l => l.text.Contains("工程待ち")));
+        Allocate(Game.Employees[0], plan, 2);
+        Click("cancel-" + plan.Id);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        Allocate(Game.Employees[0], plan, 2);
+        Allocate(Game.Employees[1], plan, 2);
+        yield return Capture("scrum-plan.png", 1280, 720);
+        AdvanceAndContinue();
+        Assert.AreEqual(ProcessPhase.Development, Game.Process.Phase);
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        Click("process");
+        Assert.IsNotNull(_ui.Root.Q("focus-review"));
+        yield return Capture("scrum-board.png", 1280, 720);
+        Click("close-process");
+        Assert.IsFalse(Game.CanRelease("entry", out _));
+        Allocate(Game.Employees[0], Game.ProcessSteps.Single(t => t.SourceId == "review"), 4);
+        Allocate(Game.Employees[1], Game.ProcessSteps.Single(t => t.SourceId == "retro"), 1);
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsNotNull(_ui.Root.Q("process-result"));
+        StringAssert.Contains("試作レビュー", Game.LastWeekResult.Feedback);
+        yield return Capture("scrum-feedback.png", 1280, 720);
+        Click("continue");
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        var retro = Game.ProcessSteps.Single(t => !t.IsCompleted);
+        Assert.AreEqual(1, Game.RemainingFixedHours(retro));
+        Allocate(Game.Employees[1], retro, 1);
+        AdvanceAndContinue();
+        Assert.AreEqual(2, Game.Process.Cycle);
+        Click("release-entry");
+        Assert.AreEqual(1, Game.Releases.Count);
+    }
+
+    [UnityTest]
+    public IEnumerator Process_WaterfallVerificationAndLateChange()
+    {
+        Click("restart");
+        Click("method-Waterfall");
+        yield return Capture("process-choice.png", 1280, 720);
+        Click("confirm-restart");
+        Assert.AreEqual(ProcessPhase.Design, Game.Process.Phase);
+        Allocate(Game.Employees[0], Game.ProcessSteps.Single(), 12);
+        AdvanceAndContinue();
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        Assert.AreEqual(ProcessPhase.Verification, Game.Process.Phase);
+        Click("service-tab");
+        Assert.IsFalse(_ui.Root.Q<Button>("release-entry").enabledSelf);
+        Click("work-tab");
+        Allocate(Game.Employees[1], Game.ProcessSteps.Single(), 8);
+        yield return Capture("waterfall-test.png", 1280, 720);
+        AdvanceAndContinue();
+        Click("release-entry");
+        Click("work-tab");
+        Allocate(Game.Employees[0], Game.ProcessSteps.Single(), 12);
+        AdvanceAndContinue();
+        Assert.IsNull(Game.Change);
+        AdvanceAndContinue();
+        Assert.IsTrue(Game.Change.NeedsSurvey);
+        Click("service-tab");
+        Assert.IsFalse(_ui.Root.Q<Button>("change-reduce").enabledSelf);
+        Assert.IsTrue(_ui.Root.Q<Button>("change-postpone").enabledSelf);
+        yield return Capture("waterfall-change.png", 1280, 720);
+        Click("change-postpone");
+        Assert.AreEqual(6, Game.Change.PostponedWeek);
+    }
+
+    [UnityTest]
     public IEnumerator Ai_CompareReviewResumeAndRecover()
     {
         Click("restart");

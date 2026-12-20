@@ -30,13 +30,15 @@ public sealed partial class HamwareUI
         var card = Box("feature");
         card.name = "change-card";
         card.Add(Text(c.Name, "feature-title"));
+        if (c.ArrivalPhase != ProcessPhase.Free) card.Add(Text(ChangeImpact(c), "growth-note"));
         card.Add(Text(DeadlineLine(c, Game.CurrentWeek), Game.CurrentWeek >= c.DueWeek ? "warning" : "growth-note"));
         card.Add(Text(EstimateLine(c), "small"));
         if (!c.Known) card.Add(Text($"要件調査 {N(c.Planned)} / 8h相当で見積が確定します。", "small"));
         if (DecisionLine(c).Length > 0) card.Add(Text(DecisionLine(c), "growth-note"));
         card.Add(Text($"公開便益の見込み  {c.ReleaseBenefit(Game.CurrentWeek)}。延期・遅延の減点は合わせて1。", "small"));
         if (Game.CurrentWeek >= c.DueWeek - 1 && c.Progress < c.ActualHours)
-            card.Add(Text("実装完了の翌週から公開できます。", "warning"));
+            card.Add(Text(Game.Process.IsFree ? "実装完了の翌週から公開できます。" :
+                "実装後にレビューまたは検証を終えてから公開できます。", "warning"));
         void Choice(ChangeDecision decision, string title, string id)
         {
             bool allowed = Game.CanDecideChange(decision, out var reason);
@@ -64,6 +66,7 @@ public sealed partial class HamwareUI
         var c = report.Change;
         if (c == null || (c.ReleasedWeek > 0 && c.ReleasedWeek < report.Week)) return;
         view.Add(Text((c.OfferedWeek > report.Week ? "次週の仕様変更　" : "仕様変更　") + c.Name, "section-title"));
+        if (c.ArrivalPhase != ProcessPhase.Free) view.Add(Text(ChangeImpact(c), "growth-note"));
         view.Add(Text(DeadlineLine(c, report.Week + 1, true) + $"   ／   公開便益 {c.ReleaseBenefit(report.Week + 1)}", "report-line"));
         view.Add(Text(EstimateLine(c) + $"   ／   要件調査 {N(c.Planned)} / 8h相当", "small"));
         if (DecisionLine(c).Length > 0) view.Add(Text(DecisionLine(c), "growth-note"));

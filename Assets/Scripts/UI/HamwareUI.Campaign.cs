@@ -23,6 +23,7 @@ public sealed partial class HamwareUI
         content.Add(Text("2人のチームで毎週の仕事を計画。機能を公開したら、利用者の声や本番障害にも対応しましょう。", "modal-copy"));
         var choices = Box("choices");
         var seed = SeedInput(1);
+        var selected = ProcessSelector(content, DevelopmentProcess.Free);
         foreach (var definition in ProductCatalog.All)
         {
             bool business = definition.IsBusiness;
@@ -38,7 +39,7 @@ public sealed partial class HamwareUI
                 ? "CSV取込、権限管理、監査ログを整備。各社からの具体的な要望に応えます。"
                 : "日々の入力を手軽にして、家計の変化をグラフで表示。利用者が増えると質問も増えます。", "choice-copy"));
             card.Add(ActionButton("このサービスで始める →", "start-" + definition.Id,
-                () => Begin(definition.Id, seed), "primary"));
+                () => Begin(definition.Id, seed, selected()), "primary"));
             choices.Add(card);
         }
         content.Add(choices);
@@ -66,19 +67,20 @@ public sealed partial class HamwareUI
     {
         var card = Modal("新しいゲームを始めますか？");
         card.Add(Text("保存していない変更は失われます。自動保存は次の週の確定時に上書きされます。", "modal-copy"));
+        var selected = ProcessSelector(card, Game.Process.Method);
         var seed = SeedInput(Game.Seed);
         card.Add(seed);
         foreach (var definition in ProductCatalog.All)
         {
             bool current = definition.Id == Game.Definition.Id;
             card.Add(ActionButton(current ? definition.Name + " でやり直す" : definition.Name + " に切り替える",
-                current ? "confirm-restart" : "switch-" + definition.Id, () => Begin(definition.Id, seed),
+                current ? "confirm-restart" : "switch-" + definition.Id, () => Begin(definition.Id, seed, selected()),
                 current ? "primary" : null));
         }
         card.Add(ActionButton("今のゲームを続ける", "close-modal", CloseModal, "quiet"));
     }
 
-    private void Begin(string productId, TextField seed)
+    private void Begin(string productId, TextField seed, DevelopmentProcess method)
     {
         if (!uint.TryParse(seed.value, out var value) || value == 0)
         {
@@ -86,12 +88,12 @@ public sealed partial class HamwareUI
             Render();
             return;
         }
-        if (!Session.TryStart(productId, value, out _message))
+        if (!Session.TryStart(productId, value, out _message, method))
         {
             Render();
             return;
         }
-        EnterGame("社員を選び、仕事に時間を割り当てましょう。残した時間は休養になります。");
+        EnterGame(Game.Process.IsFree ? "社員を選び、仕事に時間を割り当てましょう。残した時間は休養になります。" : NextStep(Game.Process.Phase));
     }
 
     private void EnterGame(string message)
@@ -232,8 +234,11 @@ public sealed partial class HamwareUI
             {
                 var deal = report.Deals.SingleOrDefault(d => d.AcceptedWeek > 0);
                 if (deal != null)
-                    view.Add(Text(deal.Requirement + "　／　" + (deal.CoreProgress >= deal.CoreHours &&
-                        (deal.ReducedWeek > 0 || deal.UxDone) ? "公開可能" : "開発中"), "small"));
+                {
+                    bool complete = deal.CoreProgress >= deal.CoreHours && (deal.ReducedWeek > 0 || deal.UxDone);
+                    bool approved = report.NextProcess.IsFree || report.NextProcess.Approved.Contains(feature.Id);
+                    view.Add(Text(deal.Requirement + "　／　" + (!complete ? "開発中" : approved ? "公開可能" : "工程待ち"), "small"));
+                }
                 continue;
             }
             bool publishedLater = Game.Releases.Any(r => r.FeatureId == feature.Id);

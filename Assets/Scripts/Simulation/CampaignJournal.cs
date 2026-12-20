@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1（M2）・v2（実務経験）・v3（採用）・v4（技術）・v5（追加要望）の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v8の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 7;
+    private const int Version = 8;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -71,11 +71,13 @@ internal static class CampaignJournal
         Require(technologyStart >= growthStart && initial != null);
         int changeStart = version >= 5 ? ReadCount(input, currentWeek) : currentWeek;
         Require(changeStart >= technologyStart);
+        var method = version >= 8 ? (DevelopmentProcess)input.ReadByte() : DevelopmentProcess.Free;
+        Require(Enum.IsDefined(typeof(DevelopmentProcess), method));
         // 第1週の未割当状態は、手動保存後にも初期構成を選び直せる。
         if (prefix != null && prefix.Game.InitialStack != initial) prefix = null;
         if (prefix == null)
         {
-            prefix = new Prefix(ProductCatalog.Create(id, seed));
+            prefix = new Prefix(ProductCatalog.Create(id, seed, method));
             prefix.Game.SetGrowthStartForReplay(growthStart);
             prefix.Game.SetTechnologyForReplay(technologyStart, initial);
             prefix.Game.SetChangeStartForReplay(changeStart);
@@ -83,7 +85,7 @@ internal static class CampaignJournal
         else
         {
             Require(prefix.Game.GrowthStartWeek == growthStart && prefix.Game.TechnologyStartWeek == technologyStart);
-            Require(prefix.Game.ChangeStartWeek == changeStart);
+            Require(prefix.Game.ChangeStartWeek == changeStart && prefix.Game.Process.Method == method);
             stream.Position = prefix.Offset;
         }
 
@@ -200,6 +202,7 @@ internal static class CampaignJournal
         }
 
         if (version >= 5) output.Write(game.ChangeStartWeek);
+        if (version >= 8) output.Write((byte)game.Process.Method);
         var releases = game.Releases.ToLookup(r => r.Week);
         var improvements = game.WorkOrders.ToLookup(i => i.Week);
         for (int week = 1; week <= game.CurrentWeek; ++week)
@@ -335,6 +338,19 @@ internal static class CampaignJournal
                 output.Write(deal.ClientSatisfaction);
                 output.Write(deal.UserSatisfaction);
             }
+        }
+        if (version >= 8)
+        {
+            var process = game.Process;
+            output.Write((byte)process.Phase);
+            output.Write(process.Cycle);
+            output.Write(process.SinceWeek);
+            output.Write(process.StepIds.Count);
+            foreach (var id in process.StepIds) output.Write(id.ToByteArray());
+            output.Write(process.Approved.Count);
+            foreach (var id in process.Approved) WriteId(output, id);
+            output.Write((byte)(game.Change?.ArrivalPhase ?? ProcessPhase.Free));
+            output.Write(game.Change?.ReworkHours ?? 0);
         }
         output.Write(game.Tasks.Count);
         foreach (var t in game.Tasks)

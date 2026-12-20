@@ -29,7 +29,7 @@ public partial class GameSimulation
         if (ValidateTarget(employee, task, hours) != AllocationFailure.None) return null;
         int old = GetAllocatedHours(employee, task);
         int max = employee.AvailableHours + old;
-        if (task.IsTechnicalWork) max = Math.Min(max, old + RemainingTechnicalHours(task));
+        if (task.UsesFixedHours) max = Math.Min(max, old + RemainingFixedHours(task));
         if (hours > max) return null;
 
         var stack = Definition != null && CurrentWeek >= TechnologyStartWeek ? Stack : null;

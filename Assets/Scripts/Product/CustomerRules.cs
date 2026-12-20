@@ -47,6 +47,31 @@ internal static class CustomerRules
         return new CustomerState(count, satisfaction, summary, inquiries);
     }
 
+    // 問い合わせの発生とは別に、レビューまたは導入後に得た反応を当時の週報へ残す。
+    internal static string ProcessFeedback(GameSimulation game, PreparedWeek work, CustomerState customers)
+    {
+        if (game.Process.Method == DevelopmentProcess.Scrum &&
+            work.TaskResults.Any(t => t.Purpose == TaskPurpose.Process && t.SourceId == "review" && t.CompletedThisWeek))
+        {
+            var waiting = game.Features.Where(f => !game.Process.Approved.Contains(f.Id)).ToList();
+            var finished = waiting.FirstOrDefault(f => f.TaskIds.All(id => game.Tasks.Any(t => t.Id == id && t.IsCompleted)));
+            if (finished != null)
+            {
+                string use = game.Definition.IsBusiness ? "実際の業務" : "毎日の家計管理";
+                return $"試作レビュー　「{finished.Name}」を{use}で試したいです。";
+            }
+            if (waiting.Count == 0) return $"試作レビュー　現在の満足度は{customers.Satisfaction}です。";
+            var target = waiting[0];
+            var missing = game.Tasks.First(t => target.TaskIds.Contains(t.Id) && !t.IsCompleted);
+            return $"試作レビュー　「{target.Name}」を試すために「{missing.Name}」が必要です。";
+        }
+        if (game.Process.Method != DevelopmentProcess.Waterfall) return null;
+        var launched = game.Releases.Where(r => r.Week == game.CurrentWeek - 1).Select(r => r.Name).ToList();
+        if (launched.Count == 0) return null;
+        return $"導入後の反応　{string.Join("、", launched)}　／　満足度 {customers.Satisfaction}　" +
+            $"新着の問い合わせ {customers.Inquiries.Count(q => q.Age == 0 && !q.Resolved)}件";
+    }
+
     private static void AddNextInquiry(GameSimulation game, decimal quality, int count, bool outage,
         WeekRandom random, List<Inquiry> inquiries, List<DevelopmentTask> faqs, HashSet<Guid> completed,
         List<DevelopmentTask> additions)
@@ -65,7 +90,9 @@ internal static class CustomerRules
 
         var faq = faqs.SingleOrDefault(t => t.SourceId == topic);
         bool covered = faq != null && (faq.IsCompleted || completed.Contains(faq.Id));
-        bool launch = game.Releases[0].Week == game.CurrentWeek;
+        int firstFeedback = game.Releases[0].Week + game.Process.FeedbackDelay;
+        if (game.CurrentWeek < firstFeedback) return;
+        bool launch = firstFeedback == game.CurrentWeek;
         if (!launch && chanceDraw >= Probability(business, count, quality, outage, covered)) return;
 
         string id = "Q-" + checked(game.CurrentWeek + 1).ToString(CultureInfo.InvariantCulture);

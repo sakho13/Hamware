@@ -17,6 +17,7 @@ public class DevelopmentTask
     public TaskPurpose Purpose { get; }
     public string SourceId { get; }
     public bool IsTechnicalWork => Purpose == TaskPurpose.Migration || Purpose == TaskPurpose.Monitoring;
+    public bool UsesFixedHours => IsTechnicalWork || Purpose == TaskPurpose.Process;
     internal bool AppliesProductEffects => Purpose == TaskPurpose.Standard || Purpose == TaskPurpose.Improvement
         || Purpose == TaskPurpose.Contract;
 

@@ -127,9 +127,10 @@ public partial class GameSimulation
         failure = AllocationFailure.None;
         int previous = GetAllocatedHours(employee, task);
         int delta = hours - previous;
-        if (task.IsTechnicalWork && delta > RemainingTechnicalHours(task))
+        if (task.UsesFixedHours && delta > RemainingFixedHours(task))
         {
-            failure = AllocationFailure.ExceedsTechnicalWork;
+            failure = task.Purpose == TaskPurpose.Process
+                ? AllocationFailure.ExceedsProcessWork : AllocationFailure.ExceedsTechnicalWork;
             return false;
         }
         if (delta > employee.AvailableHours)
@@ -174,6 +175,7 @@ public partial class GameSimulation
         if (!_tasks.Contains(task)) return AllocationFailure.UnregisteredTask;
         if (task.IsCompleted) return AllocationFailure.CompletedTask;
         if (GetBlockers(task).Count != 0) return AllocationFailure.UnmetPrerequisite;
+        if (ProcessBlocker(task) != null) return AllocationFailure.ProcessBlocked;
         return AllocationFailure.None;
     }
 
@@ -199,7 +201,9 @@ public partial class GameSimulation
         var additions = new List<DevelopmentTask>();
         var incidents = IncidentRules.Prepare(this, prepared, random, additions);
         var customers = CustomerRules.Prepare(this, prepared, incidents, random, additions);
-        var change = PrepareChange(prepared, additions);
+        var process = PrepareProcess(prepared, additions);
+        var feedback = CustomerRules.ProcessFeedback(this, prepared, customers);
+        var change = PrepareChange(prepared, additions, process.Phase);
         var deals = Deals.Select(d => d.After(prepared, CurrentWeek)).ToList().AsReadOnly();
         var target = Change == null ? change?.Target() : null;
         ValidateNewTasks(additions);
@@ -209,7 +213,7 @@ public partial class GameSimulation
         bool nextMonitoring = Monitoring || prepared.TaskResults.Any(t => t.Purpose == TaskPurpose.Monitoring && t.CompletedThisWeek);
         var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
-            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, change, deals, prepared.Ai);
+            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, change, deals, prepared.Ai, Process, process, feedback);
 
         prepared.Commit();
         AiCredits = prepared.Ai.CreditsAfter;
@@ -221,6 +225,7 @@ public partial class GameSimulation
         _tasks.AddRange(additions);
         if (target != null) _features.Add(target);
         Change = change;
+        Process = process;
         Deals = deals;
         // 当週の社員別実績を確定した後で、次週の社員一覧にだけ加える。
         _employees.AddRange(joining);

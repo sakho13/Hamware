@@ -11,9 +11,10 @@ public sealed class PrototypeSession
         Simulation = simulation ?? throw new System.ArgumentNullException(nameof(simulation));
     }
 
-    public bool TryStart(string productId, uint seed, out string error)
+    public bool TryStart(string productId, uint seed, out string error,
+        DevelopmentProcess process = DevelopmentProcess.Free)
     {
-        if (!PrototypeScenario.TryCreate(productId, seed, out var game, out error)) return false;
+        if (!PrototypeScenario.TryCreate(productId, seed, out var game, out error, process)) return false;
         Simulation = game;
         IsShowingReport = false;
         return true;
