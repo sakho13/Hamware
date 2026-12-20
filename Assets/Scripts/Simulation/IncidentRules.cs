@@ -27,7 +27,8 @@ internal static class IncidentRules
     {
         if (game.Releases.Count == 0) return IncidentState.Empty;
 
-        decimal risk = Probability(week.ProductResult.QualityAfter);
+        decimal baseRisk = Probability(week.ProductResult.QualityAfter);
+        decimal risk = baseRisk + AiWeek.ExtraRisk(week.Ai.PendingBefore);
         var previous = game.Incidents;
         if (previous.Active)
         {
@@ -35,7 +36,8 @@ internal static class IncidentRules
             return new IncidentState(risk, previous, work);
         }
 
-        if (random.Draw() >= risk) return new IncidentState(risk);
+        decimal draw = random.Draw();
+        if (draw >= risk) return new IncidentState(risk);
 
         int startedWeek = checked(game.CurrentWeek + 1);
         var release = game.Releases[game.Releases.Count - 1];
@@ -43,6 +45,6 @@ internal static class IncidentRules
         var task = new DevelopmentTask(game.NextId(additions.Count), release.Name + "のAPI復旧",
             RecoveryHours, TaskType.BackendImplementation, TaskPurpose.Recovery, id);
         additions.Add(task);
-        return new IncidentState(risk, startedWeek, release, task);
+        return new IncidentState(risk, startedWeek, release, task, draw >= baseRisk);
     }
 }

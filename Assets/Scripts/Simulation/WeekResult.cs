@@ -21,13 +21,14 @@ public sealed class WeekResult
     public bool Monitoring { get; }
     public bool NextMonitoring { get; }
     public IReadOnlyList<SalesDeal> Deals { get; }
+    public AiWeek Ai { get; }
     public ChangeRequest Change { get; }
 
     internal WeekResult(int week, IEnumerable<EmployeeWeekResult> employees,
         IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
         IEnumerable<Release> releases, IncidentState incidents, CustomerState customers,
         TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring, ChangeRequest change,
-        IReadOnlyList<SalesDeal> deals)
+        IReadOnlyList<SalesDeal> deals, AiWeek ai)
     {
         Releases = releases.ToList().AsReadOnly();
         Incidents = incidents;
@@ -38,6 +39,7 @@ public sealed class WeekResult
         NextMonitoring = nextMonitoring;
         Change = change;
         Deals = deals;
+        Ai = ai;
         Week = week;
         Employees = employees.ToList().AsReadOnly();
         Tasks = tasks.ToList().AsReadOnly();
@@ -79,11 +81,12 @@ public sealed class WorkContribution
     public decimal FatigueMultiplier { get; }
     public decimal DebtMultiplier { get; }
     public TechnologyId? Technology { get; }
+    public decimal AiMultiplier { get; } = 1m;
     public decimal StackMultiplier { get; } = 1m;
     public decimal PracticeMultiplier { get; } = 1m;
     public decimal CalculatedProgress { get; }
     internal WorkContribution(Employee employee, TaskSkillProfile profile, int hours, decimal debtMultiplier, bool fixedTime = false,
-        TechnologyId? technology = null, decimal stackMultiplier = 1m)
+        TechnologyId? technology = null, decimal stackMultiplier = 1m, decimal aiMultiplier = 1m)
     {
         if (employee == null) throw new ArgumentNullException(nameof(employee));
         if (hours < 0) throw new ArgumentOutOfRangeException(nameof(hours));
@@ -103,9 +106,10 @@ public sealed class WorkContribution
         DebtMultiplier = debtMultiplier;
         Technology = technology;
         StackMultiplier = stackMultiplier;
+        AiMultiplier = aiMultiplier;
         if (technology.HasValue) PracticeMultiplier = TechnologyPractice.Rate(employee.TechnologyHours(technology.Value));
         CalculatedProgress = calculator.CalculateProgress(employee, profile, hours) * debtMultiplier
-            * StackMultiplier * PracticeMultiplier;
+            * StackMultiplier * PracticeMultiplier * AiMultiplier;
     }
 }
 

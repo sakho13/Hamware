@@ -225,3 +225,23 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .sales-room .candidate.offer-risk { background-color: #fff0de; border-top-color: #da7346; }
 .contract-heading { font-size: 21px; -unity-font-style: bold; flex-shrink: 0; }
 .offer-risk .contract-heading { color: #973f2c; }
+
+.studio-head Button.pending-ai { background-color: #935027; border-color: #e2ab67; }
+.ai-panel { padding: 20px 26px; width: 1190px; }
+.ai-panel ScrollView { margin-bottom: 0; }
+.ai-panel .modal-title { margin-bottom: 5px; }
+.ai-panel .skill-row { margin: 0; }
+.ai-panel .task-heading { margin-bottom: 3px; }
+.ai-panel .warning { margin-top: 4px; padding: 5px; font-size: 14px; }
+.ai-panel .growth-note { margin-top: 4px; }
+.ai-panel .section-title { margin-top: 2px; margin-bottom: 3px; }
+.ai-panel .ai-summary { flex-shrink: 0; margin-top: 8px; font-size: 17px; padding: 8px 16px; }
+.ai-panel .stack-card { margin: 8px 6px 2px; padding: 10px 16px; }
+.ai-panel .stack-card Button { margin: 5px 0 0; min-height: 36px; padding: 5px; }
+.ai-panel .active-stack .primary:disabled { opacity: 1; background-color: #26694d; color: #fff9e9; }
+.ai-panel .active-stack .badge { color: #fff7d9; background-color: #347753; }
+.ai-review { margin-top: 8px; padding: 8px 18px; background-color: #f6f1e5; border-radius: 15px; }
+.ai-review .actions { margin-top: 0; }
+.ai-review .actions Button { padding: 5px 12px; }
+.ai-summary { font-size: 17px; color: #20523f; background-color: #e1f2dd; margin-top: 12px; padding: 12px 18px; border-radius: 12px; -unity-font-style: bold; }
+.ai-summary.ai-caution { color: #904222; background-color: #ffebd2; }

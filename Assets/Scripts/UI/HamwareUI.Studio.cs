@@ -39,6 +39,10 @@ public sealed partial class HamwareUI
         string sales = contract == null ? (Game.Deals.Any(d => d.Ready && d.DeclinedWeek == 0) ? "営業・受注可" : "営業")
             : contract.ReleasedWeek > 0 ? "契約" : $"納期 W{contract.DueWeek}";
         hud.Add(ActionButton(sales, "sales", () => { RememberTaskScroll(); ShowSales(); }));
+        var ai = ActionButton(Game.CurrentAi == AiPlan.Off ? "AI方針" : "AI方針 ×" + N(Game.CurrentAi.Speed),
+            "ai", () => { RememberTaskScroll(); ShowAi(); });
+        if (Game.PendingReview > 0) ai.AddToClassList("pending-ai");
+        hud.Add(ai);
         hud.Add(ActionButton("技術構成", "technology", OpenTechnology));
         hud.Add(ActionButton("実績", "milestones", ShowMilestones));
         hud.Add(ActionButton("メニュー", "menu", ShowMenu));

@@ -8,7 +8,7 @@ public sealed class IncidentState
 {
     public static IncidentState Empty { get; } = new IncidentState(0m);
 
-    /// <summary>公開済みの場合の品質由来の発生確率。対応中・復旧週は抽選しない。</summary>
+    /// <summary>公開済みの場合の品質と前週までの未確認点による発生確率。対応中・復旧週は抽選しない。</summary>
     public decimal Risk { get; }
     public string Id { get; }
     public string FeatureId { get; }
@@ -16,6 +16,8 @@ public sealed class IncidentState
     public Guid TaskId { get; }
     public bool Active => TaskId != Guid.Empty && !Recovered;
     public bool Started { get; }
+    /// <summary>AIの未確認分による上乗せ範囲で発生した障害。復旧週まで保持。</summary>
+    public bool AiRelated { get; }
     public bool Recovered { get; }
     /// <summary>発生した障害に対して初めて工数を割り当てられる週。</summary>
     public int StartedWeek { get; }
@@ -26,6 +28,7 @@ public sealed class IncidentState
     public string Diagnosis(bool monitoring)
     {
         if (!Active && !Recovered) return string.Empty;
+        if (AiRelated) return "AIコードの未確認分による障害。復旧後もレビューで再発リスクを下げられます。";
         if (!monitoring) return "原因未特定。API監視で詳しい原因を確認できます。";
         switch (StartedWeek % 3)
         {
@@ -40,19 +43,21 @@ public sealed class IncidentState
         Risk = risk;
     }
 
-    internal IncidentState(decimal risk, int startedWeek, Release release, DevelopmentTask task) : this(risk)
+    internal IncidentState(decimal risk, int startedWeek, Release release, DevelopmentTask task, bool aiRelated = false) : this(risk)
     {
         Id = task.SourceId;
         FeatureId = release.FeatureId;
         Source = release.Name + "のAPIエラー";
         TaskId = task.Id;
         Started = true;
+        AiRelated = aiRelated;
         StartedWeek = startedWeek;
     }
 
     internal IncidentState(decimal risk, IncidentState previous, TaskWeekResult work) : this(risk)
     {
         Id = previous.Id;
+        AiRelated = previous.AiRelated;
         FeatureId = previous.FeatureId;
         Source = previous.Source;
         TaskId = previous.TaskId;

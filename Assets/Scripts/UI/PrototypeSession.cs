@@ -78,6 +78,18 @@ public sealed class PrototypeSession
         return Simulation.TryAddMonitoring(out reason);
     }
 
+    public bool TrySetAiPlan(int id, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてからAI方針を選んでください。"; return false; }
+        return Simulation.TrySetAiPlan(id, out reason);
+    }
+
+    public bool TrySetReviewHours(Employee employee, int hours, out string reason)
+    {
+        if (IsShowingReport) { reason = "週報を閉じてからレビューを割り当ててください。"; return false; }
+        return Simulation.TrySetReviewHours(employee, hours, out reason);
+    }
+
     public bool TrySetSalesHours(Employee employee, string id, int hours, out string reason)
     {
         if (IsShowingReport) { reason = "週報を閉じてから営業を設定してください。"; return false; }

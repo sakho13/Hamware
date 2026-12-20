@@ -41,6 +41,71 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Ai_CompareReviewResumeAndRecover()
+    {
+        Click("restart");
+        _ui.Root.Q<TextField>("seed").value = "2400";
+        Click("confirm-restart");
+        Click("ai");
+        Assert.IsFalse(_ui.Root.Q<Button>("apply-review").enabledInHierarchy);
+        Click("ai-plan-2");
+        Click("close-ai");
+        for (int i = 0; i < 2; ++i) Allocate(Game.Employees[i], Game.Tasks[i], 24);
+        Click("ai");
+        Click("reviewer-" + Game.Employees[1].Id);
+        _ui.Root.Q<IntegerField>("review-hours").value = 17;
+        Click("apply-review");
+        StringAssert.Contains("残り時間", _ui.Root.Q<Label>("ai-status").text);
+        Assert.AreEqual(0, Game.ReviewHours());
+        _ui.Root.Q<IntegerField>("review-hours").value = 10;
+        Click("apply-review");
+        StringAssert.Contains("未確認 0点", _ui.Root.Q<Label>("ai-preview").text);
+        Assert.IsFalse(_ui.Root.Q<Button>("ai-plan-0").enabledSelf);
+        yield return Capture("ai-review.png", 1280, 720);
+        Click("close-ai");
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(58, Game.AllocatedHours);
+        Assert.AreSame(AiPlan.Agent, Game.CurrentAi);
+        Click("ai");
+        Click("reviewer-" + Game.Employees[1].Id);
+        Click("cancel-review");
+        Assert.Greater(Game.PreviewAi().PendingAfter, 0);
+        yield return Capture("ai-plans.png", 1280, 720);
+        Click("close-ai");
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsFalse(_ui.Session.TrySetAiPlan(1, out _));
+        Assert.IsFalse(_ui.Session.TrySetReviewHours(Game.Employees[0], 1, out _));
+        StringAssert.Contains("エージェント", _ui.Root.Q<Label>("ai-result").text);
+        Click("continue");
+        Click("release-entry");
+        Click("ai");
+        Assert.IsFalse(_ui.Root.Q<Button>("ai-plan-2").enabledSelf);
+        Assert.AreEqual(2, Game.AiCredits);
+        yield return Capture("ai-budget.png", 1280, 720);
+        Click("close-ai");
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsTrue(Game.Incidents.AiRelated);
+        Assert.IsTrue(Game.Incidents.Started);
+        yield return Capture("ai-incident.png", 1280, 720);
+        Click("continue");
+        Click("ai");
+        Click("reviewer-" + Game.Employees[1].Id);
+        _ui.Root.Q<IntegerField>("review-hours").value = 12;
+        Click("apply-review");
+        Click("close-ai");
+        Allocate(Game.Employees[0], Game.Tasks.Single(t => t.Id == Game.Incidents.TaskId), 24);
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsTrue(Game.Incidents.Recovered);
+        Assert.AreEqual(0m, Game.PendingReview);
+        yield return Capture("ai-recovered.png", 1280, 720);
+    }
+
+    [UnityTest]
     public IEnumerator Sales_PitchAcceptPublishFollowUpAndHireFifthHamster()
     {
         Click("menu");

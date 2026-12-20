@@ -35,9 +35,9 @@ public partial class GameSimulation
         var stack = Definition != null && CurrentWeek >= TechnologyStartWeek ? Stack : null;
         decimal debt = ProductHealthCalculator.CalculateProductivityMultiplier(Product.TechnicalDebt);
         decimal colleagues = _employees.Where(e => e != employee && GetAllocatedHours(e, task) > 0)
-            .Sum(e => WeekProcessor.Contribution(task, e, GetAllocatedHours(e, task), debt, stack).CalculatedProgress);
+            .Sum(e => WeekProcessor.Contribution(task, e, GetAllocatedHours(e, task), debt, stack, CurrentAi).CalculatedProgress);
         decimal Calculate(int proposal) => colleagues +
-            WeekProcessor.Contribution(task, employee, proposal, debt, stack).CalculatedProgress;
+            WeekProcessor.Contribution(task, employee, proposal, debt, stack, CurrentAi).CalculatedProgress;
 
         bool uncertain = Change?.TaskId == task.Id && !Change.Known;
         decimal high = uncertain ? Change.RemainingHigh : task.RequiredProgressHours - task.CompletedProgressHours;

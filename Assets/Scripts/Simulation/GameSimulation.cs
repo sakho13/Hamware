@@ -191,8 +191,8 @@ public partial class GameSimulation
         int nextWeek = checked(CurrentWeek + 1);
         var joining = PrepareNewEmployees();
         var activeStack = Definition != null && CurrentWeek >= TechnologyStartWeek ? Stack : null;
-        var prepared = _weekProcessor.Prepare(_allocations, Product, AllWork.ToList(), _employees,
-            awardExperience: CurrentWeek >= GrowthStartWeek, stack: activeStack);
+        var prepared = PrepareWork(activeStack);
+        var nextReview = NewReview(nextWeek);
 
         // 抽選はコピー上で行う。障害・問い合わせ・週報を全て準備できた時だけ先へ進める。
         var random = new WeekRandom(RandomState, DrawOverride);
@@ -209,9 +209,13 @@ public partial class GameSimulation
         bool nextMonitoring = Monitoring || prepared.TaskResults.Any(t => t.Purpose == TaskPurpose.Monitoring && t.CompletedThisWeek);
         var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
-            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, change, deals);
+            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, change, deals, prepared.Ai);
 
         prepared.Commit();
+        AiCredits = prepared.Ai.CreditsAfter;
+        PendingReview = prepared.Ai.PendingAfter;
+        CurrentAi = AiPlan.Off;
+        _review = nextReview;
         Stack = nextStack;
         Monitoring = nextMonitoring;
         _tasks.AddRange(additions);

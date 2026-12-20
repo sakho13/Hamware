@@ -12,7 +12,7 @@ using System.Text;
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 6;
+    private const int Version = 7;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -45,7 +45,7 @@ internal static class CampaignJournal
         => Replay(data, null, out reportOpen).Game;
 
     private static bool NoPlanningActions(GameSimulation game) =>
-        game.AllocatedHours == 0 && SalesChoices(game, game.CurrentWeek) == 0 &&
+        game.CurrentAi == AiPlan.Off && game.AllocatedHours == 0 && SalesChoices(game, game.CurrentWeek) == 0 &&
         game.Change?.PostponedWeek != game.CurrentWeek &&
         game.Change?.ReducedWeek != game.CurrentWeek &&
         !game.Releases.Any(r => r.Week == game.CurrentWeek) &&
@@ -132,6 +132,7 @@ internal static class CampaignJournal
                 if ((decisions & (int)decision) != 0) Require(game.TryDecideChange(decision, out _));
         }
         int sales = version >= 6 ? input.ReadByte() : 0;
+        if (version >= 7) Require(game.TrySetAiPlan(input.ReadByte(), out _));
         Require(sales <= 15);
         for (int i = 0; i < game.Deals.Count; ++i)
             if ((sales & (4 << i)) != 0) Require(game.TryDeclineDeal(game.Deals[i].Id, out _));
@@ -176,6 +177,7 @@ internal static class CampaignJournal
             var task = work.SingleOrDefault(t => t.Id == taskId);
             Require(employee != null && task != null && hours > 0 &&
                 (version >= 6 || task.Purpose != TaskPurpose.Sales) &&
+                (version >= 7 || task.Purpose != TaskPurpose.AiReview) &&
                 game.GetAllocatedHours(employee, task) == 0 && game.ReplayWork(employee, task, hours));
         }
     }
@@ -209,6 +211,8 @@ internal static class CampaignJournal
                 output.Write((byte)choices);
             }
             if (version >= 6) output.Write(SalesChoices(game, week));
+            if (version >= 7)
+                output.Write((week == game.CurrentWeek ? game.CurrentAi : game.History[week - 1].Ai.Plan).Id);
             output.Write(releases[week].Count());
             foreach (var release in releases[week]) WriteId(output, release.FeatureId);
             output.Write(improvements[week].Count());
@@ -364,6 +368,13 @@ internal static class CampaignJournal
         output.Write(incident.Started);
         output.Write(incident.WorkedHours);
         output.Write(incident.Risk);
+        if (version >= 7)
+        {
+            output.Write(game.AiCredits);
+            output.Write(game.PendingReview);
+            output.Write(game.ReviewHours());
+            output.Write(incident.AiRelated);
+        }
         output.Write(game.Customers.Count);
         output.Write(game.Customers.Satisfaction);
         output.Write(game.Customers.Inquiries.Count);

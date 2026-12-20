@@ -9,12 +9,13 @@ using System.Linq;
 internal sealed class WeekProcessor
 {
     internal static WorkContribution Contribution(DevelopmentTask task, Employee employee, int hours,
-        decimal debtMultiplier, TechnologyStack stack)
+        decimal debtMultiplier, TechnologyStack stack, AiPlan plan = null)
     {
         decimal multiplier = TaskProductProfiles.Get(task.Type).IsDebtSensitive ? debtMultiplier : 1m;
         bool fixedTime = task.IsTechnicalWork || task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring;
         return new WorkContribution(employee, TaskSkillProfiles.Get(task.Type), hours, multiplier, fixedTime,
-            stack?.TechnologyFor(task), stack?.RateFor(task) ?? 1m);
+            stack?.TechnologyFor(task), stack?.RateFor(task) ?? 1m,
+            AiPlan.Supports(task) ? plan?.Speed ?? 1m : 1m);
     }
 
     /// <summary>タスクとプロダクトだけを確定する。社員・割当辞書は変更しない。</summary>
@@ -37,7 +38,8 @@ internal sealed class WeekProcessor
     /// <exception cref="OverflowException">進捗・完了効果の合計がdecimalの範囲を超える場合。</exception>
     internal PreparedWeek Prepare(IReadOnlyDictionary<DevelopmentTask, Dictionary<Employee, int>> allocations,
         ProductState product, IReadOnlyList<DevelopmentTask> taskOrder = null, IReadOnlyList<Employee> employees = null,
-        bool awardExperience = true, TechnologyStack stack = null)
+        bool awardExperience = true, TechnologyStack stack = null,
+        AiPlan plan = null, int credits = AiWeek.MaxCredits, decimal pending = 0m)
     {
         if (allocations == null) throw new ArgumentNullException(nameof(allocations));
         if (product == null) throw new ArgumentNullException(nameof(product));
@@ -61,7 +63,7 @@ internal sealed class WeekProcessor
 
             var productProfile = TaskProductProfiles.Get(task.Type);
             var contributions = orderedEmployees.Select(e =>
-                Contribution(task, e, allocation[e], debtMultiplier, stack)).ToList();
+                Contribution(task, e, allocation[e], debtMultiplier, stack, plan)).ToList();
             decimal calculated = contributions.Sum(c => c.CalculatedProgress);
             var progress = task.PrepareProgress(calculated);
             changes.Add(progress);
@@ -71,7 +73,9 @@ internal sealed class WeekProcessor
                 applyEffects ? task.RequiredProgressHours * productProfile.QualityChangePerProgressHour : 0m));
         }
 
-        var productChange = product.PrepareChanges(taskResults.Sum(t => t.TechnicalDebtChange), taskResults.Sum(t => t.QualityChange));
+        var ai = new AiWeek(plan ?? AiPlan.Off, credits, pending, taskResults);
+        var productChange = product.PrepareChanges(taskResults.Sum(t => t.TechnicalDebtChange),
+            taskResults.Sum(t => t.QualityChange) + ai.QualityChange);
         changes.Add(productChange);
         if (employees != null)
         {
@@ -82,7 +86,7 @@ internal sealed class WeekProcessor
                 employeeResults.Add(completion.Result);
             }
         }
-        return new PreparedWeek(changes, taskResults, employeeResults, productChange.Result);
+        return new PreparedWeek(changes, taskResults, employeeResults, productChange.Result, ai);
     }
 }
 
@@ -95,15 +99,17 @@ internal sealed class PreparedWeek
     private readonly IReadOnlyList<IPreparedChange> _changes;
     internal IReadOnlyList<TaskWeekResult> TaskResults { get; }
     internal IReadOnlyList<EmployeeWeekResult> EmployeeResults { get; }
+    internal AiWeek Ai { get; }
     internal ProductWeekResult ProductResult { get; }
 
     internal PreparedWeek(IEnumerable<IPreparedChange> changes, IEnumerable<TaskWeekResult> tasks,
-        IEnumerable<EmployeeWeekResult> employees, ProductWeekResult product)
+        IEnumerable<EmployeeWeekResult> employees, ProductWeekResult product, AiWeek ai)
     {
         _changes = changes.ToList().AsReadOnly();
         TaskResults = tasks.ToList().AsReadOnly();
         EmployeeResults = employees.ToList().AsReadOnly();
         ProductResult = product;
+        Ai = ai;
     }
 
     /// <exception cref="InvalidOperationException">再確定、または計算後に状態が変わった場合。状態更新前に拒否する。</exception>
