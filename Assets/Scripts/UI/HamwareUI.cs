@@ -104,20 +104,20 @@ public sealed partial class HamwareUI : MonoBehaviour
         var planner = Box("planner");
         var tabs = Box("planner-tabs");
         int ready = Game.Features.Count(f => Game.CanRelease(f.Id, out _));
-        tabs.Add(ActionButton("今週の仕事", "work-tab", () => SwitchTab(false), !_operations ? "primary" : "quiet"));
+        tabs.Add(ActionButton("今週のおしごと", "work-tab", () => SwitchTab(false), !_operations ? "primary" : "quiet"));
         tabs.Add(ActionButton(ready > 0 ? $"公開できる機能  {ready}件" : "公開・運用", "service-tab",
             () => SwitchTab(true), _operations ? "primary" : "quiet"));
         planner.Add(tabs);
         if (!Game.Process.IsFree) planner.Add(ProcessBar());
         var backlog = Box("backlog");
-        var title = Text($"{Game.Employees[_selected].Name}の工数を配分", "section-title");
+        var title = Text($"{Game.Employees[_selected].Name}のおしごとを決めよう", "section-title");
         title.name = "allocation-title";
         backlog.Add(title);
-        if (Game.Process.IsFree) backlog.Add(Text("時間を選び、予測を見て「設定」で確定します。", "muted"));
+        if (Game.Process.IsFree) backlog.Add(Text("時間を選んで、どれくらい進むか見てみよう。「決定」で予定に入るよ。", "muted"));
         var improvements = Box("actions");
         improvements.Add(ActionButton("＋ テストを追加", "add-testing", () => AddWork(TaskType.Testing)));
         improvements.Add(ActionButton("＋ 設計改善を追加", "add-architecture", () => AddWork(TaskType.Architecture)));
-        improvements.Add(ActionButton($"採用  残り{Game.RemainingHireSlots}枠", "recruit", () =>
+        improvements.Add(ActionButton($"なかま探し  {RoomForFriends}", "recruit", () =>
         {
             RememberTaskScroll();
             ShowRecruitment();
@@ -129,11 +129,11 @@ public sealed partial class HamwareUI : MonoBehaviour
             .OrderBy(t => t.Purpose == TaskPurpose.Process ? -1 : t.Purpose == TaskPurpose.Recovery ? 0 : t.Purpose == TaskPurpose.Answer ? 1 :
                 t.Purpose == TaskPurpose.Contract || t.Id == Game.Change?.TaskId || t.Id == Game.Change?.PlanningId ? 2 : 3).ToList();
         foreach (var task in pending) AddTask(scroll, task);
-        if (pending.Count == 0) scroll.Add(Text("今ある作業はすべて完了。機能を公開するか、新しい改善を追加しましょう。", "tip"));
+        if (pending.Count == 0) scroll.Add(Text("おしごとが全部終わったよ！ 機能を公開する？ それとも、もう少し改善する？", "tip"));
         int done = Game.Tasks.Count - pending.Count;
         if (done > 0)
         {
-            var completed = new Foldout { text = $"完了した仕事（{done}件）", value = false };
+            var completed = new Foldout { text = $"終わったおしごと（{done}件）", value = false };
             completed.RegisterValueChangedCallback(e =>
             {
                 if (!e.newValue || completed.contentContainer.childCount > 0) return;
@@ -155,7 +155,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         var status = Text(_message, "status");
         status.name = "status";
         footer.Add(status);
-        var history = ActionButton("前週の結果", "history", () => ShowReport(false), "quiet");
+        var history = ActionButton("先週のふりかえり", "history", () => ShowReport(false), "quiet");
         history.SetEnabled(Game.LastWeekResult != null);
         footer.Add(history);
         footer.Add(ActionButton("1週間進める →", "advance", ConfirmWeek, "primary"));
@@ -199,7 +199,7 @@ public sealed partial class HamwareUI : MonoBehaviour
                 $"　契約の公開期限 W{deal.DueWeek}"), "growth-note"));
         }
         if (Game.CurrentAi != AiPlan.Off && AiPlan.Supports(task))
-            row.Add(Text($"AI {Game.CurrentAi.Name}  ×{N(Game.CurrentAi.Speed)}　／　レビューは「AI方針」で設定", "growth-note"));
+            row.Add(Text($"AI {Game.CurrentAi.Name}  ×{N(Game.CurrentAi.Speed)}　／　レビューは「AI方針」で決めよう", "growth-note"));
         var technology = Game.Stack.TechnologyFor(task);
         if (technology.HasValue)
         {
@@ -207,26 +207,26 @@ public sealed partial class HamwareUI : MonoBehaviour
             row.Add(Text($"{PrototypePresentation.TechnologyName(technology.Value)}   構成 ×{N(Game.Stack.RateFor(task))}   習熟 ×{N(TechnologyPractice.Rate(hours))}", "tech-note"));
         }
         if (task.UsesFixedHours)
-            row.Add(Text($"実勤務で進行   ／   追加できる時間はあと {Game.RemainingFixedHours(task)}h", "tech-note"));
+            row.Add(Text($"かけた時間だけ進むよ   ／   あと {Game.RemainingFixedHours(task)}h", "tech-note"));
         var change = Game.Change;
         bool estimate = change?.TaskId == task.Id && !change.Known;
         if (change?.TaskId == task.Id) row.Add(Text(change.Name + "　" + EstimateLine(change), "growth-note"));
         if (change?.PlanningId == task.Id)
             row.Add(Text(change.NeedsSurvey ? "実装前に必須の影響調査です。" :
-                change.Known ? "工数は確定済みです。" : "任意の調査です。完了すると必要量が確定します。", "growth-note"));
+                change.Known ? "必要な時間はもうわかっているよ。" : "調査するかは自由だよ。終わると必要な時間がわかるよ。", "growth-note"));
         row.Add(new ProgressBar
         {
             value = (float)(task.CompletedProgressHours / (estimate ? change.Estimate + change.Uncertainty : task.RequiredProgressHours) * 100m),
-            title = estimate ? $"進捗 {N(task.CompletedProgressHours)} h相当（見積上限比）" :
-                $"進捗 {N(task.CompletedProgressHours)} / {task.RequiredProgressHours} h相当"
+            title = estimate ? $"進み具合 {N(task.CompletedProgressHours)} h相当（見積上限比）" :
+                $"進み具合 {N(task.CompletedProgressHours)} / {task.RequiredProgressHours} h相当"
         });
         var edit = Box("task-edit");
         var assigned = Game.Employees.Where(e => Game.GetAllocatedHours(e, task) > 0)
             .Select(e => $"{e.Name} {Game.GetAllocatedHours(e, task)}h");
-        row.Add(Text(assigned.Any() ? "設定済み   " + string.Join("  /  ", assigned) : "担当なし", "small"));
+        row.Add(Text(assigned.Any() ? "今週の予定   " + string.Join("  /  ", assigned) : "だれに頼もう？", "small"));
         var input = new IntegerField { name = "hours-" + task.Id, value = Game.GetAllocatedHours(employee, task), isDelayed = false };
         input.AddToClassList("hours-input");
-        input.tooltip = "選択した社員から割り当てる合計時間（0で取消）";
+        input.tooltip = "選んだなかまが、このおしごとに使う時間。0で取り消せるよ。";
         edit.Add(ActionButton("−", "minus-" + task.Id, () => input.value = Math.Max(0, Math.Max(0, input.value) - 1), "step"));
         edit.Add(input);
         edit.Add(Text("h", "unit"));
@@ -252,13 +252,13 @@ public sealed partial class HamwareUI : MonoBehaviour
             forecast.text = ForecastText(original);
             forecast.EnableInClassList("can-finish", original.Progress >= original.High);
         }
-        edit.Add(ActionButton("設定", "apply-" + task.Id, () => SetHours(task, input.value), "set-hours"));
-        edit.Add(ActionButton("取消", "cancel-" + task.Id, () => SetHours(task, 0), "quiet"));
+        edit.Add(ActionButton("決定", "apply-" + task.Id, () => SetHours(task, input.value), "set-hours"));
+        edit.Add(ActionButton("外す", "cancel-" + task.Id, () => SetHours(task, 0), "quiet"));
         edit.SetEnabled(available);
         row.Add(edit);
         if (available) row.Add(forecast);
         if (wait != null) row.Add(Text(wait, "warning"));
-        row.Add(Text(blockers.Count > 0 ? "先に完了する仕事　" + string.Join("、", blockers.Select(b => b.Name)) :
+        row.Add(Text(blockers.Count > 0 ? "先に終わらせるおしごと　" + string.Join("、", blockers.Select(b => b.Name)) :
             PrototypePresentation.Effect(task, Game.Customers), blockers.Count > 0 ? "warning" : "small"));
         parent.Add(row);
     }
@@ -267,7 +267,7 @@ public sealed partial class HamwareUI : MonoBehaviour
     {
         RememberTaskScroll();
         if (Session.TrySetHours(Game.Employees[_selected], task, hours, out var failure))
-            _message = hours == 0 ? $"「{task.Name}」の割当を取り消しました。" : $"「{task.Name}」へ {hours}h を設定しました。週送り前は変更できます。";
+            _message = hours == 0 ? $"「{task.Name}」を今週の予定から外したよ。" : $"「{task.Name}」に {hours}h 使うよ。週を進めるまでは変更できるよ。";
         else _message = FailureText(failure);
         Render();
     }
@@ -296,15 +296,15 @@ public sealed partial class HamwareUI : MonoBehaviour
     private void ConfirmWeek()
     {
         if (Session.IsShowingReport) return;
-        var card = Modal($"Week {Game.CurrentWeek} を確定しますか？");
-        card.Add(Text($"割当 {Game.AllocatedHours}h ／ 未割当 {Game.AvailableHours}h\n未割当の時間は休養になります。確定後、この週の割当は変更できません。", "modal-copy"));
+        var card = Modal($"第{Game.CurrentWeek}週はこの予定でいい？");
+        card.Add(Text($"おしごと {Game.AllocatedHours}h　／　おやすみ {Game.AvailableHours}h\nあいた時間はみんなのおやすみ。週を進めると、今週の予定は変更できないよ。", "modal-copy"));
         if (Game.CanReview) card.Add(Text(AiSummary(Game.PreviewAi()), "modal-copy"));
         var contract = Game.Contract;
         if (contract != null && contract.ReleasedWeek == 0 && Game.CurrentWeek >= contract.DueWeek)
             card.Add(Text($"{contract.Client} の納期はW{contract.DueWeek}です。未公開のまま進めると契約先の満足度が10下がります。", "warning"));
         foreach (var candidate in Game.Candidates.Where(c => Game.HiringOwner(c.Id) != null))
-            card.Add(Text($"{candidate.Name} が翌週から加入します。", "growth-note"));
-        card.Add(ActionButton("この計画で1週間進める", "confirm-week", () =>
+            card.Add(Text($"{candidate.Name}が来週からなかまになるよ！", "growth-note"));
+        card.Add(ActionButton("この予定で1週間進める", "confirm-week", () =>
         {
             try
             {
@@ -320,23 +320,23 @@ public sealed partial class HamwareUI : MonoBehaviour
             _scroll = Vector2.zero;
             _celebrate = true;
             _message = Session.TrySave(AutoPath, out var error)
-                ? $"Week {Game.CurrentWeek - 1} の週報を自動保存しました。"
+                ? $"第{Game.CurrentWeek - 1}週のふりかえりを自動保存したよ。"
                 : "週は確定しましたが自動保存に失敗しました。手動保存をお試しください。" + error;
             Render();
         }, "primary"));
-        card.Add(ActionButton("計画に戻る", "close-modal", CloseModal, "quiet"));
+        card.Add(ActionButton("予定に戻る", "close-modal", CloseModal, "quiet"));
     }
 
     private void ShowReport(bool continueRequired)
     {
         var report = Game.LastWeekResult;
         if (report == null) return;
-        var card = Modal($"Week {report.Week} のふりかえり");
+        var card = Modal($"第{report.Week}週のふりかえり");
         card.AddToClassList("report");
         var scroll = new ScrollView { name = "report-content" };
         DrawHighlights(scroll, report, continueRequired && _celebrate);
         _celebrate = false;
-        scroll.Add(Text($"実勤務 {report.WorkedHours}h    →    反映した進捗 {N(report.AppliedProgress)}h相当", "report-summary"));
+        scroll.Add(Text($"おしごと時間 {report.WorkedHours}h    →    進んだ量 {N(report.AppliedProgress)}h相当", "report-summary"));
         if (continueRequired) scroll.Add(Text(_message, "small"));
         DrawProcessReport(scroll, report);
         DrawAiReport(scroll, report);
@@ -350,10 +350,10 @@ public sealed partial class HamwareUI : MonoBehaviour
         scroll.Add(Text($"今週の変化の合計：負債 {Signed(p.RequestedTechnicalDebtChange)}、品質 {Signed(p.RequestedQualityChange)}\n上下限適用後の変化：負債 {Signed(p.AppliedTechnicalDebtChange)}、品質 {Signed(p.AppliedQualityChange)}", "small"));
         scroll.Add(Text("チームの様子", "section-title"));
         if (report.Employees.Any(e => e.Growth.Count > 0))
-            scroll.Add(Text("実勤務1hで関連スキルに合計1 XP。新しいレベルは翌週から有効です。", "small"));
+            scroll.Add(Text("おしごと1hごとに、使ったスキルに合計1 XP。新しいレベルは来週からだよ。", "small"));
         foreach (var employee in report.Employees)
         {
-            scroll.Add(Text($"{employee.Name}  ·  実勤務 {employee.WorkedHours}h  ·  疲労 {N(employee.FatigueBefore)} → {N(employee.FatigueAfter)}", "report-line"));
+            scroll.Add(Text($"{employee.Name}  ·  おしごと {employee.WorkedHours}h  ·  つかれ {N(employee.FatigueBefore)} → {N(employee.FatigueAfter)}", "report-line"));
             foreach (var gain in employee.Growth)
             {
                 scroll.Add(Text(PrototypePresentation.GrowthLine(gain), "growth-note"));
@@ -361,8 +361,8 @@ public sealed partial class HamwareUI : MonoBehaviour
             }
         }
         if (report.Tasks.Count == 0 || report.Tasks.Any(t => t.Purpose != TaskPurpose.Interview && t.Purpose != TaskPurpose.Hiring))
-            scroll.Add(Text("進んだ仕事", "section-title"));
-        if (report.Tasks.Count == 0) scroll.Add(Text("今週は休養。仕事の進捗・品質・負債は変わりません。", "report-line"));
+            scroll.Add(Text("進んだおしごと", "section-title"));
+        if (report.Tasks.Count == 0) scroll.Add(Text("今週はみんなでおやすみ。おしごとの進み具合・品質・負債は変わらないよ。", "report-line"));
         foreach (var task in report.Tasks)
         {
             if (task.Purpose == TaskPurpose.Interview || task.Purpose == TaskPurpose.Hiring) continue;
@@ -373,22 +373,22 @@ public sealed partial class HamwareUI : MonoBehaviour
             {
                 if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring || task.Purpose == TaskPurpose.Process)
                 {
-                    scroll.Add(Text($"  {c.EmployeeName}   実勤務 {c.WorkedHours}h", "small"));
+                    scroll.Add(Text($"  {c.EmployeeName}   おしごと {c.WorkedHours}h", "small"));
                     continue;
                 }
                 string tech = c.Technology.HasValue
                     ? $" × 構成{N(c.StackMultiplier)} × {PrototypePresentation.TechnologyName(c.Technology.Value)}習熟{N(c.PracticeMultiplier)}"
                     : "";
                 if (c.AiMultiplier != 1m) tech += $" × AI{N(c.AiMultiplier)}";
-                scroll.Add(Text($"  {c.EmployeeName}   {c.WorkedHours}h × スキル{N(c.SkillMultiplier)} × 疲労{N(c.FatigueMultiplier)} × 負債{N(c.DebtMultiplier)}{tech} = {N(c.CalculatedProgress)}h相当", "small"));
+                scroll.Add(Text($"  {c.EmployeeName}   {c.WorkedHours}h × スキル{N(c.SkillMultiplier)} × つかれ{N(c.FatigueMultiplier)} × 負債{N(c.DebtMultiplier)}{tech} = {N(c.CalculatedProgress)}h相当", "small"));
             }
             if (task.DiscardedProgress > 0)
-                scroll.Add(Text($"  完了上限による余り {N(task.DiscardedProgress)}h相当（勤務時間は返却されません）", "small"));
+                scroll.Add(Text($"  完成に必要な量を {N(task.DiscardedProgress)}h相当超えたよ。使った時間は戻らないよ。", "small"));
             if (task.CompletedThisWeek && task.Purpose != TaskPurpose.Migration && task.Purpose != TaskPurpose.Monitoring)
                 scroll.Add(Text($"  完了効果：負債 {Signed(task.TechnicalDebtChange)} ／ 品質 {Signed(task.QualityChange)}", "small"));
         }
         card.Add(scroll);
-        card.Add(ActionButton(continueRequired ? $"Week {Game.CurrentWeek} の計画へ →" : "計画に戻る", "continue", () =>
+        card.Add(ActionButton(continueRequired ? $"第{Game.CurrentWeek}週の予定へ →" : "予定に戻る", "continue", () =>
         {
             if (continueRequired) Session.ContinuePlanning();
             Render();
@@ -399,17 +399,17 @@ public sealed partial class HamwareUI : MonoBehaviour
     private static string Signed(decimal value) => value.ToString("+0.###;-0.###;0");
     private static string FailureText(PlanningFailure failure)
     {
-        if (failure.IsReportOpen) return "週報を確認し、次週の計画へ進んでください。";
+        if (failure.IsReportOpen) return PrototypeSession.ReportOpenMessage;
         switch (failure.AllocationReason)
         {
-            case AllocationFailure.ExceedsTechnicalWork: return "移行・監視の残り時間を超えています。他の担当者の割当も確認してください。";
-            case AllocationFailure.ProcessBlocked: return "現在の工程では割り当てられません。工程と影響調査を確認してください。";
-            case AllocationFailure.ExceedsProcessWork: return "会議・工程の残り時間を超えています。";
-            case AllocationFailure.UnmetPrerequisite: return "前提となる仕事を先に完了してください。";
-            case AllocationFailure.InvalidHours: return "時間は0以上の整数で入力してください。";
-            case AllocationFailure.InsufficientHours: return "残り時間を超えています。他の割当を減らすか、入力時間を減らしてください。";
-            case AllocationFailure.CompletedTask: return "完了済みのタスクには割り当てできません。";
-            default: return "この社員またはタスクには割り当てできません。計画を確認してください。";
+            case AllocationFailure.ExceedsTechnicalWork: return "移行・監視の残り時間を超えているよ。ほかのなかまの予定も見てみよう。";
+            case AllocationFailure.ProcessBlocked: return "今はまだ始められないよ。工程と影響調査を確認しよう。";
+            case AllocationFailure.ExceedsProcessWork: return "会議・工程の残り時間を超えているよ。";
+            case AllocationFailure.UnmetPrerequisite: return "先に終わらせるおしごとがあるよ。";
+            case AllocationFailure.InvalidHours: return "時間は0以上の整数で入力してね。";
+            case AllocationFailure.InsufficientHours: return "残り時間が足りないみたい。今週のおしごとを少し減らしてみよう。";
+            case AllocationFailure.CompletedTask: return "このおしごとはもう終わっているよ。";
+            default: return "この組み合わせでは始められないよ。なかまとおしごとを選び直してね。";
         }
     }
 }

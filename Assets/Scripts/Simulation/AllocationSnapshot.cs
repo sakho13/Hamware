@@ -13,6 +13,8 @@ public sealed class AllocationSnapshot
     public string EmployeeName { get; }
     public Guid TaskId { get; }
     public string TaskName { get; }
+    public TaskPurpose Purpose { get; }
+    public TaskType Type { get; }
     public int Hours { get; }
 
     internal AllocationSnapshot(Employee employee, DevelopmentTask task, int hours)
@@ -21,6 +23,8 @@ public sealed class AllocationSnapshot
         EmployeeName = employee.Name;
         TaskId = task.Id;
         TaskName = task.Name;
+        Purpose = task.Purpose;
+        Type = task.Type;
         Hours = hours;
     }
 }

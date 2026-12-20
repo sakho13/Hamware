@@ -36,10 +36,10 @@ public sealed partial class HamwareUI
             plans.Add(panel);
         }
         scroll.Add(plans);
-        scroll.Add(Text("スキル倍率1での要確認点を表示しています。得意な社員ほど少なく、未確認分は品質を下げ、翌週から障害が増えやすくなります。", "small"));
+        scroll.Add(Text("スキル倍率1での要確認点を表示しています。得意な子ほど少なく、未確認分は品質を下げ、翌週から障害が増えやすくなります。", "small"));
         var work = Box("ai-review");
         var selectedEmployee = Game.Employees[_selected];
-        work.Add(Text($"コードレビュー　 ／　 持ち越し {N(Game.PendingReview)}点　・　今週の割当 {Game.ReviewHours()}h", "section-title"));
+        work.Add(Text($"コードレビュー　 ／　 持ち越し {N(Game.PendingReview)}点　・　今週の予定 {Game.ReviewHours()}h", "section-title"));
         var staff = Box("actions");
         for (int i = 0; i < Game.Employees.Count; i++)
         {
@@ -51,7 +51,7 @@ public sealed partial class HamwareUI
         work.Add(staff);
         var row = Box("task-edit");
         var rate = new ProductivityCalculator().CalculateProgress(selectedEmployee, TaskSkillProfiles.Get(TaskType.Testing), 1);
-        row.Add(Text($"{selectedEmployee.Name}　残り {selectedEmployee.AvailableHours}h　／　Testing・疲労込みで毎時 {N(rate)}点", "assignments"));
+        row.Add(Text($"{selectedEmployee.Name}　残り {selectedEmployee.AvailableHours}h　／　Testingとつかれを含めて毎時 {N(rate)}点", "assignments"));
         var hours = new IntegerField { name = "review-hours", value = Game.ReviewHours(selectedEmployee) };
         hours.AddToClassList("hours-input");
         row.Add(hours);
@@ -59,14 +59,14 @@ public sealed partial class HamwareUI
         void Assign(int value)
         {
             bool ok = Session.TrySetReviewHours(selectedEmployee, value, out var reason);
-            ShowAi(ok ? $"{selectedEmployee.Name} のレビューを {value}h に設定しました。" : reason, !ok);
+            ShowAi(ok ? $"{selectedEmployee.Name}のコードレビューは {value}h だよ。" : reason, !ok);
         }
-        row.Add(ActionButton("設定", "apply-review", () => Assign(hours.value), "primary"));
-        row.Add(ActionButton("取消", "cancel-review", () => Assign(0), "quiet"));
+        row.Add(ActionButton("決定", "apply-review", () => Assign(hours.value), "primary"));
+        row.Add(ActionButton("外す", "cancel-review", () => Assign(0), "quiet"));
         row.SetEnabled(Game.CanReview);
         work.Add(row);
-        work.Add(Text(Game.CanReview ? $"新規分から確認します。週に最大{AiWeek.ReviewLimit}点。余ったレビュー時間も勤務に含みます。" :
-            "持ち越しはありません。AIを使う週にレビューを割り当てられます。", "small"));
+        work.Add(Text(Game.CanReview ? $"新規分から確認します。週に最大{AiWeek.ReviewLimit}点。余ったレビュー時間もおしごと時間に含まれるよ。" :
+            "持ち越しはありません。AIを使う週にレビューの予定を入れられるよ。", "small"));
         scroll.Add(work);
         var preview = Game.PreviewAi();
         var summary = Text(AiSummary(preview), "ai-summary");
@@ -80,12 +80,12 @@ public sealed partial class HamwareUI
             status.name = "ai-status";
             modal.Add(status);
         }
-        modal.Add(ActionButton("計画に戻る", "close-ai", Render, "quiet"));
+        modal.Add(ActionButton("予定に戻る", "close-ai", Render, "quiet"));
     }
 
     private static string AiSummary(AiWeek ai)
     {
-        if (ai == null) return "調査前の追加要望を含むため、レビュー結果は週報で確認できます。";
+        if (ai == null) return "調査前の追加要望を含むため、レビュー結果は週のふりかえりで確認できるよ。";
         return $"新規 {N(ai.Added)}点　／　確認 {N(ai.Reviewed)}点　／　未確認 {N(ai.PendingAfter)}点　 ·　AIによる品質変化 {Signed(ai.QualityChange)}" +
             $"\n翌週の予算 {ai.CreditsAfter}　 ·　公開後の障害確率に ＋{N(ai.NextExtraRisk * 100m)}ポイント（翌週から）";
     }
@@ -99,7 +99,7 @@ public sealed partial class HamwareUI
         title.name = "ai-result";
         scroll.Add(title);
         var review = report.Tasks.FirstOrDefault(t => t.Purpose == TaskPurpose.AiReview);
-        string people = review == null ? "割当なし" :
+        string people = review == null ? "予定なし" :
             string.Join(" ／ ", review.Contributions.Select(c => $"{c.EmployeeName} {c.WorkedHours}h"));
         scroll.Add(Text($"持ち越し {N(ai.PendingBefore)}点　／　レビュー　{people}", "report-line"));
         var summary = Text(AiSummary(ai), "ai-summary");

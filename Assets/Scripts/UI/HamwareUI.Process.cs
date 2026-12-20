@@ -35,7 +35,7 @@ public sealed partial class HamwareUI
             {
                 DevelopmentProcess.Scrum => "計画4h → 開発1週 → レビューと振り返り6h。試作の段階で声が届きます。",
                 DevelopmentProcess.Waterfall => "設計12h → 機能の完成まで実装 → 検証8h。設計後の変更には手戻りが生じます。",
-                _ => "会議や工程の制約なし。前提の仕事を終えたら次の仕事に進めます。"
+                _ => "会議や工程の制約なし。必要なおしごとが終わったら次に進めるよ。"
             };
         }
         foreach (DevelopmentProcess value in Enum.GetValues(typeof(DevelopmentProcess)))
@@ -102,7 +102,7 @@ public sealed partial class HamwareUI
         body.Add(Text("顧客の声と変更受付", "section-title"));
         body.Add(Text(state.Method == DevelopmentProcess.Scrum
             ? "レビューで試作への反応を確認。初回の問い合わせは公開週の確定時から。縮小は計画と開発で可能です。"
-            : "初回の問い合わせは公開翌週の確定時から。設計時の追加要望は工数が確定し、実装・検証で届くと影響調査が必要です。", "small"));
+            : "初回の問い合わせは公開翌週の確定時から。設計時の追加要望は必要な時間がすぐにわかり、実装・検証で届くと影響調査が必要です。", "small"));
         if (Game.Change != null) body.Add(Text(ChangeImpact(Game.Change), "growth-note"));
         var last = Game.History.LastOrDefault(w => w.Feedback != null);
         if (last != null) body.Add(Text($"W{last.Week}　{last.Feedback}", "process-help"));
@@ -126,7 +126,7 @@ public sealed partial class HamwareUI
         heading.name = "process-result";
         view.Add(heading);
         foreach (var task in report.Tasks.Where(t => t.Purpose == TaskPurpose.Process))
-            view.Add(Text($"{task.Name}　実勤務 {task.WorkedHours}h　／　累計 {task.ProgressAfter}/{task.RequiredProgress}h", "report-line"));
+            view.Add(Text($"{task.Name}　おしごと {task.WorkedHours}h　／　累計 {task.ProgressAfter}/{task.RequiredProgress}h", "report-line"));
         if (report.Feedback != null) view.Add(Text(report.Feedback, "process-help"));
         view.Add(Text(NextStep(next.Phase), "small"));
     }

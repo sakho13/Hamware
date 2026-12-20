@@ -103,8 +103,8 @@ public partial class GameSimulation
         bool contractWork = task.Purpose == TaskPurpose.Contract && Contract?.ReleasedWeek == 0;
         if (!featureWork && !contractWork) return null;
         if (!Process.CanBuild) return Process.Method == DevelopmentProcess.Scrum
-            ? "工程待ち　計画を終えた次の開発週に割り当てられます。"
-            : "工程待ち　設計を終えた次の実装工程に割り当てられます。";
+            ? "工程待ち　計画を終えた次の開発週に始められるよ。"
+            : "工程待ち　設計を終えた次の実装工程で始められるよ。";
         if (Change?.TaskId == task.Id && Change.NeedsSurvey)
             return "工程待ち　仕様変更の影響調査を完了し、週を確定してください。";
         return null;

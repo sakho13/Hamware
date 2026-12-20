@@ -107,7 +107,7 @@ public partial class GameSimulation
     public bool TryChooseInitialStack(string id, out string reason)
     {
         var target = TechnologyStack.Find(id);
-        if (!CanChooseInitialStack) reason = "初期構成は第1週の工数割当・監視追加前に選んでください。";
+        if (!CanChooseInitialStack) reason = "初期構成は第1週に、おしごとや監視の予定を入れる前に選んでね。";
         else if (target == null) reason = "未定義の技術構成です。";
         else
         {

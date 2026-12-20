@@ -8,21 +8,49 @@ internal sealed class StudioActivity
     public bool Repairing { get; }
     public bool Working => Jobs.Count > 0;
     public IReadOnlyList<AllocationSnapshot> Jobs { get; }
-    public string Label => Repairing ? "復旧担当" : Working ? "作業中" : "待機中";
-    public string Reaction => Tired ? "少し休みたいな…" : Repairing ? "復旧、急ぎます！" :
-        Working ? $"今週は {Jobs.Sum(j => j.Hours)}h 分、任せてね！" : "次は何をしよう？";
+    public string Label => Repairing ? "復旧中" : Working ? "おしごと中" : "のんびり中";
+    public string Reaction { get; }
 
-    private StudioActivity(Employee employee, IEnumerable<AllocationSnapshot> jobs, IncidentState incident)
+    private string Say(GameSimulation game)
+    {
+        if (Tired) return "ふぁあ…少し休みたいな";
+        if (Repairing) return "本番障害！ 復旧するよ！";
+        if (!Working) return "次はなにしよう？";
+
+        // いちばん長く担当するおしごとについて話す。同じ予定なら再描画しても同じセリフ。
+        var job = Jobs[0];
+        if (job.TaskId == game.Change?.TaskId) return "仕様変更、まかせて！";
+        return job.Purpose switch
+        {
+            TaskPurpose.Interview => "どんな子かな？",
+            TaskPurpose.Hiring => "新しい席、用意しなきゃ！",
+            TaskPurpose.AiReview => "コードレビューするよ！",
+            TaskPurpose.Sales => "提案、行ってきます！",
+            TaskPurpose.Monitoring => "API監視、まかせて！",
+            TaskPurpose.Migration => "移行の準備、よし！",
+            TaskPurpose.Answer => "お返事を書いてくるね",
+            TaskPurpose.Faq => "FAQをまとめるよ！",
+            TaskPurpose.Improvement when job.Type == TaskType.Architecture => "技術的負債、減らそうね",
+            TaskPurpose.Improvement => "テスト、通るかな？",
+            TaskPurpose.Process => $"{job.TaskName}の時間だよ",
+            _ when job.TaskName.Contains("API") => "APIの実装、まかせて！",
+            _ when job.Type == TaskType.FrontendImplementation => "画面を作るよ！",
+            _ => $"今週は{Jobs.Sum(j => j.Hours)}h、まかせて！"
+        };
+    }
+
+    private StudioActivity(Employee employee, IEnumerable<AllocationSnapshot> jobs, GameSimulation game)
     {
         Tired = employee.Fatigue >= PrototypePresentation.SleepyFaceThreshold;
         Jobs = jobs.OrderByDescending(a => a.Hours).ToList();
-        Repairing = incident.Active && Jobs.Any(a => a.TaskId == incident.TaskId);
+        Repairing = game.Incidents.Active && Jobs.Any(a => a.TaskId == game.Incidents.TaskId);
+        Reaction = Say(game);
     }
 
     public static StudioActivity[] From(GameSimulation game)
     {
         var byEmployee = game.GetAllocations().ToLookup(a => a.EmployeeId);
-        return game.Employees.Select(e => new StudioActivity(e, byEmployee[e.Id], game.Incidents)).ToArray();
+        return game.Employees.Select(e => new StudioActivity(e, byEmployee[e.Id], game)).ToArray();
     }
 }
 

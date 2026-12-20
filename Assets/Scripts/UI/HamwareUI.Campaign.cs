@@ -20,7 +20,7 @@ public sealed partial class HamwareUI
         header.Add(Text("HAMWARE", "logo"));
         content.Add(header);
         content.Add(Text("どんなサービスを育てますか？", "launch-title"));
-        content.Add(Text("2人のチームで毎週の仕事を計画。機能を公開したら、利用者の声や本番障害にも対応しましょう。", "modal-copy"));
+        content.Add(Text("まずは2人で、今週のおしごとを決めよう。機能を公開したら、利用者の声や本番障害にも対応しよう！", "modal-copy"));
         var choices = Box("choices");
         var seed = SeedInput(1);
         var selected = ProcessSelector(content, DevelopmentProcess.Free);
@@ -97,7 +97,7 @@ public sealed partial class HamwareUI
             Render();
             return;
         }
-        EnterGame(Game.Process.IsFree ? "社員を選び、仕事に時間を割り当てましょう。残した時間は休養になります。" : NextStep(Game.Process.Phase));
+        EnterGame(Game.Process.IsFree ? "なかまを選んで、今週のおしごとを決めよう！ あいた時間はゆっくりおやすみ。" : NextStep(Game.Process.Phase));
     }
 
     private void EnterGame(string message)
@@ -113,8 +113,8 @@ public sealed partial class HamwareUI
 
     private void AddLoadButtons(VisualElement parent)
     {
-        parent.Add(ActionButton("手動分を読込", "load", () => LoadSlot(false), "quiet"));
-        parent.Add(ActionButton("自動分を読込", "load-auto", () => LoadSlot(true), "quiet"));
+        parent.Add(ActionButton("手動保存から", "load", () => LoadSlot(false), "quiet"));
+        parent.Add(ActionButton("自動保存から", "load-auto", () => LoadSlot(true), "quiet"));
     }
 
     private void LoadSlot(bool automatic)
@@ -134,7 +134,7 @@ public sealed partial class HamwareUI
         var card = Modal(slot + "から再開しますか？");
         card.Add(Text("現在の未保存の変更は失われます。", "modal-copy"));
         card.Add(ActionButton("読み込む", "confirm-load", Load, "primary"));
-        card.Add(ActionButton("計画に戻る", "close-modal", CloseModal, "quiet"));
+        card.Add(ActionButton("予定に戻る", "close-modal", CloseModal, "quiet"));
     }
 
     private void SaveManual()
@@ -143,14 +143,14 @@ public sealed partial class HamwareUI
         {
             RememberTaskScroll();
             _message = Session.TrySave(ManualPath, out var error)
-                ? $"Week {Game.CurrentWeek} の計画を手動保存しました。"
+                ? $"第{Game.CurrentWeek}週の予定を手動保存したよ。"
                 : error;
             Render();
         }
         if (!File.Exists(ManualPath)) { Save(); return; }
         var card = Modal("前回の手動保存を上書きしますか？");
         card.Add(ActionButton("上書きする", "confirm-save", Save, "primary"));
-        card.Add(ActionButton("計画に戻る", "close-modal", CloseModal, "quiet"));
+        card.Add(ActionButton("予定に戻る", "close-modal", CloseModal, "quiet"));
     }
 
     private void RememberTaskScroll()
@@ -188,7 +188,7 @@ public sealed partial class HamwareUI
             var card = Box("feature");
             card.Add(Text(feature.Name, "feature-title"));
             if (published != null)
-                card.Add(Text($"Week {published.Week} に公開済み", "small"));
+                card.Add(Text($"第{published.Week}週に公開済み", "small"));
             else
             {
                 bool ready = Game.CanRelease(feature.Id, out var reason);
@@ -255,7 +255,7 @@ public sealed partial class HamwareUI
         {
             var blockers = Game.GetBlockers(task);
             if (blockers.Count > 0)
-                view.Add(Text($"{task.Name} は割当不可。先に完了する仕事　" + string.Join("、", blockers.Select(b => b.Name)), "small"));
+                view.Add(Text($"「{task.Name}」の前に、これを終わらせよう" + string.Join("、", blockers.Select(b => b.Name)), "small"));
         }
         view.Add(Text("プロダクトの変化", "section-title"));
     }

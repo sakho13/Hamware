@@ -122,19 +122,19 @@ public class RecruitmentTests
         Assert.IsTrue(g.TryHire(e, "engineer", out _));
         Assert.IsTrue(g.TrySetInterviewHours(e, "cs", 2, out _));
         Assert.IsFalse(g.TryHire(e, "pm", out var conflict));
-        StringAssert.Contains("面談", conflict);
+        StringAssert.Contains("おはなし", conflict);
         Assert.AreEqual(34, e.AvailableHours);
         Assert.IsTrue(g.TrySetInterviewHours(e, "cs", 0, out _));
         Assert.IsTrue(g.TryHire(e, "pm", out _));
         Assert.IsFalse(g.TrySetInterviewHours(e, "cs", 1, out var full));
-        StringAssert.Contains("採用枠", full);
+        StringAssert.Contains("満員", full);
         Assert.AreEqual(0, g.RemainingHireSlots);
         Assert.AreEqual(32, e.AvailableHours);
         g.AdvanceWeek();
         Assert.AreEqual(4, g.Employees.Select(x => x.Id).Distinct().Count());
         Assert.AreEqual(160, g.TotalWeeklyHours);
         Assert.IsFalse(g.TryHire(e, "cs", out full));
-        StringAssert.Contains("採用枠", full);
+        StringAssert.Contains("満員", full);
         Assert.AreEqual(0, g.AllocatedHours);
     }
 

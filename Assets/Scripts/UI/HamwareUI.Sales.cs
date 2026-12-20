@@ -25,7 +25,7 @@ public sealed partial class HamwareUI
                     () => { _selected = index; ShowSales(); }, index == _selected ? "primary" : "quiet"));
             }
             card.Add(staff);
-            card.Add(Text("営業も開発と同じ勤務時間を使います。受注は1件まで。契約機能を公開した翌週に採用枠が1つ増えます。", "muted"));
+            card.Add(Text("営業も開発も、おしごと時間は共通だよ。受注は1件まで。契約機能を公開した翌週から、もう1人誘えるよ。", "muted"));
             var row = Box("candidate-row");
             foreach (var offer in Game.Deals) row.Add(OfferCard(offer, confirm));
             scroll.Add(row);
@@ -33,11 +33,11 @@ public sealed partial class HamwareUI
         else DrawContract(scroll, deal);
         card.Add(scroll);
         var status = Text(message.Length > 0 ? message : deal == null ?
-            "営業力は Sales 70%・CustomerSupport 20%・Planning 10% と疲労で決まります。" :
+            "営業力は Sales 70%・CustomerSupport 20%・Planning 10% とつかれで決まるよ。" :
             "契約先とその利用者は、通常の顧客数・満足度とは別に集計します。", failed ? "warning" : "growth-note");
         status.name = "sales-status";
         card.Add(status);
-        card.Add(ActionButton("計画に戻る", "close-sales", Render, "quiet"));
+        card.Add(ActionButton("予定に戻る", "close-sales", Render, "quiet"));
     }
 
     private VisualElement OfferCard(SalesDeal d, string confirm)
@@ -67,13 +67,13 @@ public sealed partial class HamwareUI
             input.AddToClassList("hours-input");
             edit.Add(input);
             edit.Add(Text("h", "unit"));
-            edit.Add(ActionButton(employee.Name + " の営業を設定", "pitch-" + d.Id, () =>
+            edit.Add(ActionButton(employee.Name + " の営業を決定", "pitch-" + d.Id, () =>
             {
                 bool ok = Session.TrySetSalesHours(employee, d.Id, input.value, out var why);
-                ShowSales(ok ? $"{employee.Name} の営業を {input.value}h に設定しました。週の確定で進みます。" : why, !ok);
+                ShowSales(ok ? $"{employee.Name}の営業は {input.value}h。週を進めると反映されるよ。" : why, !ok);
             }));
             panel.Add(edit);
-            panel.Add(Text($"チーム計 {Game.PlannedSalesHours(d.Id)}h・本人 {current}h   ／   本人計{finish}hで完了見込み。0hで取消。", "small"));
+            panel.Add(Text($"チーム計 {Game.PlannedSalesHours(d.Id)}h・本人 {current}h   ／   本人計{finish}hで完了見込み。0hで取り消せるよ。", "small"));
         }
         else
         {
@@ -130,7 +130,7 @@ public sealed partial class HamwareUI
             row.Add(box);
         }
         Group($"契約先  {d.Companies}社   ／   満足度 {d.ClientSatisfaction}", d.Requirement, d.CoreProgress, d.CoreHours,
-            d.ReleasedWeek > 0 ? "契約履行済み。公開の翌週から採用枠 ＋1。" :
+            d.ReleasedWeek > 0 ? "契約履行済み。公開の翌週からなかまの枠 ＋1。" :
             "納期内の公開で満足度 ＋15。未公開で納期を過ぎると毎週 −10、公開便益は1減ります。");
         Group($"利用者  {d.ActiveUsers} / {d.Seats}人   ／   満足度 {d.UserSatisfaction}", d.Usability, d.UxProgress, d.UxHours,
             d.UxDone ? "改善済み。公開後は毎週、満足度 ＋5。" :
@@ -154,7 +154,7 @@ public sealed partial class HamwareUI
         var publish = ActionButton("契約機能を公開", "publish-contract", () =>
         {
             bool ok = Session.TryRelease(d.Id, out var why);
-            ShowSales(ok ? "公開しました。翌週から採用枠が1つ増えます。" : why, !ok);
+            ShowSales(ok ? "公開しました。来週からもう1人誘えるよ。" : why, !ok);
         }, "primary");
         bool ready = Game.CanRelease(d.Id, out var blocker);
         publish.SetEnabled(ready);
@@ -179,7 +179,7 @@ public sealed partial class HamwareUI
                 continue;
             }
             scroll.Add(Text(ContractLine(d, report.Week + 1) +
-                (d.ReleasedWeek == report.Week ? "   採用枠 ＋1" : ""), "report-line"));
+                (d.ReleasedWeek == report.Week ? "   なかまの枠 ＋1" : ""), "report-line"));
             scroll.Add(Text($"契約先 {d.Companies}社・満足度 {d.ClientSatisfaction}　{d.Requirement} {N(d.CoreProgress)}/{d.CoreHours}h相当\n" +
                 $"利用者 {d.ActiveUsers}/{d.Seats}人・満足度 {d.UserSatisfaction}・離脱 {d.LostUsers}人　{d.Usability} {N(d.UxProgress)}/{d.UxHours}h相当", "small"));
         }

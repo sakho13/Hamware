@@ -342,6 +342,7 @@ public class PrototypeUITests
         yield return AssertOffice(5);
         Click("hamster-4");
         StringAssert.Contains(Game.Employees[4].Name, _ui.Root.Q<Label>("allocation-title").text);
+        StringAssert.Contains("満員", _ui.Root.Q<Button>("recruit").text);
         yield return Capture("office-5.png", 1280, 720);
         Assert.AreEqual(1, Game.Releases.Count);
         Assert.AreEqual(0, Game.RemainingHireSlots);
@@ -747,7 +748,9 @@ public class PrototypeUITests
         Click("close-recruit");
         Click("advance");
         Click("confirm-week");
-        StringAssert.Contains("面談完了", _ui.Root.Q<Label>("recruit-result-engineer").text);
+        var interview = _ui.Root.Q<Label>("recruit-result-engineer").text;
+        StringAssert.Contains("ハム森とおはなし", interview);
+        StringAssert.Contains("おはなし完了", interview);
         Click("continue");
         Allocate(Game.Employees[0], Game.Tasks[0], 37);
         Click("recruit");
@@ -760,11 +763,11 @@ public class PrototypeUITests
         Click("hire-engineer");
         Assert.AreEqual(2, Game.Employees.Count);
         Assert.AreEqual("41 / 80 h", _ui.Root.Q<Label>(className: "metric-value").text);
-        StringAssert.Contains("残り1枠", _ui.Root.Q<Button>("recruit").text);
+        StringAssert.Contains("あと1人", _ui.Root.Q<Button>("recruit").text);
         yield return Capture("recruitment.png");
         yield return Capture("recruitment-1280x720.png", 1280, 720);
         Click("hire-pm");
-        StringAssert.Contains("採用枠", _ui.Root.Q("candidate-cs").Q<Label>(className: "warning").text);
+        StringAssert.Contains("満員", _ui.Root.Q("candidate-cs").Q<Label>(className: "warning").text);
         Click("close-recruit");
         Click("save");
         Click("load");
@@ -772,7 +775,8 @@ public class PrototypeUITests
         Assert.AreEqual(35, Game.AvailableHours);
         Click("advance");
         Click("confirm-week");
-        StringAssert.Contains("Week 3", _ui.Root.Q<Label>("recruit-result-engineer").text);
+        StringAssert.Contains("第3週", _ui.Root.Q<Label>("recruit-result-engineer").text);
+        StringAssert.Contains("お迎え準備", _ui.Root.Q("unlock-welcome").Q<Label>(className: "stamp-evidence").text);
         yield return Capture("recruitment-report.png");
         Click("continue");
         Click("load-auto");
@@ -823,7 +827,7 @@ public class PrototypeUITests
         var task = Game.Tasks.First();
         Allocate(Game.Employees.First(), task, 13);
         Click("save");
-        StringAssert.Contains("手動保存しました", _ui.Root.Q<Label>("status").text);
+        StringAssert.Contains("第1週の予定を手動保存したよ", _ui.Root.Q<Label>("status").text);
         AdvanceAndContinue();
         Click("load");
         Click("confirm-load");
@@ -913,6 +917,33 @@ public class PrototypeUITests
         StringAssert.Contains(frontendEmployee.Name, _ui.Root.Q<Label>("allocation-title").text);
         yield return Capture("planning.png");
         yield return Capture("planning-1280x720.png", 1280, 720);
+    }
+
+    [UnityTest]
+    public IEnumerator FriendlyPlanningKeepsTechnicalTermsAndSeparatesTimeFromProgress()
+    {
+        Assert.AreEqual("今週のおしごと", _ui.Root.Q<Button>("work-tab").text);
+        StringAssert.Contains("なかま", _ui.Root.Q<Label>("status").text);
+        var worker = Game.Employees[0];
+        var task = Game.Tasks[0];
+        Allocate(worker, task, 16);
+        StringAssert.Contains("APIの実装", _ui.Root.Q<Label>("reaction").text);
+        StringAssert.Contains("つかれ", _ui.Root.Q<Label>("forecast-" + task.Id).text);
+        yield return Capture("words-work.png", 1280, 720);
+        Click("profile");
+        Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text.Contains("おやすみ") && l.text.Contains("24h")));
+        yield return Capture("words-profile.png", 1280, 720);
+        Click("close-modal");
+        Click("advance");
+        Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text.Contains("おしごと 16h") && l.text.Contains("おやすみ 64h")));
+        yield return Capture("words-confirm.png", 1280, 720);
+        Click("confirm-week");
+        var summary = _ui.Root.Q<Label>(className: "report-summary").text;
+        StringAssert.Contains("おしごと時間 16h", summary);
+        StringAssert.Contains("進んだ量", summary);
+        Assert.AreNotEqual(16m, Game.LastWeekResult.AppliedProgress);
+        Assert.IsTrue(_ui.Root.Q("report-content").Query<Label>().ToList().Any(l => l.text.Contains("技術的負債")));
+        yield return Capture("words-report.png", 1280, 720);
     }
 
     [UnityTest]

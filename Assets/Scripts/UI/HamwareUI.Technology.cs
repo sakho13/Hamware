@@ -47,7 +47,7 @@ public sealed partial class HamwareUI
                 }, "primary");
                 choose.SetEnabled(Game.CanChooseInitialStack);
                 card.Add(choose);
-                if (!Game.CanChooseInitialStack) card.Add(Text("割当または監視計画があります。第2週から移行できます。", "warning"));
+                if (!Game.CanChooseInitialStack) card.Add(Text("おしごとか監視の予定が入っているよ。第2週から移行できるよ。", "warning"));
             }
             else
             {
@@ -75,10 +75,10 @@ public sealed partial class HamwareUI
                 ShowTechnicalWork(ok ? Game.MonitoringTask : null);
             }));
         scroll.Add(ops);
-        scroll.Add(Text($"習熟は実勤務{TechnologyPractice.StepHours}hごとに＋5%（最大＋20%）。習熟・移行・監視は完了した週の翌週から有効です。", "small"));
+        scroll.Add(Text($"習熟はおしごと{TechnologyPractice.StepHours}hごとに＋5%（最大＋20%）。習熟・移行・監視は完了した週の翌週から有効です。", "small"));
         scroll.Add(Text("倍率と所要時間はゲーム内の設定です。実製品の性能や料金を示すものではありません。", "small"));
         panel.Add(scroll);
-        panel.Add(ActionButton("計画に戻る", "close-technology", CloseModal, "quiet"));
+        panel.Add(ActionButton("予定に戻る", "close-technology", CloseModal, "quiet"));
     }
 
     private static void StackMetric(VisualElement parent, string label, string value)
@@ -92,7 +92,7 @@ public sealed partial class HamwareUI
     private void ShowTechnicalWork(DevelopmentTask added)
     {
         if (added != null) _operations = false;
-        if (added != null) _message = $"「{added.Name}」を追加しました。合計{added.RequiredProgressHours}hの勤務を割り当ててください。";
+        if (added != null) _message = $"「{added.Name}」を追加しました。みんなで合計{added.RequiredProgressHours}hの予定を入れてね。";
         Render();
         if (added == null) return;
         var list = Root.Q<ScrollView>("tasks");
@@ -111,6 +111,6 @@ public sealed partial class HamwareUI
             scroll.Add(Text($"{t.Name}   {t.ProgressAfter:0}/{t.RequiredProgress}h" + (t.CompletedThisWeek ? "   完了" : "   作業中"), "small"));
         foreach (var employee in report.Employees)
             foreach (var p in employee.Practice)
-                scroll.Add(Text($"{employee.Name}   {PrototypePresentation.TechnologyName(p.Technology)}   実勤務 {p.WorkedHours}h   ／   習熟 {p.Before} → {p.After}h   翌週 ×{N(TechnologyPractice.Rate(p.After))}", "small"));
+                scroll.Add(Text($"{employee.Name}   {PrototypePresentation.TechnologyName(p.Technology)}   おしごと {p.WorkedHours}h   ／   習熟 {p.Before} → {p.After}h   翌週 ×{N(TechnologyPractice.Rate(p.After))}", "small"));
     }
 }
