@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v8の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v9の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 8;
+    private const int Version = 9;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -60,6 +60,7 @@ internal static class CampaignJournal
         if (version < 1 || version > Version) throw new InvalidDataException("未対応の保存バージョンです。");
         string id = ReadId(input);
         Require(ProductCatalog.All.Any(p => p.Id == id));
+        Require(version >= 9 || id != ProductCatalog.InheritedId);
         uint seed = input.ReadUInt32();
         reportOpen = input.ReadBoolean();
         int currentWeek = ReadCount(input, MaxWeeks);
@@ -402,6 +403,19 @@ internal static class CampaignJournal
             output.Write(inquiry.Topic);
             output.Write(inquiry.Age);
             output.Write(inquiry.Resolved);
+        }
+        if (version >= 9)
+        {
+            var album = game.Milestones;
+            output.Write(album.ReleaseCount);
+            output.Write(album.LastNotificationWeek);
+            output.Write(album.Entries.Count);
+            foreach (var award in album.Entries)
+            {
+                WriteId(output, award.Id);
+                output.Write(award.Week);
+                output.Write(award.Evidence);
+            }
         }
         if (version >= 3)
         {

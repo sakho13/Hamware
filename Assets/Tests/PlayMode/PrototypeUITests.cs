@@ -41,6 +41,92 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Milestones_DebtChallengeCanBePlayedAndResumed()
+    {
+        Click("restart");
+        Click("switch-inherited");
+        Assert.AreEqual(92m, Game.Product.TechnicalDebt);
+        for (int week = 0; week < 2; week++)
+        {
+            for (int i = 0; i < 2; i++)
+                if (!Game.Tasks[i].IsCompleted) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+            Click("advance");
+            Click("confirm-week");
+            if (week == 0) Assert.IsNull(_ui.Root.Q("unlock-debt"));
+            else
+            {
+                Assert.IsNotNull(_ui.Root.Q("unlock-debt"));
+                yield return Capture("album-debt.png", 1280, 720);
+            }
+            Click("continue");
+        }
+        Click("load-auto");
+        Click("confirm-load");
+        Assert.IsNotNull(_ui.Root.Q("record-debt"));
+        Assert.IsNull(_ui.Root.Q("unlock-debt"));
+        Click("continue");
+        Click("release-entry");
+        AdvanceAndContinue();
+        Assert.AreEqual(4, Game.CurrentWeek);
+    }
+
+    [UnityTest]
+    public IEnumerator Milestones_OnlyConfirmedReleasesCountAndReloadDoesNotNotifyAgain()
+    {
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        Click("release-entry");
+        Click("milestones");
+        StringAssert.Contains("0 / 3", _ui.Root.Q<Label>("trio-progress").text);
+        Assert.IsFalse(_ui.Root.Q("award-launch").ClassListContains("earned"));
+        Click("close-modal");
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsNotNull(_ui.Root.Q("unlock-launch"));
+        Assert.IsNotNull(_ui.Root.Q("unlock-incident"));
+        StringAssert.Contains("収支入力", _ui.Root.Q("unlock-launch").Q<Label>(className: "stamp-evidence").text);
+        Click("continue");
+        Click("load-auto");
+        Click("confirm-load");
+        Assert.IsNull(_ui.Root.Q("unlock-launch"));
+        Assert.IsNull(_ui.Root.Q("unlock-incident"));
+        Assert.IsNotNull(_ui.Root.Q("record-launch"));
+        Assert.IsNotNull(_ui.Root.Q("record-incident"));
+        yield return Capture("album-resume.png", 1280, 720);
+        Click("continue");
+        AdvanceAndContinue();
+        Click("milestones");
+        Assert.IsTrue(_ui.Root.Q("award-nap").ClassListContains("earned"));
+        StringAssert.Contains("1 / 3", _ui.Root.Q<Label>("trio-progress").text);
+        yield return Capture("album-rest.png", 1280, 720);
+        Click("close-modal");
+
+        var update = Game.Tasks.Single(t => t.Id == Game.Change.TaskId);
+        var ux = Game.Tasks.Single(t => Game.Features.Single(f => f.Id == "ux").TaskIds.Contains(t.Id));
+        for (int i = 0; i < 8 && (!update.IsCompleted || !ux.IsCompleted); i++)
+        {
+            if (!update.IsCompleted) Allocate(Game.Employees[0], update, 40);
+            if (!ux.IsCompleted) Allocate(Game.Employees[1], ux, 40);
+            AdvanceAndContinue();
+        }
+        Click("release-ux");
+        Click("release-" + Game.Change.FeatureId);
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsNotNull(_ui.Root.Q("unlock-trio"));
+        Click("continue");
+        Click("milestones");
+        Assert.IsNull(_ui.Root.Q("trio-progress"));
+        StringAssert.Contains("累計3件", _ui.Root.Q("award-trio").Q<Label>(className: "award-evidence").text);
+        yield return Capture("album-trio.png", 1280, 720);
+        Click("close-modal");
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsNull(_ui.Root.Q("unlock-trio"));
+        Assert.IsNull(_ui.Root.Q("unlock-nap"));
+    }
+
+    [UnityTest]
     public IEnumerator Process_ScrumReviewAndPartialMeetingResume()
     {
         Click("restart");
@@ -470,7 +556,7 @@ public class PrototypeUITests
         Assert.IsNotNull(_ui.Root.Q("record-launch"));
         Click("continue");
         Click("milestones");
-        Assert.AreEqual(8, _ui.Root.Q("album").Query(className: "award").ToList().Count);
+        Assert.AreEqual(10, _ui.Root.Q("album").Query(className: "award").ToList().Count);
         StringAssert.Contains("収支入力", _ui.Root.Q("award-launch").Q<Label>(className: "award-evidence").text);
         yield return Capture("medals.png", 1280, 720);
         Assert.IsTrue(_ui.Root.Q("album").Query<Label>().ToList().Any(l => l.text.Contains("第2週")));

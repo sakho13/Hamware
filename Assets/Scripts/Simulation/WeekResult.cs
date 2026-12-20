@@ -9,6 +9,8 @@ public sealed class WeekResult
     public IReadOnlyList<EmployeeWeekResult> Employees { get; }
     public IReadOnlyList<TaskWeekResult> Tasks { get; }
     public ProductWeekResult Product { get; }
+    public IEnumerable<TaskWeekResult> Hires =>
+        Tasks.Where(t => t.Purpose == TaskPurpose.Hiring && t.CompletedThisWeek);
     public long WorkedHours { get; }
     public decimal AppliedProgress { get; }
 

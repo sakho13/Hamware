@@ -15,6 +15,7 @@ public partial class GameSimulation
     public ProductState Product { get; }
     /// <summary>これから計画・確定する週番号。1ターンは1週間。</summary>
     public int CurrentWeek { get; private set; } = 1;
+    public MilestoneAlbum Milestones { get; private set; } = MilestoneAlbum.Empty;
 
     // v1の過去週には成長を遡及させない。再生開始前にだけ設定する。
     internal int GrowthStartWeek { get; private set; } = 1;
@@ -215,7 +216,10 @@ public partial class GameSimulation
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
             activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, change, deals, prepared.Ai, Process, process, feedback);
 
+        var milestones = Milestones.After(result);
+
         prepared.Commit();
+        Milestones = milestones;
         AiCredits = prepared.Ai.CreditsAfter;
         PendingReview = prepared.Ai.PendingAfter;
         CurrentAi = AiPlan.Off;

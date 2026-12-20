@@ -33,7 +33,7 @@ public class StudioMilestoneTests
         var game = ProductCatalog.Create("business", 1972);
         var first = game.Employees[0];
         StudioMilestone Award(string id) => StudioMilestone.From(game).Single(a => a.Id == id);
-        Assert.AreEqual(8, StudioMilestone.From(game).Select(a => a.Id).Distinct().Count());
+        Assert.AreEqual(10, StudioMilestone.From(game).Select(a => a.Id).Distinct().Count());
         Assert.IsTrue(game.TrySetInterviewHours(first, "pm", 8, out _));
         Assert.IsTrue(game.TrySetInterviewHours(first, "cs", 8, out _));
         game.AdvanceWeek();
