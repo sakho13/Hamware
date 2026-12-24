@@ -352,7 +352,8 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .ticket-feature { color: #426951; font-size: 16px; margin-top: 3px; }
 .ticket-plan { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 7px 0 3px; }
 .ticket-remaining { font-size: 16px; -unity-font-style: bold; margin-right: 18px; }
-.ticket-assignment { font-size: 16px; }
+.ticket-assignment { font-size: 16px; white-space: normal; max-width: 100%; }
+.ticket.drop-active { background-color: #e5f7e9; border-color: #20724b; }
 .kanban .ticket Button { margin: 6px 0 0; min-height: 34px; font-size: 16px; white-space: normal; }
 .kanban .ticket-edit { background-color: #e3f1e9; color: #16563b; border-color: #c3ded0; }
 .kanban .ticket-edit:hover { background-color: #c9e6d5; }
@@ -361,10 +362,19 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .board-people { margin: 12px 0 0; }
 .board-hint { font-size: 16px; color: #41614c; margin: 0 18px 0 6px; }
 .board-person { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; justify-content: center; min-width: 0; height: 80px; margin: 0 5px; background-color: #fff4da; border-radius: 14px; border-width: 2px; border-color: #e3d3ad; }
-.board-person .hamster { scale: 0.68 0.68; margin: 0 -8px 0 -15px; }
+.board-person:hover { border-color: #468062; }
+.board-avatar { width: 60px; height: 60px; border-radius: 30px; flex-shrink: 0; align-items: center; justify-content: center; border-width: 2px; }
+.board-avatar.member-0 { background-color: #ffe1a1; border-color: #bc6c16; }
+.board-avatar.member-1 { background-color: #c5e6ff; border-color: #3677ae; }
+.board-avatar.member-2 { background-color: #c2efd3; border-color: #328260; }
+.board-avatar.member-3 { background-color: #f9d0df; border-color: #af5070; }
+.board-avatar.member-4 { background-color: #e3d7ff; border-color: #8058af; }
+.board-avatar .hamster { scale: 0.54 0.54; }
+.board-person .board-avatar { margin-right: 10px; }
+.ticket-plan .board-avatar { width: 36px; height: 36px; margin: 2px 5px 2px 0; }
+.ticket-plan .board-avatar .hamster { scale: 0.32 0.32; }
 .board-person-name { font-size: 17px; -unity-font-style: bold; color: #493f2b; }
-.board-person.drop-active { background-color: #caebd5; border-color: #27674e; }
-.board-drag { position: absolute; width: 270px; font-size: 17px; padding: 10px; border-radius: 10px; background-color: #205644; color: white; }
+.board-drag { position: absolute; }
 .board-editor { width: 800px; padding: 24px; margin: 0; }
 .board-editor .modal-title { margin-bottom: 10px; }
 .board-menu Button { flex-grow: 1; padding: 6px; font-size: 17px; }

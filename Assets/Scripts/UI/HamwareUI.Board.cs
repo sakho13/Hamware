@@ -61,17 +61,17 @@ public sealed partial class HamwareUI
         var columns = Box("board-columns");
         board.Add(columns);
         var footer = Box("board-people");
-        footer.Add(Text("カードをドラッグ\nまたは担当を選択", "board-hint"));
-        var targets = new List<VisualElement>();
+        footer.Add(Text("なかまをカードへ\nドラッグ", "board-hint"));
         for (int i = 0; i < employees.Count; i++)
         {
+            int index = i;
             var e = employees[i];
-            var target = Box("board-person");
-            target.name = "drop-" + e.Id;
-            target.Add(Hamster(e.Fatigue, i));
-            target.Add(Text($"{e.Name}　空き {e.AvailableHours}h", "board-person-name"));
-            targets.Add(target);
-            footer.Add(target);
+            var source = Box("board-person");
+            source.name = "drag-" + e.Id;
+            source.Add(BoardAvatar(i));
+            source.Add(Text($"{e.Name}　空き {e.AvailableHours}h", "board-person-name"));
+            EnableMemberDrag(source, board, index, ticket => EditTicket(ticket, board, view, index));
+            footer.Add(source);
         }
         board.Add(footer);
 
@@ -107,7 +107,7 @@ public sealed partial class HamwareUI
                     for (; index < end; index++)
                     {
                         var ticket = list[index];
-                        var card = TicketCard(ticket, board, targets, view);
+                        var card = TicketCard(ticket, board, view);
                         if (ticket.Id == reveal) card.AddToClassList("ticket-revealed");
                         scroll.Add(card);
                     }
@@ -147,8 +147,18 @@ public sealed partial class HamwareUI
         Draw();
     }
 
-    private VisualElement TicketCard(TicketBoard.Ticket ticket, VisualElement board,
-        List<VisualElement> targets, BoardView view)
+    // 既存の顔と同じ名簿順で色を決める。カードの絞り込みや分担順には依存しない。
+    private VisualElement BoardAvatar(int index)
+    {
+        var employee = Game.Employees[index];
+        var avatar = Box("board-avatar");
+        avatar.AddToClassList("member-" + index);
+        avatar.tooltip = employee.Name;
+        avatar.Add(Hamster(employee.Fatigue, index));
+        return avatar;
+    }
+
+    private VisualElement TicketCard(TicketBoard.Ticket ticket, VisualElement board, BoardView view)
     {
         var card = Box("ticket");
         card.name = "ticket-" + ticket.Id;
@@ -165,6 +175,17 @@ public sealed partial class HamwareUI
         card.Add(Text(feature, "ticket-feature"));
         var plan = Box("ticket-plan");
         plan.Add(Text(ticket.Remaining, "ticket-remaining"));
+        foreach (var id in ticket.Owners)
+        {
+            for (int i = 0; i < Game.Employees.Count; i++)
+            {
+                if (Game.Employees[i].Id != id) continue;
+                var avatar = BoardAvatar(i);
+                avatar.name = "owner-" + id;
+                plan.Add(avatar);
+                break;
+            }
+        }
         plan.Add(Text(ticket.Assignment, "ticket-assignment"));
         card.Add(plan);
         foreach (var blocker in ticket.Blockers)
@@ -176,12 +197,12 @@ public sealed partial class HamwareUI
         {
             card.Add(ActionButton(ticket.Owners.Count == 0 ? "担当を選ぶ" : "担当・時間を調整",
                 "assign-" + ticket.Id, () => EditTicket(ticket, board, view, null), "ticket-edit"));
-            EnableTicketDrag(card, board, targets, ticket.Title, index => EditTicket(ticket, board, view, index));
+            card.userData = ticket;
         }
         return card;
     }
 
-    private void EditTicket(TicketBoard.Ticket ticket, VisualElement board, BoardView view, int? droppedOn)
+    private void EditTicket(TicketBoard.Ticket ticket, VisualElement board, BoardView view, int? draggedMember)
     {
         var task = Game.Tasks.Single(t => t.Id == ticket.Id);
         var layer = Box("overlay");
@@ -231,66 +252,83 @@ public sealed partial class HamwareUI
         int current = _selected;
         if (ticket.Owners.Count > 0 && !ticket.Owners.Contains(Game.Employees[current].Id))
             current = Game.Employees.ToList().FindIndex(e => e.Id == ticket.Owners[0]);
-        int first = droppedOn ?? (view.Owner >= 2 ? view.Owner - 2 : current);
+        int first = draggedMember ?? (view.Owner >= 2 ? view.Owner - 2 : current);
         Select(first);
         panel.schedule.Execute(() => menu.ElementAt(first).Focus());
     }
 
-    private static void EnableTicketDrag(VisualElement card, VisualElement board, List<VisualElement> targets,
-        string title, Action<int> onDrop)
+    private void EnableMemberDrag(VisualElement source, VisualElement board, int index, Action<TicketBoard.Ticket> onDrop)
     {
         int pointer = -1;
         Vector2 start = default;
-        Label ghost = null;
-        int TargetAt(Vector2 p) => targets.FindIndex(t => t.worldBound.Contains(p));
+        VisualElement ghost = null, highlighted = null;
+        // スクロール領域からはみ出したカードや、検索前のカードにはドロップさせない。
+        VisualElement TargetAt(Vector2 pos)
+        {
+            var hit = board.panel?.Pick(pos);
+            while (hit != null && hit != board)
+            {
+                if (hit.userData is TicketBoard.Ticket && board.Contains(hit)) return hit;
+                hit = hit.parent;
+            }
+            return null;
+        }
         void Clear()
         {
             pointer = -1;
             ghost?.RemoveFromHierarchy();
             ghost = null;
-            foreach (var t in targets) t.RemoveFromClassList("drop-active");
+            highlighted?.RemoveFromClassList("drop-active");
+            highlighted = null;
         }
-        card.RegisterCallback<PointerDownEvent>(evt =>
+        source.RegisterCallback<PointerDownEvent>(evt =>
         {
-            if (evt.button != 0 || pointer >= 0 || evt.target is Button) return;
+            if (evt.button != 0 || pointer >= 0 || !evt.isPrimary) return;
             pointer = evt.pointerId;
             start = evt.position;
-            card.CapturePointer(pointer);
+            source.CapturePointer(pointer);
             evt.StopPropagation();
         });
-        card.RegisterCallback<PointerMoveEvent>(evt =>
+        source.RegisterCallback<PointerMoveEvent>(evt =>
         {
             if (evt.pointerId != pointer) return;
             Vector2 pos = evt.position;
             if (ghost == null)
             {
                 if (Vector2.Distance(start, pos) < 6) return;
-                ghost = Text(title, "board-drag");
+                ghost = BoardAvatar(index);
+                ghost.AddToClassList("board-drag");
                 ghost.pickingMode = PickingMode.Ignore;
+                ghost.Query().ForEach(child => child.pickingMode = PickingMode.Ignore);
                 board.Add(ghost);
             }
             var local = board.WorldToLocal(pos);
-            ghost.style.left = Mathf.Clamp(local.x - 90, 0, board.layout.width - 280);
-            ghost.style.top = local.y - 58;
-            int hit = TargetAt(pos);
-            for (int i = 0; i < targets.Count; i++) targets[i].EnableInClassList("drop-active", hit == i);
+            ghost.style.left = Mathf.Clamp(local.x - 30, 0, board.layout.width - 60);
+            ghost.style.top = Mathf.Clamp(local.y - 68, 0, board.layout.height - 60);
+            var hit = TargetAt(pos);
+            if (hit != highlighted)
+            {
+                highlighted?.RemoveFromClassList("drop-active");
+                highlighted = hit;
+                highlighted?.AddToClassList("drop-active");
+            }
             evt.StopPropagation();
         });
-        card.RegisterCallback<PointerUpEvent>(evt =>
+        source.RegisterCallback<PointerUpEvent>(evt =>
         {
             if (evt.pointerId != pointer || evt.button != 0) return;
-            int hit = ghost == null ? -1 : TargetAt(evt.position);
-            card.ReleasePointer(pointer);
+            var ticket = ghost == null ? null : TargetAt(evt.position)?.userData as TicketBoard.Ticket;
+            source.ReleasePointer(pointer);
             Clear();
             evt.StopPropagation();
-            if (hit >= 0) onDrop(hit);
+            if (ticket != null) onDrop(ticket);
         });
-        card.RegisterCallback<PointerCancelEvent>(evt =>
+        source.RegisterCallback<PointerCancelEvent>(evt =>
         {
             if (evt.pointerId != pointer) return;
-            card.ReleasePointer(pointer);
+            source.ReleasePointer(pointer);
             Clear();
         });
-        card.RegisterCallback<PointerCaptureOutEvent>(evt => { if (evt.pointerId == pointer) Clear(); });
+        source.RegisterCallback<PointerCaptureOutEvent>(evt => { if (evt.pointerId == pointer) Clear(); });
     }
 }

@@ -364,6 +364,11 @@ public class PrototypeUITests
         yield return Capture("hours-five.png", 1280, 720);
         Click("board-open");
         Assert.AreEqual(5, _ui.Root.Query(className: "board-person").ToList().Count);
+        yield return null;
+        yield return null;
+        var roster = _ui.Root.Q(className: "board-people").Query(className: "board-avatar").ToList();
+        Assert.AreEqual(5, roster.Select(a => a.resolvedStyle.backgroundColor).Distinct().Count());
+        Assert.AreEqual(5, roster.Select(a => a.resolvedStyle.borderTopColor).Distinct().Count());
         yield return Capture("board-five.png", 1280, 720);
         Click("board-close");
         Click("advance");
@@ -1158,13 +1163,18 @@ public class PrototypeUITests
         yield return null;
         yield return Capture("board-start.png", 1280, 720);
         var card = _ui.Root.Q("lane-Todo").Q(cardId);
-        var target = _ui.Root.Q("drop-" + owner.Id);
+        var source = _ui.Root.Q("drag-" + owner.Id);
         var seed = Game.RandomState;
-        Drag(card, 0, _ui.Root.Q("lane-Done").worldBound.center - card.worldBound.center);
+        Drag(card, 0, source.worldBound.center - card.worldBound.center);
+        Assert.IsNull(_ui.Root.Q("board-assignment"));
+        Drag(source, 0, _ui.Root.Q("lane-Done").worldBound.center - source.worldBound.center);
         Assert.IsNull(_ui.Root.Q("board-assignment"));
         Assert.IsFalse(task.IsCompleted);
         var title = card.Q<Label>(className: "ticket-title");
-        Drag(title, 0, target.worldBound.center - title.worldBound.center);
+        var face = source.Q(className: "board-avatar");
+        Drag(face, 0, title.worldBound.center - face.worldBound.center);
+        Assert.IsNull(_ui.Root.Q(className: "board-drag"));
+        Assert.IsNull(_ui.Root.Q(className: "drop-active"));
         var panel = _ui.Root.Q("board-assignment");
         Assert.IsNotNull(panel);
         Assert.IsTrue(panel.Q("pick-" + owner.Id).ClassListContains("primary"));
@@ -1184,6 +1194,7 @@ public class PrototypeUITests
         Assert.AreEqual(seed, Game.RandomState);
         Assert.AreEqual(0, Game.Releases.Count);
         Assert.IsNotNull(_ui.Root.Q("lane-Todo").Q(cardId));
+        Assert.IsTrue(_ui.Root.Q(cardId).Q("owner-" + owner.Id).ClassListContains("member-1"));
         Click("board-close");
         Click("save");
         Click("board-open");
@@ -1193,6 +1204,7 @@ public class PrototypeUITests
         Assert.AreEqual(12, Game.AllocatedHours);
         Click("apply-" + task.Id);
         Assert.AreEqual(0, Game.AllocatedHours);
+        Assert.IsNull(_ui.Root.Q(cardId).Q(className: "board-avatar"));
         Click("board-close");
         Click("load");
         Click("confirm-load");
@@ -1201,6 +1213,7 @@ public class PrototypeUITests
         task = Game.Tasks.Single(t => t.Id == savedId);
         Click("board-open");
         StringAssert.Contains("12h", _ui.Root.Q(cardId).Q<Label>(className: "ticket-assignment").text);
+        Assert.IsTrue(_ui.Root.Q(cardId).Q("owner-" + owner.Id).ClassListContains("member-1"));
         Click("board-close");
         Click("employee-" + Game.Employees[1].Id);
         Assert.AreEqual(12, _ui.Root.Q<SliderInt>("slider-" + task.Id).value);
@@ -1208,8 +1221,8 @@ public class PrototypeUITests
         yield return null;
         yield return null;
         card = _ui.Root.Q(cardId);
-        target = _ui.Root.Q("drop-" + Game.Employees[0].Id);
-        Drag(card, 0, target.worldBound.center - card.worldBound.center);
+        source = _ui.Root.Q("drag-" + Game.Employees[0].Id);
+        Drag(source, 0, card.worldBound.center - source.worldBound.center);
         var editor = _ui.Root.Q("board-assignment");
         editor.Q<SliderInt>("slider-" + task.Id).value = 8;
         Assert.AreEqual(12, Game.AllocatedHours);
@@ -1222,6 +1235,9 @@ public class PrototypeUITests
         Assert.AreEqual(20, Game.AllocatedHours);
         Assert.AreEqual(8, Game.GetAllocatedHours(Game.Employees[0], task));
         Assert.AreEqual(12, Game.GetAllocatedHours(Game.Employees[1], task));
+        Assert.AreEqual(2, _ui.Root.Q(cardId).Query(className: "board-avatar").ToList().Count);
+        for (int i = 0; i < 2; i++)
+            Assert.IsTrue(_ui.Root.Q(cardId).Q("owner-" + Game.Employees[i].Id).ClassListContains("member-" + i));
         yield return Capture("board-shared.png", 1280, 720);
     }
 
@@ -1239,6 +1255,15 @@ public class PrototypeUITests
         Assert.IsNotNull(_ui.Root.Q("lane-Done").Q("ticket-" + form.Id));
         Assert.IsNull(_ui.Root.Q("assign-" + form.Id));
         Assert.IsNull(_ui.Root.Q("assign-" + totals.Id));
+        yield return null;
+        yield return null;
+        var source = _ui.Root.Q("drag-" + Game.Employees[0].Id);
+        var done = _ui.Root.Q("ticket-" + form.Id);
+        Assert.IsNotNull(done.Q("owner-" + Game.Employees[1].Id));
+        Drag(source, 0, done.worldBound.center - source.worldBound.center);
+        Assert.IsNull(_ui.Root.Q("board-assignment"));
+        Drag(source, 0, _ui.Root.Q("ticket-" + totals.Id).worldBound.center - source.worldBound.center);
+        Assert.IsNull(_ui.Root.Q("board-assignment"));
         yield return Capture("board-columns.png", 1280, 720);
         _ui.Root.Q<DropdownField>("board-feature").index = 3;
         Assert.IsNull(_ui.Root.Q("ticket-" + api.Id));
