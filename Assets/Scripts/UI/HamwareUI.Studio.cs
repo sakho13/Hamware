@@ -120,6 +120,16 @@ public sealed partial class HamwareUI
         return tools;
     }
 
+    // UI Toolkit の判定時間は公開されていないため、Windows ではマウスの設定を参照する。
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDoubleClickTime();
+
+    public static int DoubleClickTimeMs => (int)GetDoubleClickTime();
+#else
+    public static int DoubleClickTimeMs => 500;
+#endif
+
     private VisualElement DrawStudio(StudioActivity[] activities)
     {
         if (_studio == null)
@@ -144,6 +154,11 @@ public sealed partial class HamwareUI
         {
             var target = ActionButton("", name, () => Choose(index), "desk-hit");
             target.tooltip = Game.Employees[index].Name + "　クリックでおしごと、ダブルクリックで注目";
+            // 判定は押した時点、ClickEvent は離した時点。2回目を押している間も画面を維持する。
+            target.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button == 0 && waitingFor == index) pending?.Pause();
+            }, TrickleDown.TrickleDown);
             target.RegisterCallback<ClickEvent>(evt =>
             {
                 if (evt.clickCount == 0 || !target.enabledInHierarchy) return;
@@ -164,7 +179,7 @@ public sealed partial class HamwareUI
                 {
                     waitingFor = -1;
                     if (stage.enabledInHierarchy) Choose(index);
-                }).StartingIn(280);
+                }).StartingIn(DoubleClickTimeMs + 1);
             }, TrickleDown.TrickleDown);
             return target;
         }

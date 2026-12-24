@@ -492,13 +492,16 @@ public class PrototypeUITests
         target.SendEvent(wheel);
     }
 
-    private static void LeftClick(VisualElement target, int count)
+    private static void LeftClick(VisualElement target)
     {
-        var input = new Event { type = EventType.MouseUp, button = 0, clickCount = count,
-            mousePosition = target.worldBound.center };
-        using var click = ClickEvent.GetPooled(input);
-        click.target = target;
-        target.SendEvent(click);
+        var input = new Event { type = EventType.MouseDown, button = 0, mousePosition = target.worldBound.center };
+        using var down = PointerDownEvent.GetPooled(input);
+        down.target = target;
+        target.SendEvent(down);
+        input.type = EventType.MouseUp;
+        using var up = PointerUpEvent.GetPooled(input);
+        up.target = target;
+        target.SendEvent(up);
     }
 
     [UnityTest]
@@ -559,9 +562,13 @@ public class PrototypeUITests
         var lens = GameObject.Find("Studio Lens").GetComponent<Camera>();
         var original = lens.orthographicSize;
         var target = _ui.Root.Q("hamster-1");
-        LeftClick(target, 1);
-        LeftClick(target, 2);
-        yield return new WaitForSecondsRealtime(.35f);
+        float interval = HamwareUI.DoubleClickTimeMs / 1000f;
+        LeftClick(target);
+        yield return new WaitForSecondsRealtime(Mathf.Min(.35f, interval * .7f));
+        Assert.IsNull(_ui.Root.Q("planner"), "2回目のクリックを待つ間は担当パネルを開かない");
+        Assert.AreSame(target, _ui.Root.Q("hamster-1"));
+        LeftClick(target);
+        yield return new WaitForSecondsRealtime(interval + .1f);
         Assert.IsNull(_ui.Root.Q("planner"));
         Assert.Less(lens.orthographicSize, original);
         yield return new WaitForSecondsRealtime(2.2f);
@@ -572,8 +579,10 @@ public class PrototypeUITests
         Click("camera-home");
         yield return null;
         yield return null;
-        LeftClick(_ui.Root.Q("desk-0"), 1);
-        yield return new WaitForSecondsRealtime(.4f);
+        LeftClick(_ui.Root.Q("desk-0"));
+        Assert.IsNull(_ui.Root.Q("planner"));
+        yield return new WaitForSecondsRealtime(interval + .1f);
+        Assert.IsNotNull(_ui.Root.Q("planner"));
         StringAssert.Contains(Game.Employees[0].Name, _ui.Root.Q<Label>("allocation-title").text);
     }
 
