@@ -23,6 +23,7 @@ public sealed partial class HamwareUI
         int ready = Game.Features.Count(f => Game.CanRelease(f.Id, out _));
         links.Add(ActionButton("今週のおしごと", "work-tab", () => SwitchView(OfficeView.Work),
             _view == OfficeView.Service ? "quiet" : "primary"));
+        links.Add(ActionButton("カンバン", "board-open", () => ShowBoard(), "quiet"));
         links.Add(ActionButton(ready > 0 ? $"公開・運用  ({ready})" : "公開・運用", "service-tab",
             () => SwitchView(OfficeView.Service), _view == OfficeView.Service ? "primary" : "quiet"));
         if (_view == OfficeView.Overview)

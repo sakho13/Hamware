@@ -312,3 +312,70 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .staff .staff-hours.on-leave { color: #285e8a; -unity-font-style: bold; }
 .staff .staff-hours.on-extra { color: #984919; -unity-font-style: bold; }
 .full-team .staff-hours { font-size: 13px; }
+
+/* カンバン */
+.kanban { width: 96%; height: 94%; max-height: 94%; padding: 18px 22px; background-color: #fffaf0; }
+.board-heading, .board-filters, .board-columns, .board-people, .lane-head, .ticket-head, .board-menu { flex-direction: row; align-items: center; flex-shrink: 0; }
+.kanban:disabled { opacity: 1; }
+.kanban .modal-title { margin: 0 14px 0 6px; color: #174b3b; font-size: 31px; }
+.board-week { font-size: 17px; color: #8a5225; background-color: #ffe9bd; border-radius: 14px; padding: 4px 12px; }
+.board-special { flex-grow: 1; -unity-text-align: middle-right; color: #596e60; margin-right: 12px; font-size: 16px; }
+.kanban Button { font-size: 17px; min-height: 38px; padding: 6px 14px; }
+.board-heading Button { margin-left: 6px; }
+.board-filters { background-color: #f4eedf; padding: 8px 12px 8px 2px; margin: 13px 4px 12px; border-radius: 14px; }
+.board-key { font-size: 16px; color: #554c39; margin: 0 8px 0 16px; }
+.board-filters DropdownField, .board-filters TextField { height: 39px; min-width: 0; flex-grow: 1; flex-basis: 0; font-size: 17px; margin: 0; }
+.board-filters #board-search, .board-filters #board-feature { flex-grow: 1.55; }
+.board-filters .unity-base-popup-field__input, .board-filters #board-search .unity-base-text-field__input { border-radius: 8px; background-color: #fffefa; color: #234c3e; border-width: 1px; border-color: #d6ccbb; padding: 5px 12px; }
+.board-filters .unity-base-popup-field__text { color: #234c3e; white-space: nowrap; }
+.board-filters Button { margin-left: 14px; }
+.board-columns { flex-grow: 1; flex-shrink: 1; min-height: 0; flex-basis: 0; align-items: stretch; }
+.board-column { flex-grow: 1; flex-basis: 0; min-width: 0; border-radius: 16px; margin: 0 5px; padding: 10px 6px 8px 11px; }
+.lane-head { margin: 4px 8px 12px; }
+.lane-title { font-size: 22px; -unity-font-style: bold; margin-right: 12px; }
+.lane-count { border-radius: 14px; color: white; font-size: 16px; padding: 2px 11px; -unity-font-style: bold; }
+.lane-Todo { background-color: #f4ebdb; color: #754a25; }
+.lane-Todo .lane-count { background-color: #9a632c; }
+.lane-Doing { background-color: #e2eef6; color: #285674; }
+.lane-Doing .lane-count { background-color: #3f7193; }
+.lane-Done { background-color: #e1f0e6; color: #225844; }
+.lane-Done .lane-count { background-color: #347456; }
+.lane-empty { -unity-text-align: middle-center; margin: 50px 20px 0; font-size: 17px; }
+.board-scroll { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.ticket { flex-shrink: 0; margin: 0 6px 10px 0; padding: 12px 15px; border-width: 2px; border-color: #ffffff; border-radius: 13px; color: #253f34; background-color: #fffefa; }
+.ticket:hover { border-color: #9bbaab; }
+.ticket-revealed { border-color: #db912d; background-color: #fff7df; }
+.ticket-kind { border-radius: 7px; background-color: #e9efdf; color: #335642; padding: 3px 9px; font-size: 15px; }
+.ticket-due { font-size: 15px; color: #716955; flex-grow: 1; -unity-text-align: middle-right; }
+.ticket-urgent { color: #b6321c; -unity-font-style: bold; }
+.ticket-title { font-size: 21px; -unity-font-style: bold; margin-top: 5px; }
+.ticket-feature { color: #426951; font-size: 16px; margin-top: 3px; }
+.ticket-plan { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 7px 0 3px; }
+.ticket-remaining { font-size: 16px; -unity-font-style: bold; margin-right: 18px; }
+.ticket-assignment { font-size: 16px; white-space: normal; max-width: 100%; }
+.ticket.drop-active { background-color: #e5f7e9; border-color: #20724b; }
+.kanban .ticket Button { margin: 6px 0 0; min-height: 34px; font-size: 16px; white-space: normal; }
+.kanban .ticket-edit { background-color: #e3f1e9; color: #16563b; border-color: #c3ded0; }
+.kanban .ticket-edit:hover { background-color: #c9e6d5; }
+.kanban .ticket-link { background-color: #fff0d4; color: #804415; border-color: #eed5b3; }
+.kanban .ticket-link:hover { background-color: #ffe1ad; }
+.board-people { margin: 12px 0 0; }
+.board-hint { font-size: 16px; color: #41614c; margin: 0 18px 0 6px; }
+.board-person { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; justify-content: center; min-width: 0; height: 80px; margin: 0 5px; background-color: #fff4da; border-radius: 14px; border-width: 2px; border-color: #e3d3ad; }
+.board-person:hover { border-color: #468062; }
+.board-avatar { width: 60px; height: 60px; border-radius: 30px; flex-shrink: 0; align-items: center; justify-content: center; border-width: 2px; }
+.board-avatar.member-0 { background-color: #ffe1a1; border-color: #bc6c16; }
+.board-avatar.member-1 { background-color: #c5e6ff; border-color: #3677ae; }
+.board-avatar.member-2 { background-color: #c2efd3; border-color: #328260; }
+.board-avatar.member-3 { background-color: #f9d0df; border-color: #af5070; }
+.board-avatar.member-4 { background-color: #e3d7ff; border-color: #8058af; }
+.board-avatar .hamster { scale: 0.54 0.54; }
+.board-person .board-avatar { margin-right: 10px; }
+.ticket-plan .board-avatar { width: 36px; height: 36px; margin: 2px 5px 2px 0; }
+.ticket-plan .board-avatar .hamster { scale: 0.32 0.32; }
+.board-person-name { font-size: 17px; -unity-font-style: bold; color: #493f2b; }
+.board-drag { position: absolute; }
+.board-editor { width: 800px; padding: 24px; margin: 0; }
+.board-editor .modal-title { margin-bottom: 10px; }
+.board-menu Button { flex-grow: 1; padding: 6px; font-size: 17px; }
+.board-preview { margin: 10px 0; }
