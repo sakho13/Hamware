@@ -16,6 +16,7 @@ public sealed partial class HamwareUI : MonoBehaviour
     private int _selected;
     private string _message = "";
     private Vector2 _scroll;
+    private Action _discardHourDrafts;
     private GameSimulation Game => Session.Simulation;
 
     private void OnEnable()
@@ -49,6 +50,7 @@ public sealed partial class HamwareUI : MonoBehaviour
 
     private void OnDisable()
     {
+        _discardHourDrafts = null;
         if (_studio != null) Destroy(_studio.gameObject);
         Root?.Clear();
         if (_panel != null) Destroy(_panel);
@@ -89,6 +91,7 @@ public sealed partial class HamwareUI : MonoBehaviour
 
     private void Render()
     {
+        _discardHourDrafts = null;
         Root.Clear();
         var page = Box("page");
         Root.Add(page);
@@ -134,7 +137,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         header.Add(ActionButton(selected.Schedule.IsStandard ? "残業・休暇" : ScheduleLabel(selected.Schedule) + "  ›",
             "schedule", ShowSchedule, "schedule-open"));
         backlog.Add(header);
-        if (Game.Process.IsFree) backlog.Add(Text("時間を選んで、どれくらい進むか見てみよう。「決定」で予定に入るよ。", "muted"));
+        if (Game.Process.IsFree) backlog.Add(Text("バーを動かして、進み具合を見てみよう。1件ずつ「決定」で予定に入るよ。", "muted"));
         var improvements = Box("actions");
         improvements.Add(ActionButton("＋ テストを追加", "add-testing", () => AddWork(TaskType.Testing)));
         improvements.Add(ActionButton("＋ 設計改善を追加", "add-architecture", () => AddWork(TaskType.Architecture)));
@@ -215,58 +218,115 @@ public sealed partial class HamwareUI : MonoBehaviour
         if (task.UsesFixedHours)
             row.Add(Text($"かけた時間だけ進むよ   ／   あと {Game.RemainingFixedHours(task)}h", "tech-note"));
         var change = Game.Change;
-        bool estimate = change?.TaskId == task.Id && !change.Known;
         if (change?.TaskId == task.Id) row.Add(Text(change.Name + "　" + EstimateLine(change), "growth-note"));
         if (change?.PlanningId == task.Id)
             row.Add(Text(change.NeedsSurvey ? "実装前に必須の影響調査です。" :
                 change.Known ? "必要な時間はもうわかっているよ。" : "調査するかは自由だよ。終わると必要な時間がわかるよ。", "growth-note"));
-        row.Add(new ProgressBar
-        {
-            value = (float)(task.CompletedProgressHours / (estimate ? change.Estimate + change.Uncertainty : task.RequiredProgressHours) * 100m),
-            title = estimate ? $"進み具合 {N(task.CompletedProgressHours)} h相当（見積上限比）" :
-                $"進み具合 {N(task.CompletedProgressHours)} / {task.RequiredProgressHours} h相当"
-        });
-        var edit = Box("task-edit");
+        var progress = new ProgressBar { name = "progress-" + task.Id };
+        row.Add(progress);
         var assigned = Game.Employees.Where(e => Game.GetAllocatedHours(e, task) > 0)
             .Select(e => $"{e.Name} {Game.GetAllocatedHours(e, task)}h");
         row.Add(Text(assigned.Any() ? "今週の予定   " + string.Join("  /  ", assigned) : "だれに頼もう？", "small"));
-        var input = new IntegerField { name = "hours-" + task.Id, value = Game.GetAllocatedHours(employee, task), isDelayed = false };
-        input.AddToClassList("hours-input");
-        input.tooltip = "選んだなかまが、このおしごとに使う時間。0で取り消せるよ。";
-        edit.Add(ActionButton("−", "minus-" + task.Id, () => input.value = Math.Max(0, Math.Max(0, input.value) - 1), "step"));
-        edit.Add(input);
-        edit.Add(Text("h", "unit"));
-        int max = employee.AvailableHours + Game.GetAllocatedHours(employee, task);
-        if (task.UsesFixedHours) max = Math.Min(max, Game.RemainingFixedHours(task) + Game.GetAllocatedHours(employee, task));
-        edit.Add(ActionButton("＋", "plus-" + task.Id, () => input.value = input.value >= max ? max : Math.Max(0, input.value) + 1, "step"));
-        var forecast = Text("", "prediction");
-        forecast.name = "forecast-" + task.Id;
-        if (available)
-        {
-            var original = Game.Forecast(employee, task, Game.GetAllocatedHours(employee, task));
-            int target = original.FinishHours ?? max;
-            edit.Add(ActionButton(original.FinishHours.HasValue
-                ? (original.Uncertain ? $"上限まで {target}h" : $"完了まで {target}h") : $"最大 {max}h",
-                "suggest-" + task.Id, () => input.value = target, "suggest"));
-            void Preview(int value)
-            {
-                var f = Game.Forecast(employee, task, value);
-                forecast.text = ForecastText(f);
-                forecast.EnableInClassList("can-finish", f != null && f.Progress >= f.High);
-            }
-            input.RegisterValueChangedCallback(evt => Preview(evt.newValue));
-            forecast.text = ForecastText(original);
-            forecast.EnableInClassList("can-finish", original.Progress >= original.High);
-        }
-        edit.Add(ActionButton("決定", "apply-" + task.Id, () => SetHours(task, input.value), "set-hours"));
-        edit.Add(ActionButton("外す", "cancel-" + task.Id, () => SetHours(task, 0), "quiet"));
-        edit.SetEnabled(available);
-        row.Add(edit);
-        if (available) row.Add(forecast);
+        AddHourEditor(row, employee, task, available, progress);
         if (wait != null) row.Add(Text(wait, "warning"));
         row.Add(Text(blockers.Count > 0 ? "先に終わらせるおしごと　" + string.Join("、", blockers.Select(b => b.Name)) :
             PrototypePresentation.Effect(task, Game.Customers), blockers.Count > 0 ? "warning" : "small"));
         parent.Add(row);
+    }
+
+    private void ShowTaskProgress(ProgressBar bar, DevelopmentTask task, WorkForecast forecast)
+    {
+        var change = Game.Change;
+        bool estimate = change?.TaskId == task.Id && !change.Known;
+        decimal goal = estimate ? change.Estimate + change.Uncertainty : task.RequiredProgressHours;
+        decimal done = task.CompletedProgressHours;
+        decimal projected = Math.Min(goal, done + (forecast?.Progress ?? 0m));
+        string amount = projected > done ? $"週末の見込み  {N(done)} → {N(projected)}" : $"進み具合  {N(done)}";
+        bar.title = $"{amount} / {N(goal)} h相当" + (estimate ? "（見積上限比）" : "");
+        bar.value = (float)(projected / goal * 100m);
+    }
+
+    private void AddHourEditor(VisualElement row, Employee employee, DevelopmentTask task, bool available,
+        ProgressBar progress)
+    {
+        int saved = Game.GetAllocatedHours(employee, task);
+        var original = available ? Game.Forecast(employee, task, saved) : null;
+        int max = original?.MaxHours ?? 0;
+        var edit = Box("task-edit");
+        var slider = new SliderInt(0, max) { name = "slider-" + task.Id, value = saved, fill = true };
+        slider.AddToClassList("hours-slider");
+        slider.tooltip = $"0〜{max}h。ドラッグか左右キーで1hずつ変えられるよ。";
+        var input = new IntegerField { name = "hours-" + task.Id, value = saved, isDelayed = false };
+        input.AddToClassList("hours-input");
+        input.tooltip = "このおしごとに使う時間。0hにして決定すると担当から外れるよ。";
+        void Step(int delta)
+        {
+            long next = (long)input.value + delta;
+            input.value = (int)Math.Max(0, Math.Min(next, max));
+        }
+        slider.RegisterCallback<NavigationMoveEvent>(evt =>
+        {
+            if (evt.direction == NavigationMoveEvent.Direction.Left) Step(-1);
+            else if (evt.direction == NavigationMoveEvent.Direction.Right) Step(1);
+            else return;
+            slider.focusController.IgnoreEvent(evt);
+            evt.StopImmediatePropagation();
+        }, TrickleDown.TrickleDown);
+        edit.Add(slider);
+        edit.Add(Text($"{max}h", "hour-limit"));
+        edit.Add(ActionButton("−", "minus-" + task.Id, () => Step(-1), "step"));
+        edit.Add(input);
+        edit.Add(Text("h", "unit"));
+        edit.Add(ActionButton("＋", "plus-" + task.Id, () => Step(1), "step"));
+        edit.SetEnabled(max > 0);
+        if (max == 0) edit.style.display = DisplayStyle.None;
+        row.Add(edit);
+
+        var choices = Box("task-edit");
+        int? target = original?.FinishHours;
+        var finish = ActionButton(target is int needed
+            ? (original.Uncertain ? $"見積上限まで {needed}h" : $"完了まで {needed}h")
+            : "完了まで", "suggest-" + task.Id, () => input.value = target ?? saved, "suggest");
+        finish.SetEnabled(target.HasValue);
+        if (!finish.enabledSelf) finish.tooltip = "今週使える時間だけでは終わらないよ。";
+        choices.Add(finish);
+        choices.Add(ActionButton("残り全部", "all-" + task.Id, () => input.value = max, "suggest"));
+        var remove = ActionButton("外す", "cancel-" + task.Id, () => input.value = 0, "quiet");
+        remove.SetEnabled(saved > 0);
+        choices.Add(remove);
+        var revert = ActionButton("取消", "revert-" + task.Id, () => input.value = saved, "quiet");
+        choices.Add(revert);
+        var apply = ActionButton("決定", "apply-" + task.Id, () => SetHours(task, input.value), "set-hours");
+        choices.Add(apply);
+        choices.SetEnabled(max > 0);
+        if (max == 0) choices.style.display = DisplayStyle.None;
+
+        var forecast = Text("", "prediction");
+        forecast.name = "forecast-" + task.Id;
+        if (available) row.Add(forecast);
+        row.Add(choices);
+        if (!available)
+        {
+            ShowTaskProgress(progress, task, null);
+            return;
+        }
+
+        void Preview(int hours)
+        {
+            var f = hours == saved ? original : Game.Forecast(employee, task, hours);
+            ShowTaskProgress(progress, task, f);
+            slider.SetValueWithoutNotify(Mathf.Clamp(hours, 0, max));
+            revert.SetEnabled(hours != saved);
+            apply.SetEnabled(hours != saved && f != null);
+            forecast.text = f == null ? $"残り時間を確認して、0〜{max}hで入力してね。" :
+                ForecastText(f, employee, hours, saved);
+            forecast.EnableInClassList("can-finish", f != null && f.Progress >= f.High);
+            forecast.EnableInClassList("invalid-hours", f == null);
+        }
+        slider.RegisterValueChangedCallback(evt => input.value = evt.newValue);
+        input.RegisterValueChangedCallback(evt => Preview(evt.newValue));
+        _discardHourDrafts += () => input.value = saved;
+        Preview(saved);
     }
 
     private void SetHours(DevelopmentTask task, int hours)
@@ -280,6 +340,7 @@ public sealed partial class HamwareUI : MonoBehaviour
 
     private VisualElement Modal(string title)
     {
+        _discardHourDrafts?.Invoke();
         Root.Q("overlay")?.RemoveFromHierarchy();
         Root.Q(className: "page").SetEnabled(false);
         var overlay = Box("overlay");

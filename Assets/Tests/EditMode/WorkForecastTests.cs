@@ -52,6 +52,50 @@ public class WorkForecastTests
         Assert.AreEqual(f.Fatigue, a.Fatigue);
     }
 
+    [TestCase(0, 40, 0)]
+    [TestCase(0, 8, 32)]
+    [TestCase(8, 0, 48)]
+    public void ForecastReportsEditableLimitAndFreeHoursWithoutChangingThePlan(int extra, int leave, int capacity)
+    {
+        var g = ProductCatalog.Create("household", 1972);
+        var e = g.Employees[0];
+        var t = g.Tasks[0];
+        Assert.IsTrue(g.TrySetSchedule(e, extra, leave, out _));
+        var before = CampaignJournal.ValidateForSave(g, false);
+        for (int hours = 0; hours <= capacity; hours++)
+        {
+            var f = g.Forecast(e, t, hours);
+            Assert.AreEqual(capacity, f.MaxHours);
+            Assert.AreEqual(capacity - hours, f.AvailableHoursAfter);
+        }
+        Assert.IsNull(g.Forecast(e, t, capacity + 1));
+        CollectionAssert.AreEqual(before, CampaignJournal.ValidateForSave(g, false));
+    }
+
+    [Test]
+    public void OnlyTheEditedAssignmentIsReturnedToTheBudget()
+    {
+        var g = ProductCatalog.Create("household", 1972);
+        var e = g.Employees[0];
+        var t = g.Tasks[0];
+        Assert.IsTrue(g.TrySetSalesHours(e, g.Deals[0].Id, 4, out _));
+        Assert.IsTrue(g.TrySetInterviewHours(e, "engineer", 8, out _));
+        Assert.IsTrue(g.TrySetAllocatedHours(e, g.Tasks[1], 6));
+        Assert.IsTrue(g.TrySetAllocatedHours(e, t, 22));
+        Assert.IsTrue(g.TrySetAllocatedHours(g.Employees[1], t, 5));
+        Assert.AreEqual(0, e.AvailableHours);
+        var f = g.Forecast(e, t, 12);
+        Assert.AreEqual(22, f.MaxHours);
+        Assert.AreEqual(10, f.AvailableHoursAfter);
+        Assert.Greater(g.Forecast(e, t, 0).Progress, 0);
+        Assert.IsNull(g.Forecast(e, t, 23));
+        Assert.AreEqual(22, g.GetAllocatedHours(e, t));
+        Assert.IsTrue(g.TrySetAllocatedHours(e, t, 12));
+        Assert.AreEqual(f.AvailableHoursAfter, e.AvailableHours);
+        g.AdvanceWeek();
+        Assert.AreEqual(f.Fatigue, e.Fatigue);
+    }
+
     [Test]
     public void UnrevealedScopeUsesTheEstimateAndNeverTheHiddenThreshold()
     {
@@ -83,5 +127,10 @@ public class WorkForecastTests
         Assert.IsNull(g.Forecast(a, t, 9));
         Assert.AreEqual(8, g.Forecast(a, t, 0).FinishHours);
         Assert.AreEqual(12m, g.Forecast(a, t, 8).Progress);
+        Assert.IsTrue(g.TrySetAllocatedHours(a, t, 6));
+        var replacement = g.Forecast(a, t, 8);
+        Assert.AreEqual(8, replacement.MaxHours);
+        Assert.AreEqual(32, replacement.AvailableHoursAfter);
+        Assert.IsNull(g.Forecast(a, t, 9));
     }
 }

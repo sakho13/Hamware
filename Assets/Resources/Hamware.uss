@@ -176,6 +176,13 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .planner .task-card { padding: 12px 14px; border-color: #ebddc4; border-width: 1px; border-left-width: 6px; border-left-color: #66a78a; flex-shrink: 0; }
 .planner .urgent { border-color: #d8704d; background-color: #fff3e7; }
 .planner .task-edit Button { padding: 5px 10px; min-height: 38px; font-size: 16px; }
+.planner .hours-slider { flex-grow: 1; flex-basis: 0; min-width: 90px; height: 38px; margin: 0 7px 0 2px; }
+.hours-slider .unity-base-slider__tracker { height: 9px; border-width: 0; border-radius: 6px; background-color: #dbe6db; }
+.hours-slider .unity-base-slider__fill { background-color: #419371; border-radius: 6px; }
+.hours-slider .unity-base-slider__dragger { width: 22px; height: 22px; border-radius: 12px; background-color: #fffdf4; border-width: 4px; border-color: #27674e; }
+.hours-slider .unity-base-slider__dragger-border { display: none; }
+.hours-slider:hover .unity-base-slider__dragger, .hours-slider:focus .unity-base-slider__dragger { background-color: #ffd478; border-color: #174b36; }
+.hour-limit { font-size: 15px; color: #446757; margin-right: 9px; }
 .planner .task-edit .step { background-color: #faedcf; -unity-font-style: bold; }
 .planner .task-edit .suggest { background-color: #e1efea; flex-grow: 1; }
 .planner .task-edit .set-hours { background-color: #27674e; color: white; padding: 5px 18px; }
@@ -183,8 +190,10 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .planner .actions Button { font-size: 16px; padding: 6px 10px; flex-grow: 1; }
 .planner .task-heading { margin-bottom: 2px; }
 .hours-input { width: 68px; }
-.prediction { font-size: 15px; color: #76502c; background-color: #fff2d5; padding: 7px; border-radius: 7px; margin-top: 5px; }
+.prediction { font-size: 16px; color: #76502c; background-color: #fff2d5; padding: 7px; border-radius: 7px; margin-top: 5px; }
 .can-finish { color: #21573f; background-color: #e2f1dd; }
+.invalid-hours { color: #913720; background-color: #ffebe2; }
+.planner .task-edit Button:disabled { opacity: 0.48; }
 .studio-page .footer { background-color: #fff8e8; padding: 3px 16px; border-top-width: 1px; border-top-color: #e3d6bc; }
 .studio-page .status { font-size: 17px; }
 #advance { font-size: 21px; padding: 13px 33px; }
