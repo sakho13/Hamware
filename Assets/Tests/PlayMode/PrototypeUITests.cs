@@ -140,6 +140,7 @@ public class PrototypeUITests
         Assert.IsTrue(blocked.Query<Label>().ToList().Any(l => l.text.Contains("工程待ち")));
         Allocate(Game.Employees[0], plan, 2);
         Click("cancel-" + plan.Id);
+        Click("apply-" + plan.Id);
         Assert.AreEqual(0, Game.AllocatedHours);
         Allocate(Game.Employees[0], plan, 2);
         Allocate(Game.Employees[1], plan, 2);
@@ -708,6 +709,7 @@ public class PrototypeUITests
         Directory.CreateDirectory(directory);
         Click("work-tab");
         Click("cancel-" + Game.Tasks[0].Id);
+        Click("apply-" + Game.Tasks[0].Id);
         Click("menu");
         Click("motion-full");
         var target = (RenderTexture)_ui.Root.Q<Image>("studio-view").image;
@@ -805,6 +807,7 @@ public class PrototypeUITests
         Click("camera-home");
         Assert.IsTrue(_ui.Root.Q("employee-" + game.Employees[0].Id).Q<Label>(className: "staff-state").text.Contains("復旧"));
         Click("cancel-" + game.Incidents.TaskId);
+        Click("apply-" + game.Incidents.TaskId);
         StringAssert.Contains("次は", _ui.Root.Q<Label>("reaction").text);
         Assert.AreEqual(0, game.AllocatedHours);
         Click("suggest-" + game.Incidents.TaskId);
@@ -874,6 +877,7 @@ public class PrototypeUITests
         yield return null;
         _ui.Root.Q<ScrollView>("operations").ScrollTo(_ui.Root.Q("change-card"));
         Assert.IsNotNull(_ui.Root.Q("row-" + Game.Change.TaskId));
+        StringAssert.Contains("〜", _ui.Root.Q<Label>("forecast-" + Game.Change.TaskId).text);
         yield return Capture("change.png", 1280, 720);
         Click("change-reduce");
         Click("change-postpone");
@@ -936,7 +940,8 @@ public class PrototypeUITests
         Click("add-monitoring");
         Allocate(Game.Employees[0], Game.Migration, 30);
         Allocate(Game.Employees[1], Game.Migration, 19);
-        StringAssert.Contains("残り時間", _ui.Root.Q<Label>("status").text);
+        StringAssert.Contains("残り時間", _ui.Root.Q<Label>("forecast-" + Game.Migration.Id).text);
+        Assert.IsFalse(_ui.Root.Q<Button>("apply-" + Game.Migration.Id).enabledInHierarchy);
         Assert.AreEqual(30, Game.AllocatedHours);
         Allocate(Game.Employees[1], Game.Migration, 18);
         Allocate(Game.Employees[1], Game.MonitoringTask, 20);
@@ -1136,6 +1141,121 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Hours_DragStepPreviewAndConfirmWithKeyboard()
+    {
+        var t = Game.Tasks[0];
+        var e = Game.Employees[0];
+        var seed = Game.RandomState;
+        Click("work-tab");
+        yield return null;
+        yield return null;
+        var slider = _ui.Root.Q<SliderInt>("slider-" + t.Id);
+        var input = _ui.Root.Q<IntegerField>("hours-" + t.Id);
+        var line = _ui.Root.Q<Label>("forecast-" + t.Id);
+        Assert.AreEqual(40, slider.highValue);
+        var handle = slider.Q("unity-dragger");
+        Drag(handle, 0, Vector2.right * slider.worldBound.width * .45f);
+        Assert.That(slider.value, Is.InRange(10, 30));
+        Assert.AreEqual(slider.value, input.value);
+        input.value = 15;
+        Assert.AreEqual(15, slider.value);
+        slider.Focus();
+        using (var right = NavigationMoveEvent.GetPooled(NavigationMoveEvent.Direction.Right))
+        {
+            right.target = slider;
+            slider.SendEvent(right);
+        }
+        Assert.AreSame(slider, slider.focusController.focusedElement);
+        Assert.AreEqual(16, input.value);
+        var progress = _ui.Root.Q<ProgressBar>("progress-" + t.Id);
+        Assert.That(progress.value, Is.InRange(1f, 99f));
+        Assert.AreEqual(0m, t.CompletedProgressHours);
+        StringAssert.Contains("空き 24h", line.text);
+        StringAssert.Contains("h相当", line.text);
+        yield return Capture("slider-preview.png", 1280, 720);
+        Click("all-" + t.Id);
+        Assert.AreEqual(40, input.value);
+        Assert.AreEqual(100f, progress.value);
+        StringAssert.Contains("完了見込み", line.text);
+        StringAssert.Contains("つかれ 0 → 10", line.text);
+        Click("suggest-" + t.Id);
+        Assert.AreEqual(31, slider.value);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        Assert.AreEqual(seed, Game.RandomState);
+        yield return Capture("slider-finish.png", 1280, 720);
+        var apply = _ui.Root.Q<Button>("apply-" + t.Id);
+        apply.Focus();
+        using (var submit = NavigationSubmitEvent.GetPooled())
+        {
+            submit.target = apply;
+            apply.SendEvent(submit);
+        }
+        Assert.AreEqual(31, Game.GetAllocatedHours(e, t));
+    }
+
+    [UnityTest]
+    public IEnumerator Hours_RemoveIsADraftUntilConfirmedAndSwitchingDiscardsEdits()
+    {
+        var t = Game.Tasks[0];
+        var e = Game.Employees[0];
+        Allocate(e, t, 20);
+        Allocate(e, Game.Tasks[1], 8);
+        Allocate(Game.Employees[1], t, 4);
+        Click("employee-" + e.Id);
+        string key = "slider-" + t.Id;
+        var slider = _ui.Root.Q<SliderInt>(key);
+        Assert.AreEqual(32, slider.highValue);
+        Click("all-" + t.Id);
+        Assert.AreEqual(32, slider.value);
+        Click("revert-" + t.Id);
+        Assert.AreEqual(20, slider.value);
+        Click("cancel-" + t.Id);
+        Assert.AreEqual(0, slider.value);
+        Assert.AreEqual(20, Game.GetAllocatedHours(e, t));
+        Click("menu");
+        Click("close-modal");
+        Assert.AreEqual(20, slider.value);
+        slider.value = 9;
+        Click("service-tab");
+        Click("work-tab");
+        Assert.AreEqual(20, _ui.Root.Q<SliderInt>(key).value);
+        Click("cancel-" + t.Id);
+        yield return Capture("slider-remove.png", 1280, 720);
+        Click("apply-" + t.Id);
+        Assert.AreEqual(0, Game.GetAllocatedHours(e, t));
+        Assert.AreEqual(4, Game.GetAllocatedHours(Game.Employees[1], t));
+        Assert.AreEqual(12, Game.AllocatedHours);
+    }
+
+    [UnityTest]
+    public IEnumerator Hours_FullLeaveAndOvertimeRespectTheSelectedSchedule()
+    {
+        var id = Game.Tasks[0].Id;
+        Click("work-tab");
+        Click("schedule");
+        Click("schedule-Leave");
+        _ui.Root.Q<IntegerField>("schedule-hours").value = 40;
+        Click("apply-schedule");
+        var slider = _ui.Root.Q<SliderInt>("slider-" + id);
+        Assert.AreEqual(0, slider.highValue);
+        Assert.AreEqual(DisplayStyle.None, slider.parent.style.display.value);
+        Assert.IsFalse(slider.enabledInHierarchy);
+        StringAssert.Contains("休暇", _ui.Root.Q<Label>("forecast-" + id).text);
+        yield return Capture("slider-leave.png", 1280, 720);
+        Click("schedule");
+        Click("schedule-Overtime");
+        _ui.Root.Q<IntegerField>("schedule-hours").value = 8;
+        Click("apply-schedule");
+        Click("all-" + id);
+        Assert.AreEqual(48, _ui.Root.Q<SliderInt>("slider-" + id).value);
+        StringAssert.Contains("つかれ 0 → 26", _ui.Root.Q<Label>("forecast-" + id).text);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        yield return Capture("slider-48.png", 1280, 720);
+        Click("apply-" + id);
+        Assert.AreEqual(48, Game.AllocatedHours);
+    }
+
+    [UnityTest]
     public IEnumerator Allocations_CanBeEditedRejectedCancelledAndReassigned()
     {
         var backend = Game.Tasks.First(t => t.Type == TaskType.BackendImplementation);
@@ -1147,8 +1267,10 @@ public class PrototypeUITests
         Assert.AreEqual(20, Game.AllocatedHours);
         Allocate(backendEmployee, backend, 50);
         Assert.AreEqual(20, Game.AllocatedHours);
-        StringAssert.Contains("残り時間", _ui.Root.Q<Label>("status").text);
+        StringAssert.Contains("残り時間", _ui.Root.Q<Label>("forecast-" + backend.Id).text);
+        Assert.IsFalse(_ui.Root.Q<Button>("apply-" + backend.Id).enabledInHierarchy);
         Click("cancel-" + backend.Id);
+        Click("apply-" + backend.Id);
         Assert.AreEqual(80, Game.AvailableHours);
         Allocate(frontendEmployee, frontend, 30);
         Assert.AreEqual(30, Game.GetAllocatedHours(frontendEmployee, frontend));

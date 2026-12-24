@@ -40,13 +40,18 @@ public sealed partial class HamwareUI
         ShowRecruitment();
     }, "recruit-button");
 
-    private static string ForecastText(WorkForecast f)
+    private static string ForecastText(WorkForecast f, Employee employee, int hours, int saved)
     {
-        if (f == null) return "今週の予定に入れられる時間を超えているよ。";
-        var state = f.Progress >= f.High ? "完了見込み" :
-            f.Uncertain ? $"残り {N(Math.Max(0, f.Low - f.Progress))}〜{N(f.High - f.Progress)}h相当" :
-            $"残り {N(f.High - f.Progress)}h相当";
-        return $"{state}   ／   みんなで ＋{N(f.Progress)}h相当（上限適用前）   ／   来週のつかれ {N(f.Fatigue)}";
+        decimal low = Math.Max(0m, f.Low - f.Progress);
+        decimal high = Math.Max(0m, f.High - f.Progress);
+        string remaining = high == 0 ? "完了見込み" : f.Uncertain
+            ? $"残り {N(low)}〜{N(high)}h相当（見積）" : $"残り {N(high)}h相当";
+        string time = employee.Schedule.Capacity == 0 ? "今週は休暇" : $"この作業 {hours}h　 空き {f.AvailableHoursAfter}h";
+        if (f.MaxHours == 0 && employee.Schedule.Capacity > 0)
+            time = f.AvailableHoursAfter == 0 ? "今週の空きは 0h" : "この作業は割り当て済み";
+        if (hours == 0 && saved > 0) time = $"決定で担当から外す　 空き {f.AvailableHoursAfter}h";
+        return $"{time}　 来週のつかれ {N(employee.Fatigue)} → {N(f.Fatigue)}\n" +
+            $"みんなの進み ＋{N(f.Progress)}h相当（上限適用前）　{remaining}";
     }
 
     private void DrawHud(VisualElement page)

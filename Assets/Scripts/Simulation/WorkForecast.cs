@@ -4,6 +4,9 @@ using System.Linq;
 /// <summary>未確定の計画。時間は対象社員の合計、進捗は全担当者の合計。</summary>
 public sealed class WorkForecast
 {
+    /// <summary>他の予定を維持したまま本人がこの作業に使える合計時間。</summary>
+    public int MaxHours { get; }
+    public int AvailableHoursAfter { get; }
     public decimal Progress { get; }
     public decimal Low { get; }
     public decimal High { get; }
@@ -11,8 +14,11 @@ public sealed class WorkForecast
     public bool Uncertain => Low != High;
     public decimal Fatigue { get; }
 
-    internal WorkForecast(decimal progress, decimal low, decimal high, int? finishHours, decimal fatigue)
+    internal WorkForecast(int maxHours, int availableHoursAfter, decimal progress, decimal low, decimal high,
+        int? finishHours, decimal fatigue)
     {
+        MaxHours = maxHours;
+        AvailableHoursAfter = availableHoursAfter;
         Progress = progress;
         Low = low;
         High = high;
@@ -55,7 +61,7 @@ public partial class GameSimulation
             finish = left;
         }
         int used = employee.AssignedHours - old + hours;
-        return new WorkForecast(Calculate(hours), low, high, finish,
+        return new WorkForecast(max, employee.AvailableHours + old - hours, Calculate(hours), low, high, finish,
             FatigueCalculator.CalculateNextFatigue(employee.Fatigue, used, employee.Schedule));
     }
 }
