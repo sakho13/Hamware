@@ -12,6 +12,10 @@ internal sealed class StudioOffice : MonoBehaviour
     private int visible;
     private Material clay;
     private Camera lens;
+    private GameSimulation boundGame;
+    public StudioCamera Viewpoint { get; private set; }
+    public void Home() => Viewpoint.Home(visible);
+    public void Focus(int index) => Viewpoint.Focus(seats[index].Root);
     private Transform warning;
     private readonly List<Transform> icons = new();
     public RenderTexture Image { get; private set; }
@@ -46,7 +50,7 @@ internal sealed class StudioOffice : MonoBehaviour
     {
         transform.position = new Vector3(0, 0, 5000);
         clay = new Material(Resources.Load<Shader>("StudioClay"));
-        Image = new RenderTexture(1280, 800, 24) { name = "Hamware Office", antiAliasing = 4 };
+        Image = new RenderTexture(1920, 800, 24) { name = "Hamware Office", antiAliasing = 4 };
         Image.Create();
         lens = new GameObject("Studio Lens").AddComponent<Camera>();
         lens.transform.SetParent(transform, false);
@@ -57,6 +61,7 @@ internal sealed class StudioOffice : MonoBehaviour
         lens.backgroundColor = new Color32(166, 208, 184, 255);
         lens.nearClipPlane = .1f;
         lens.farClipPlane = 50;
+        Viewpoint = new StudioCamera(lens);
         Room();
     }
 
@@ -261,14 +266,7 @@ internal sealed class StudioOffice : MonoBehaviour
             }
         }
         visible = count;
-        // 3人のL字型は右手前が開いているので、4人の時より少し寄せる。
-        bool expanded = count > 2;
-        lens.transform.localRotation = Quaternion.Euler(expanded ? 38 : 36, expanded ? -18 : -24, 0);
-        var center = new Vector3(0, 1.36f, expanded ? -2.8f : 0);
-        if (count >= 5) center = new Vector3(-.6f, 1.36f, -4.86f);
-        if (count == 3) center += lens.transform.up * .65f;
-        lens.transform.localPosition = center - lens.transform.forward * 20;
-        lens.orthographicSize = count == 2 ? 5.9f : count == 3 ? 6.95f : count == 4 ? 7.6f : 8.95f;
+        Home();
     }
 
     private Seat Desk(int index)
@@ -295,9 +293,10 @@ internal sealed class StudioOffice : MonoBehaviour
         for (int i = -4; i <= 4; i++)
             for (int j = 0; j < 3; j++)
                 desk.Box(.17f * i, 1.41f, -1.19f + j * .194f, .155f, .088f, .155f, j == 0 ? 0x8eb9aa : Cream, .025f);
-        float monitor = -1.58f * side;
-        desk.Box(monitor, 1.35f, -1.23f, .77f, .13f, .69f, 0x354e51);
-        desk.Box(monitor, 1.67f, -1.23f, .16f, .62f, .17f, 0x37595e);
+        seat.Home = new Vector3(x, .10f, z + .12f);
+        float monitor = -1.37f * side;
+        desk.Box(monitor, 1.35f, -1.51f, .77f, .13f, .69f, 0x354e51);
+        desk.Box(monitor, 1.67f, -1.51f, .16f, .62f, .17f, 0x37595e);
         var screen = new StudioMesh();
         screen.Box(0, 0, 0, 1.41f, 1.06f, .16f, 0x345254, .075f);
         screen.Box(0, 0, -.096f, 1.28f, .9f, .04f, 0x243643);
@@ -306,13 +305,21 @@ internal sealed class StudioOffice : MonoBehaviour
             float width = .5f + .21f * (i % 3);
             screen.Box(-.48f + width / 2, .29f - .138f * i, -.13f, width, .055f, .02f, i % 2 == 0 ? 0x8fe2b1 : 0xffc779);
         }
+        // 背面には小さな肉球マーク。画面とコードはローカル -Z 側にのみ描く。
+        screen.Oval(0, -.055f, .085f, .24f, .16f, .025f, 0x94bbb0);
+        for (int i = -1; i <= 1; i++)
+            screen.Oval(.11f * i, .12f - .045f * Mathf.Abs(i), .085f, .082f, .09f, .025f, 0x94bbb0);
         seat.Monitor = Part(screen, "Console", table);
-        seat.Monitor.localPosition = new Vector3(monitor, 2.04f, -1.26f);
-        seat.Monitor.localRotation = Quaternion.Euler(0, -side * 32, 0);
+        seat.Monitor.localPosition = new Vector3(monitor, 2.04f, -1.51f);
+        Vector3 toSeat = seat.Home - (table.localPosition + seat.Monitor.localPosition * table.localScale.x);
+        seat.Monitor.localRotation = Quaternion.LookRotation(-Vector3.ProjectOnPlane(toSeat, Vector3.up));
         var alert = new StudioMesh();
         alert.Box(0, 0, -.17f, 1.28f, .9f, .05f, 0xda493b);
         alert.Box(0, .13f, -.22f, .12f, .38f, .05f, Cream);
         alert.Oval(0, -.22f, -.22f, .13f, .13f, .08f, Cream);
+        // 復旧中は画面が見えない角度でも上端の赤いランプで判別できる。
+        alert.Box(0, .56f, 0, .52f, .10f, .17f, 0xff4837);
+        alert.Oval(0, .66f, 0, .17f, .20f, .17f, 0xffad49);
         seat.Alert = Part(alert, "Recovery", seat.Monitor);
         float mug = 1.25f * side;
         desk.Oval(mug, 1.28f, -1.12f, .67f, .03f, .58f, 0xd9945c);
@@ -325,7 +332,6 @@ internal sealed class StudioOffice : MonoBehaviour
         seat.Lamp = Part(lamp, "Selected", table);
         Part(desk, "Desk", table);
 
-        seat.Home = new Vector3(x, .10f, z + .12f);
         seat.Corner = new Vector3(x, .10f, front ? -4.66f : 1.86f);
         float stopX = front ? -side * 4.95f : (side > 0 ? -4.88f : 5.25f);
         seat.Turn = new Vector3(stopX, .10f, seat.Corner.z);
@@ -426,6 +432,12 @@ internal sealed class StudioOffice : MonoBehaviour
         warning.gameObject.SetActive(game.Incidents.Active);
         for (int i = 0; i < icons.Count; i++) icons[i].gameObject.SetActive(i < game.Releases.Count);
         Resize(game.Employees.Count);
+        if (boundGame != game)
+        {
+            boundGame = game;
+            Home();
+        }
+        Viewpoint.FollowSelection(seats[selected].Root);
         for (int i = 0; i < visible; i++)
         {
             var seat = seats[i];
@@ -456,27 +468,31 @@ internal sealed class StudioOffice : MonoBehaviour
     {
         Pose(Mathf.Min(Time.deltaTime, .1f));
         if (view == null || view.panel == null) return;
-        Place(phoneHit, new Vector3(0, 1.1f, -2.35f), 1.8f);
+        float scale = Viewpoint.Apply(view.contentRect.size);
+        if (scale <= 0) return;
+        Place(scale, phoneHit, new Vector3(0, 1.1f, -2.35f), 1.8f);
         for (int i = 0; i < visible; i++)
         {
             var seat = seats[i];
-            Place(seat.DeskHit, seat.Bay.localPosition + seat.Home + new Vector3(0, 1.02f, -1.65f), 2.16f);
-            Place(seat.PetHit, seat.Bay.localPosition + seat.Root.localPosition + Vector3.up * 1.14f, 1.65f);
+            Place(scale, seat.DeskHit, seat.Bay.localPosition + seat.Home + new Vector3(0, 1.02f, -1.65f), 2.16f);
+            Place(scale, seat.PetHit, seat.Bay.localPosition + seat.Root.localPosition + Vector3.up * 1.14f, 1.65f);
         }
     }
 
-    // ScaleToFit の余白を含めて、画面上のクリック領域を3D座標に追従させる。
-    private void Place(VisualElement hit, Vector3 local, float diameter)
+    private void Place(float scale, VisualElement hit, Vector3 local, float diameter)
     {
         Vector2 size = view.contentRect.size;
-        if (!(size.x > 0 && size.y > 0)) return;
-        float scale = Mathf.Min(size.x / Image.width, size.y / Image.height);
         Vector3 uv = lens.WorldToViewportPoint(transform.TransformPoint(local));
         float pixels = Mathf.Max(46, diameter * Image.height * scale / (lens.orthographicSize * 2));
+        float x = size.x / 2 + (uv.x - .5f) * Image.width * scale;
+        float y = size.y / 2 + (.5f - uv.y) * Image.height * scale;
+        bool shown = x >= 0 && y >= 0 && x < size.x && y < size.y;
+        hit.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!shown) return;
         hit.style.width = pixels;
         hit.style.height = pixels;
-        hit.style.left = Mathf.Round((size.x - pixels) / 2 + (uv.x - .5f) * Image.width * scale);
-        hit.style.top = Mathf.Round((size.y - pixels) / 2 + (.5f - uv.y) * Image.height * scale);
+        hit.style.left = Mathf.Round(x - pixels / 2);
+        hit.style.top = Mathf.Round(y - pixels / 2);
     }
 
     private VisualElement view, phoneHit;
@@ -557,7 +573,7 @@ internal sealed class StudioOffice : MonoBehaviour
             s.Feet[1].localPosition = new Vector3(.46f, .17f + .22f * Mathf.Max(0, -step), -.23f + step * .26f);
             bool asleep = s.Tired && !s.Walking;
             s.Head.localPosition = new Vector3(0, (asleep ? 1.98f : 2.35f) + .04f * Mathf.Sin(3 * t), asleep ? -.56f : -.05f);
-            s.Head.localRotation = Quaternion.Euler(asleep ? -16 : typing ? 9 : 21, 0, asleep ? 12 : 4 * step + 2 * Mathf.Sin(t * 2));
+            s.Head.localRotation = Quaternion.Euler(asleep ? -16 : typing ? 4 : 21, typing ? (i % 2 == 0 ? 17 : -17) : 0, asleep ? 12 : 4 * step + 2 * Mathf.Sin(t * 2));
             s.Eyes.localScale = new Vector3(1, s.Tired || (!Still && t % 3.9f < .11f) ? .17f : 1, 1);
             s.Paws.localPosition = new Vector3(0, typing || asleep ? 2.05f : 1.02f, typing || asleep ? -1.69f : onBreak ? -1.12f : -.82f);
             s.Paws.localRotation = Quaternion.Euler(0, 0, typing ? Mathf.Sin(t * 16) * 10 : step * 12);

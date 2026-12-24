@@ -133,12 +133,16 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .counter { color: #fffae9; font-size: 19px; flex-grow: 1; -unity-font-style: bold; }
 .studio-page .workspace { margin: 10px 16px 6px; }
 .diorama { flex-grow: 1; flex-basis: 0; min-height: 0; background-color: #a6d0b8; border-radius: 22px; overflow: hidden; }
-.stage { position: absolute; top: 58px; bottom: 0; left: 0; right: 0; }
+.stage { overflow: hidden; position: absolute; top: 58px; bottom: 0; left: 0; right: 0; }
 .desk-hit, .phone-hit { position: absolute; margin: 0; padding: 0; background-color: rgba(0,0,0,0); border-width: 0; border-radius: 50px; }
-.desk-hit:hover, .phone-hit:hover { background-color: rgba(255,242,170,.10); }
+.desk-hit:hover, .phone-hit:hover { background-color: rgba(255,242,170,.04); }
 .desk-hit:focus, .phone-hit:focus { border-width: 2px; border-color: #fff4cb; }
 .scene-caption { position: absolute; left: 10px; top: 7px; flex-direction: row; }
 .overview .stage { top: 0; }
+.camera-tools { position: absolute; bottom: 10px; left: 12px; flex-direction: row; align-items: center; background-color: rgba(32, 78, 64, .94); padding: 3px; border-radius: 14px; }
+.camera-tools Button { min-width: 36px; min-height: 35px; margin: 2px; padding: 4px 10px; background-color: #396754; color: #fff9e8; border-color: #67907d; font-size: 16px; -unity-font-style: bold; }
+.camera-tools Button:hover { background-color: #51876f; }
+.camera-help { margin: 0 10px; font-size: 14px; color: #fff5db; white-space: nowrap; }
 .overview .scene-caption { flex-direction: column; align-items: flex-start; top: 12px; left: 14px; }
 .office-links { position: absolute; right: 14px; top: 12px; width: 212px; background-color: #fff9ed; padding: 6px; border-radius: 18px; }
 .office-links Button { font-size: 17px; -unity-font-style: bold; margin: 3px; padding: 9px 6px; }

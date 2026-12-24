@@ -106,6 +106,30 @@ public sealed partial class HamwareUI
         SwitchView(OfficeView.Work);
     }
 
+    private VisualElement CameraTools()
+    {
+        var tools = Box("camera-tools");
+        var camera = _studio.Viewpoint;
+        tools.Add(ActionButton("−", "camera-out", () => camera.Zoom(1)));
+        tools.Add(ActionButton("＋", "camera-in", () => camera.Zoom(-1)));
+        tools.Add(ActionButton("注目", "camera-focus", () => _studio.Focus(_selected)));
+        tools.Add(ActionButton("全景", "camera-home", _studio.Home));
+        if (_view == OfficeView.Overview)
+            tools.Add(Text("右ドラッグで回転　中ドラッグで移動", "camera-help"));
+        tools.tooltip = "ホイールでズーム。ハムちゃんか机をダブルクリックで注目します。";
+        return tools;
+    }
+
+    // UI Toolkit の判定時間は公開されていないため、Windows ではマウスの設定を参照する。
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDoubleClickTime();
+
+    public static int DoubleClickTimeMs => (int)GetDoubleClickTime();
+#else
+    public static int DoubleClickTimeMs => 500;
+#endif
+
     private VisualElement DrawStudio(StudioActivity[] activities)
     {
         if (_studio == null)
@@ -117,18 +141,53 @@ public sealed partial class HamwareUI
         var scene = Box("diorama");
         var stage = Box("stage");
         scene.Add(stage);
-        var image = new Image { name = "studio-view", image = _studio.Image, scaleMode = ScaleMode.ScaleToFit };
+        _studio.Viewpoint.Bind(stage);
+        stage.name = "office-stage";
+        var image = new Image { name = "studio-view", image = _studio.Image, scaleMode = ScaleMode.ScaleAndCrop };
         image.StretchToParentSize();
         stage.Add(image);
+
+        // 単クリックでパネルが開くと座標が変わる。ダブルクリックの判定までは同じ画面を維持。
+        IVisualElementScheduledItem pending = null;
+        int waitingFor = -1;
+        Button Target(string name, int index)
+        {
+            var target = ActionButton("", name, () => Choose(index), "desk-hit");
+            target.tooltip = Game.Employees[index].Name + "　クリックでおしごと、ダブルクリックで注目";
+            // 判定は押した時点、ClickEvent は離した時点。2回目を押している間も画面を維持する。
+            target.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button == 0 && waitingFor == index) pending?.Pause();
+            }, TrickleDown.TrickleDown);
+            target.RegisterCallback<ClickEvent>(evt =>
+            {
+                if (evt.clickCount == 0 || !target.enabledInHierarchy) return;
+                evt.StopImmediatePropagation();
+                pending?.Pause();
+                if (waitingFor == index && evt.clickCount >= 2)
+                {
+                    waitingFor = -1;
+                    _studio.Focus(index);
+                    if (_selected == index) return;
+                    RememberTaskScroll();
+                    _selected = index;
+                    Render();
+                    return;
+                }
+                waitingFor = index;
+                pending = stage.schedule.Execute(() =>
+                {
+                    waitingFor = -1;
+                    if (stage.enabledInHierarchy) Choose(index);
+                }).StartingIn(DoubleClickTimeMs + 1);
+            }, TrickleDown.TrickleDown);
+            return target;
+        }
         for (int i = 0; i < Game.Employees.Count; i++)
         {
-            int index = i;
-            var hit = ActionButton("", "desk-" + index, () => Choose(index), "desk-hit");
-            var person = Game.Employees[index];
-            hit.tooltip = person.Name + " を選ぶ";
+            var hit = Target("desk-" + i, i);
+            var pet = Target("hamster-" + i, i);
             stage.Add(hit);
-            var pet = ActionButton("", "hamster-" + index, () => Choose(index), "desk-hit");
-            pet.tooltip = hit.tooltip;
             stage.Add(pet);
             _studio.TrackSeat(i, hit, pet);
         }
@@ -152,6 +211,7 @@ public sealed partial class HamwareUI
                 else ShowSales();
             }));
         scene.Add(caption);
+        scene.Add(CameraTools());
         if (_view == OfficeView.Overview)
         {
             scene.AddToClassList("overview");
