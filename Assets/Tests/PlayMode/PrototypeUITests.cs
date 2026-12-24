@@ -149,7 +149,9 @@ public class PrototypeUITests
         Assert.AreEqual(ProcessPhase.Development, Game.Process.Phase);
         for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
         AdvanceAndContinue();
-        Click("process");
+        Click("board-open");
+        yield return Capture("board-review.png", 1280, 720);
+        Click("gate-" + Game.Tasks[0].Id);
         Assert.IsNotNull(_ui.Root.Q("focus-review"));
         yield return Capture("scrum-board.png", 1280, 720);
         Click("close-process");
@@ -360,6 +362,10 @@ public class PrototypeUITests
             Click("apply-schedule");
         }
         yield return Capture("hours-five.png", 1280, 720);
+        Click("board-open");
+        Assert.AreEqual(5, _ui.Root.Query(className: "board-person").ToList().Count);
+        yield return Capture("board-five.png", 1280, 720);
+        Click("board-close");
         Click("advance");
         yield return Capture("hours-five-confirm.png", 1280, 720);
     }
@@ -1138,6 +1144,115 @@ public class PrototypeUITests
         Assert.IsTrue(lines.Any(l => l.text.Contains("公開履歴")));
         Click("continue");
         Assert.AreEqual(1, Game.Releases.Count);
+    }
+
+    [UnityTest]
+    public IEnumerator Board_DragAndMenuShareConfirmationAndRestoreSavedAssignments()
+    {
+        var task = Game.Tasks[0];
+        var owner = Game.Employees[1];
+        string cardId = "ticket-" + task.Id;
+        Assert.IsNull(_ui.Root.Q("board"));
+        Click("board-open");
+        yield return null;
+        yield return null;
+        yield return Capture("board-start.png", 1280, 720);
+        var card = _ui.Root.Q("lane-Todo").Q(cardId);
+        var target = _ui.Root.Q("drop-" + owner.Id);
+        var seed = Game.RandomState;
+        Drag(card, 0, _ui.Root.Q("lane-Done").worldBound.center - card.worldBound.center);
+        Assert.IsNull(_ui.Root.Q("board-assignment"));
+        Assert.IsFalse(task.IsCompleted);
+        var title = card.Q<Label>(className: "ticket-title");
+        Drag(title, 0, target.worldBound.center - title.worldBound.center);
+        var panel = _ui.Root.Q("board-assignment");
+        Assert.IsNotNull(panel);
+        Assert.IsTrue(panel.Q("pick-" + owner.Id).ClassListContains("primary"));
+        panel.Q<SliderInt>("slider-" + task.Id).value = 12;
+        Assert.AreEqual(0, Game.AllocatedHours);
+        yield return Capture("board-confirm.png", 1280, 720);
+        Click("board-back");
+        Assert.AreEqual(0, Game.AllocatedHours);
+        _ui.Root.Q<TextField>("board-search").value = "API";
+        Click("assign-" + task.Id);
+        Click("pick-" + owner.Id);
+        _ui.Root.Q<SliderInt>("slider-" + task.Id).value = 12;
+        Click("apply-" + task.Id);
+        Assert.IsNotNull(_ui.Root.Q("board"));
+        Assert.AreEqual("API", _ui.Root.Q<TextField>("board-search").value);
+        Assert.AreEqual(12, Game.GetAllocatedHours(owner, task));
+        Assert.AreEqual(seed, Game.RandomState);
+        Assert.AreEqual(0, Game.Releases.Count);
+        Assert.IsNotNull(_ui.Root.Q("lane-Todo").Q(cardId));
+        Click("board-close");
+        Click("save");
+        Click("board-open");
+        Click("assign-" + task.Id);
+        Assert.AreEqual(12, _ui.Root.Q<SliderInt>("slider-" + task.Id).value);
+        Click("cancel-" + task.Id);
+        Assert.AreEqual(12, Game.AllocatedHours);
+        Click("apply-" + task.Id);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        Click("board-close");
+        Click("load");
+        Click("confirm-load");
+        // 再読込では作業オブジェクトが作り直される。保存したIDで現在の作業を取得する。
+        var savedId = task.Id;
+        task = Game.Tasks.Single(t => t.Id == savedId);
+        Click("board-open");
+        StringAssert.Contains("12h", _ui.Root.Q(cardId).Q<Label>(className: "ticket-assignment").text);
+        Click("board-close");
+        Click("employee-" + Game.Employees[1].Id);
+        Assert.AreEqual(12, _ui.Root.Q<SliderInt>("slider-" + task.Id).value);
+        Click("board-open");
+        yield return null;
+        yield return null;
+        card = _ui.Root.Q(cardId);
+        target = _ui.Root.Q("drop-" + Game.Employees[0].Id);
+        Drag(card, 0, target.worldBound.center - card.worldBound.center);
+        var editor = _ui.Root.Q("board-assignment");
+        editor.Q<SliderInt>("slider-" + task.Id).value = 8;
+        Assert.AreEqual(12, Game.AllocatedHours);
+        var apply = editor.Q<Button>("apply-" + task.Id);
+        using (var click = ClickEvent.GetPooled())
+        {
+            click.target = apply;
+            apply.SendEvent(click);
+        }
+        Assert.AreEqual(20, Game.AllocatedHours);
+        Assert.AreEqual(8, Game.GetAllocatedHours(Game.Employees[0], task));
+        Assert.AreEqual(12, Game.GetAllocatedHours(Game.Employees[1], task));
+        yield return Capture("board-shared.png", 1280, 720);
+    }
+
+    [UnityTest]
+    public IEnumerator Board_FiltersAndPrerequisitesLeadToRealCardsAfterWeekEnd()
+    {
+        var api = Game.Tasks[0];
+        var form = Game.Tasks[1];
+        var totals = Game.Tasks[2];
+        Allocate(Game.Employees[0], api, 8);
+        Allocate(Game.Employees[1], form, 40);
+        AdvanceAndContinue();
+        Click("board-open");
+        Assert.IsNotNull(_ui.Root.Q("lane-Doing").Q("ticket-" + api.Id));
+        Assert.IsNotNull(_ui.Root.Q("lane-Done").Q("ticket-" + form.Id));
+        Assert.IsNull(_ui.Root.Q("assign-" + form.Id));
+        Assert.IsNull(_ui.Root.Q("assign-" + totals.Id));
+        yield return Capture("board-columns.png", 1280, 720);
+        _ui.Root.Q<DropdownField>("board-feature").index = 3;
+        Assert.IsNull(_ui.Root.Q("ticket-" + api.Id));
+        Click($"jump-{totals.Id}-{api.Id}");
+        Assert.IsTrue(_ui.Root.Q("ticket-" + api.Id).ClassListContains("ticket-revealed"));
+        _ui.Root.Q<TextField>("board-search").value = "入力画面";
+        _ui.Root.Q<DropdownField>("board-owner").index = 3;
+        _ui.Root.Q<DropdownField>("board-kind").index = 1;
+        Assert.AreEqual(1, _ui.Root.Query(className: "ticket").ToList().Count);
+        Assert.IsNotNull(_ui.Root.Q("ticket-" + form.Id));
+        yield return Capture("board-filter.png", 1280, 720);
+        Click("board-reset");
+        Click("board-sales");
+        Assert.IsNotNull(_ui.Root.Q("close-sales"));
     }
 
     [UnityTest]
