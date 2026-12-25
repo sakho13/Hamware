@@ -1,0 +1,29 @@
+name: 不具合報告
+description: 再現条件と期待する動作を記録する
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      description: 分かる範囲でシナリオ・シード・週・操作順・保存や再開の有無を記載してください。
+      placeholder: |
+        1. 家計簿アプリをシード 1972 で開始する。
+        2. 第1週に…
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 実際の結果と期待する結果
+      placeholder: |
+        実際の結果：
+        期待する結果：
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 環境・補足
+      description: OS、Unity バージョン、画面サイズ、再現頻度、ログや画像など。

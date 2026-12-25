@@ -1,0 +1,19 @@
+name: 開発タスク
+description: ドキュメント、設定、調査やリファクタリングなどを整理する
+title: "[Task] "
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: 目的と作業範囲
+      description: 対象のファイルや機能、前提 Issue があれば記載してください。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 完了条件と検証方法
+      placeholder: |
+        - [ ] 変更したドキュメントのリンク先を開ける。
+    validations:
+      required: true
