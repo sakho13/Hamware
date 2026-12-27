@@ -247,7 +247,7 @@ public sealed partial class HamwareUI : MonoBehaviour
     }
 
     private void AddHourEditor(VisualElement row, Employee employee, DevelopmentTask task, bool available,
-        ProgressBar progress)
+        ProgressBar progress, Action<int> onConfirm = null)
     {
         int saved = Game.GetAllocatedHours(employee, task);
         var original = available ? Game.Forecast(employee, task, saved) : null;
@@ -296,7 +296,11 @@ public sealed partial class HamwareUI : MonoBehaviour
         choices.Add(remove);
         var revert = ActionButton("取消", "revert-" + task.Id, () => input.value = saved, "quiet");
         choices.Add(revert);
-        var apply = ActionButton("決定", "apply-" + task.Id, () => SetHours(task, input.value), "set-hours");
+        var apply = ActionButton("決定", "apply-" + task.Id, () =>
+        {
+            if (onConfirm != null) onConfirm(input.value);
+            else SetHours(employee, task, input.value);
+        }, "set-hours");
         choices.Add(apply);
         choices.SetEnabled(max > 0);
         if (max == 0) choices.style.display = DisplayStyle.None;
@@ -325,17 +329,19 @@ public sealed partial class HamwareUI : MonoBehaviour
         }
         slider.RegisterValueChangedCallback(evt => input.value = evt.newValue);
         input.RegisterValueChangedCallback(evt => Preview(evt.newValue));
-        _discardHourDrafts += () => input.value = saved;
+        if (onConfirm == null) _discardHourDrafts += () => input.value = saved;
         Preview(saved);
     }
 
-    private void SetHours(DevelopmentTask task, int hours)
+    private bool SetHours(Employee employee, DevelopmentTask task, int hours)
     {
         RememberTaskScroll();
-        if (Session.TrySetHours(Game.Employees[_selected], task, hours, out var failure))
+        bool ok = Session.TrySetHours(employee, task, hours, out var failure);
+        if (ok)
             _message = hours == 0 ? $"「{task.Name}」を今週の予定から外したよ。" : $"「{task.Name}」に {hours}h 使うよ。週を進めるまでは変更できるよ。";
         else _message = FailureText(failure);
         Render();
+        return ok;
     }
 
     private VisualElement Modal(string title)
