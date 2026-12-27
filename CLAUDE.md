@@ -1,0 +1,3 @@
+# Hamware
+
+@AGENTS.md

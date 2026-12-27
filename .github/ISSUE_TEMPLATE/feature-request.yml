@@ -1,0 +1,25 @@
+name: 機能追加・改善
+description: 遊び方の変更や新しい機能を提案する
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目的と遊び方
+      description: プレイヤーがどの場面で何を判断できるようになるかを書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 対象範囲と依存関係
+      description: 前提 Issue、関連ロードマップ、今回扱わないこと、保存への影響など。
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 受け入れ条件と確認方法
+      placeholder: |
+        - [ ] 工数の仮入力を取り消すと、残り時間と割当が元のままになる。
+    validations:
+      required: true

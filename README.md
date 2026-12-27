@@ -48,10 +48,11 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 
 ## 開発の進め方
 
-- 各GitHub Issueが1つの機能スライスをスコープする
-- 実装前に詳細な開発計画を立て、合意した上で実装する(plan-first)
-- 各変更はNUnit EditModeテストで検証し、Unity Test Runnerの結果(全PASS)をもって完了とする
-- 実装と検証が完了したら、追加の指示を待たずに作業ブランチへコミット・プッシュし、対象Issueに紐づくPRを作成する。マージは開発者が行う。
+1. 1つの機能を1つの Issue にまとめ、実装前に計画と受け入れ条件に合意する。
+2. [C#・Unity のコーディング規約](.claude/rules/csharp-unity.md) に沿って実装し、テストと関連仕様を更新する。
+3. [開発共通規約](.claude/rules/development-common.md) に沿って検証し、コミット・プッシュして対象 Issue に紐づく PR を作成する。マージは開発者が行う。
+
+コミットの書式・Issue の分類・変更内容に応じたテストの選び方は開発共通規約にまとめている。
 
 ## 設計方針
 
