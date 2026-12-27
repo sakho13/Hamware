@@ -27,12 +27,20 @@ public sealed class Release
     public int Benefit { get; }
     public int Week { get; }
 
-    internal Release(Feature feature, int week, int benefit)
+    /// <summary>同じ公開操作では全機能が同じ版。v11以前に公開した機能だけは版不明。</summary>
+    public Version ProductVersion { get; }
+    public IReadOnlyList<Guid> TaskIds { get; }
+    public IReadOnlyList<string> TaskNames { get; }
+
+    internal Release(Feature feature, int week, int benefit, Version version, IEnumerable<string> taskNames)
     {
         FeatureId = feature.Id;
         Name = feature.Name;
         Benefit = benefit;
         Week = week;
+        ProductVersion = version;
+        TaskIds = feature.TaskIds;
+        TaskNames = taskNames.ToList().AsReadOnly();
     }
 }
 
@@ -45,6 +53,16 @@ public partial class GameSimulation
 
     public IReadOnlyList<Feature> Features => _features.AsReadOnly();
     public IReadOnlyList<Release> Releases => _releases.AsReadOnly();
+
+    /// <summary>最後に確定した本番版。未公開・旧履歴のみの場合は null。</summary>
+    public Version ProductionVersion => _releases.LastOrDefault()?.ProductVersion;
+
+    /// <summary>採番開始は1.0.0。現在の公開対象はすべて機能追加で、修正だけの公開はない。</summary>
+    public Version NextFeatureVersion => ProductionVersion == null ? new Version(1, 0, 0) :
+        new Version(ProductionVersion.Major, ProductionVersion.Minor + 1, 0);
+
+    /// <summary>初回以降は大きな変更として次のメジャー版を選べる。</summary>
+    public Version NextMajorVersion => ProductionVersion == null ? null : new Version(ProductionVersion.Major + 1, 0, 0);
 
     /// <summary>次に公開したい機能IDを選択順に保持する。週をまたいでも公開は確定しない。</summary>
     public IReadOnlyList<string> ReleaseDraft { get; private set; } = Array.Empty<string>();
@@ -150,7 +168,25 @@ public partial class GameSimulation
         TryReleaseTogether(new[] { featureId }, out reason);
 
     /// <summary>全件を現在の週で再検証し、すべて公開できる場合だけ選択順に確定する。</summary>
-    public bool TryReleaseTogether(IEnumerable<string> ids, out string reason)
+    public bool TryReleaseTogether(IEnumerable<string> ids, out string reason) =>
+        TryReleaseTogether(ids, NextFeatureVersion, out reason);
+
+    /// <summary>確認した版が現在の候補から外れていたら、機能も版も確定しない。</summary>
+    public bool TryReleaseTogether(IEnumerable<string> ids, Version version, out string reason)
+    {
+        if (version == null || (version != NextFeatureVersion && version != NextMajorVersion))
+        {
+            reason = "本番の版が変わりました。公開内容をもう一度確認してください。";
+            return false;
+        }
+        return PublishFeatures(ids, version, out reason);
+    }
+
+    // 旧版には公開の区切りがない。採番が始まってから旧履歴を挿入することも許さない。
+    internal bool ReplayUnversionedFeature(string id) =>
+        ProductionVersion == null && PublishFeatures(new[] { id }, null, out _);
+
+    private bool PublishFeatures(IEnumerable<string> ids, Version version, out string reason)
     {
         var targets = ids?.ToList();
         if (targets == null || targets.Count == 0 || targets.Distinct().Count() != targets.Count)
@@ -169,7 +205,8 @@ public partial class GameSimulation
                 failures.Add(feature == null ? why : $"{feature.Name}　{why}");
                 continue;
             }
-            ready.Add(new Release(feature, CurrentWeek, ReleaseBenefit(feature)));
+            ready.Add(new Release(feature, CurrentWeek, ReleaseBenefit(feature), version,
+                feature.TaskIds.Select(taskId => _tasks.Single(t => t.Id == taskId).Name)));
         }
         if (failures.Count > 0)
         {

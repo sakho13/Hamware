@@ -175,7 +175,8 @@ public sealed partial class HamwareUI
     {
         var view = new ScrollView { name = "operations" };
         view.AddToClassList("operations");
-        view.Add(Text("サービスの状況", "section-title"));
+        view.Add(Text($"サービスの状況　{ProductionLabel}", "section-title"));
+        view.Add(ActionButton("リリース履歴", "service-history", () => ShowReleaseHistory(CloseModal), "quiet"));
         view.Add(Text(PrototypePresentation.Incident(Game.Incidents, Game.Releases.Count != 0, Game.Monitoring),
             Game.Incidents.Active ? "warning" : "muted"));
         view.Add(Text($"React + {Game.Stack.Name}", "growth-note"));
@@ -188,7 +189,7 @@ public sealed partial class HamwareUI
             var card = Box("feature");
             card.Add(Text(feature.Name, "feature-title"));
             if (published != null)
-                card.Add(Text($"第{published.Week}週に公開済み", "small"));
+                card.Add(Text($"第{published.Week}週に公開済み　{PrototypePresentation.VersionLabel(published)}", "small"));
             else
             {
                 bool ready = Game.CanRelease(feature.Id, out var reason);

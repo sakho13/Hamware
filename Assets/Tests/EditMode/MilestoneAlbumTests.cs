@@ -6,12 +6,12 @@ using NUnit.Framework;
 
 public class MilestoneAlbumTests
 {
-    private static GameSimulation FirstRelease()
+    private static GameSimulation FirstRelease(bool legacy = false)
     {
         var g = ProductCatalog.Create("household", 1972);
         for (int i = 0; i < 2; i++) Assert.IsTrue(g.TryAllocateHours(g.Employees[i], g.Tasks[i], 40));
         g.AdvanceWeek();
-        Assert.IsTrue(g.TryRelease("entry", out _));
+        Assert.IsTrue(legacy ? g.ReplayUnversionedFeature("entry") : g.TryRelease("entry", out _));
         return g;
     }
 
@@ -80,6 +80,8 @@ public class MilestoneAlbumTests
         var restored = CampaignJournal.Restore(CampaignJournal.ValidateForSave(game, false), out _);
         foreach (var g in new[] { game, restored })
         {
+            Assert.AreEqual(new Version(1, 1, 0), g.ProductionVersion);
+            Assert.IsTrue(g.Releases.Skip(1).All(r => r.ProductVersion == g.ProductionVersion));
             Assert.AreEqual(1, g.Milestones.ReleaseCount);
             Assert.IsFalse(Award(g, "trio").Earned);
             var result = g.AdvanceWeek();
@@ -124,7 +126,8 @@ public class MilestoneAlbumTests
         Assert.AreEqual(2, restored.Milestones.LastNotificationWeek);
         Assert.AreEqual(1, restored.Milestones.ReleaseCount);
         Assert.AreEqual(2, Award(restored, "incident").Week);
-        var expected = FirstRelease();
+        Assert.IsNull(restored.LastWeekResult.Releases.Single().ProductVersion);
+        var expected = FirstRelease(legacy: true);
         expected.AdvanceWeek();
         expected.AdvanceWeek();
         restored.AdvanceWeek();

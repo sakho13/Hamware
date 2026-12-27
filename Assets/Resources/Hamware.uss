@@ -402,3 +402,6 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .publish-window { width: 840px; max-height: 88%; }
 .publish-window .draft-total { margin-bottom: 14px; }
 .publish-window .draft-summary { background-color: #f2f1e6; }
+.version-options { flex-direction: row; flex-shrink: 0; margin: 0 0 14px; }
+.version-options Button { flex-grow: 1; flex-basis: 0; }
+.version-options .primary { padding: 8px 16px; }

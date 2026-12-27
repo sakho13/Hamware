@@ -202,7 +202,8 @@ public sealed partial class HamwareUI
         stage.Add(phone);
         _studio.Track(image, phone);
         var caption = Box("scene-caption");
-        caption.Add(ActionButton(Game.Definition.Name + "  ›", "product", ShowProduct, "product-link"));
+        string product = _view == OfficeView.Overview ? $"{Game.Definition.Name}　{ProductionLabel}" : Game.Definition.Name;
+        caption.Add(ActionButton(product + "  ›", "product", ShowProduct, "product-link"));
         if (Game.Incidents.Active)
             caption.Add(ActionButton("！ 本番障害  ›", "alert", () => FocusTask(Game.Incidents.TaskId), "incident-link"));
         var change = Game.Change;
@@ -330,7 +331,7 @@ public sealed partial class HamwareUI
 
     private void ShowProduct()
     {
-        var modal = Modal(Game.Definition.Name + " のプレビュー");
+        var modal = Modal($"{Game.Definition.Name} のプレビュー　{ProductionLabel}");
         var body = new ScrollView();
         body.style.flexShrink = 1;
         var app = Box("preview-app");
@@ -364,6 +365,7 @@ public sealed partial class HamwareUI
         }
         body.Add(app);
         modal.Add(body);
+        modal.Add(ActionButton("リリース履歴", "product-history", () => ShowReleaseHistory(ShowProduct), "quiet"));
         modal.Add(ActionButton("公開・運用を見る", "go-service", () => SwitchView(OfficeView.Service), "primary"));
         modal.Add(ActionButton("戻る", "close-modal", CloseModal, "quiet"));
     }
@@ -377,8 +379,13 @@ public sealed partial class HamwareUI
         int delta = report.Customers.Count - previous;
         tile.Add(Text($"完了  {complete.Count}件     公開  {report.Releases.Count}件     " +
             (Game.Definition.IsBusiness ? "法人顧客" : "利用者") + $"  {delta:+0;-0;0}", "recap-title"));
-        foreach (var release in report.Releases)
-            tile.Add(Text("公開！   " + release.Name, "recap-copy"));
+        foreach (var release in PrototypePresentation.NoteHeads(report.Releases))
+        {
+            string names = string.Join("、", NoteEntries(release).Select(r => r.Name));
+            tile.Add(ActionButton($"公開！　{PrototypePresentation.VersionLabel(release)}　{names}　›",
+                "report-note-" + release.FeatureId, () => ShowReleaseNote(release, () => ShowReport(Session.IsShowingReport)),
+                "draft-task"));
+        }
         if (complete.Count > 0) tile.Add(Text(string.Join("、", complete.Select(t => PrototypePresentation.WorkName(t.Name))) + " が完了！", "recap-copy"));
         foreach (var e in report.Employees)
             foreach (var growth in e.Growth.Where(g => g.LeveledUp))

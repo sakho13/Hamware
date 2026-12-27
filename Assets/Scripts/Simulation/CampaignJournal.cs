@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v11の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v12の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 11;
+    private const int Version = 12;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -151,9 +151,7 @@ internal static class CampaignJournal
         // 既存契約は公開判定より先に、新規契約は受注後に変更を適用する。
         bool hadContract = game.Contract != null;
         if (hadContract) ApplyAmendments(game, sales);
-        int releases = ReadCount(input, game.Features.Count);
-        for (int i = 0; i < releases; ++i)
-            Require(game.TryRelease(ReadId(input), out _));
+        ReadReleases(input, game, version);
         int orders = ReadCount(input, version >= 6 ? 5 : version >= 4 ? 4 : 2);
         for (int i = 0; i < orders; ++i)
         {
@@ -198,6 +196,49 @@ internal static class CampaignJournal
         }
     }
 
+    private static void ReadReleases(BinaryReader input, GameSimulation game, int version)
+    {
+        int remaining = ReadCount(input, game.Features.Count);
+        while (remaining > 0)
+        {
+            // 空の版は移行前の機能1件。旧データから同週の公開単位を推測しない。
+            string number = version >= 12 ? ReadId(input) : "";
+            if (number.Length == 0)
+            {
+                Require(game.ReplayUnversionedFeature(ReadId(input)));
+                remaining--;
+                continue;
+            }
+            int count = ReadCount(input, remaining);
+            Require(count > 0);
+            var ids = new string[count];
+            for (int i = 0; i < count; ++i) ids[i] = ReadId(input);
+            Require(System.Version.TryParse(number, out var target) && game.TryReleaseTogether(ids, target, out _));
+            remaining -= count;
+        }
+    }
+
+    private static void WriteReleases(BinaryWriter output, IEnumerable<Release> releases, int version)
+    {
+        var rows = releases.ToList();
+        output.Write(rows.Count);
+        for (int i = 0; i < rows.Count; )
+        {
+            var number = rows[i].ProductVersion;
+            int end = i + 1;
+            if (version >= 12)
+            {
+                WriteId(output, number?.ToString() ?? "");
+                if (number != null)
+                {
+                    while (end < rows.Count && rows[end].ProductVersion == number) end++;
+                    output.Write(end - i);
+                }
+            }
+            while (i < end) WriteId(output, rows[i++].FeatureId);
+        }
+    }
+
     private static byte[] Encode(GameSimulation game, bool reportOpen, int version = Version)
     {
         using var stream = new MemoryStream();
@@ -230,8 +271,7 @@ internal static class CampaignJournal
             if (version >= 6) output.Write(SalesChoices(game, week));
             if (version >= 7)
                 output.Write((week == game.CurrentWeek ? game.CurrentAi : game.History[week - 1].Ai.Plan).Id);
-            output.Write(releases[week].Count());
-            foreach (var release in releases[week]) WriteId(output, release.FeatureId);
+            WriteReleases(output, releases[week], version);
             output.Write(improvements[week].Count());
             foreach (var order in improvements[week])
             {
@@ -288,6 +328,24 @@ internal static class CampaignJournal
     private static void WriteCheckpoint(BinaryWriter output, GameSimulation game, int version)
     {
         output.Write(game.RandomState);
+        if (version >= 12)
+        {
+            output.Write(game.Releases.Count);
+            foreach (var release in game.Releases)
+            {
+                output.Write(release.Week);
+                WriteId(output, release.ProductVersion?.ToString() ?? "");
+                WriteId(output, release.FeatureId);
+                output.Write(release.Name);
+                output.Write(release.Benefit);
+                output.Write(release.TaskIds.Count);
+                for (int i = 0; i < release.TaskIds.Count; ++i)
+                {
+                    output.Write(release.TaskIds[i].ToByteArray());
+                    output.Write(release.TaskNames[i]);
+                }
+            }
+        }
         output.Write(game.Product.TechnicalDebt);
         output.Write(game.Product.Quality);
         output.Write(game.Employees.Count);

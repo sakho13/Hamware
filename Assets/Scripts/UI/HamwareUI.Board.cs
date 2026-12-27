@@ -178,7 +178,15 @@ public sealed partial class HamwareUI
         card.Add(Text(ticket.Title, "ticket-title"));
         string feature = ticket.FeatureName + (ticket.FeatureId == null ? "" : "　／　" + ticket.ReleaseStatus);
         if (Game.ReleaseDraft.Contains(ticket.FeatureId)) feature += "　／　公開候補";
-        card.Add(Text(feature, "ticket-feature"));
+        if (ticket.Publication == null) card.Add(Text(feature, "ticket-feature"));
+        else
+        {
+            card.Add(ActionButton(feature + "　›", "ticket-note-" + ticket.Id, () =>
+            {
+                RememberBoardScroll(board, view);
+                ShowReleaseNote(ticket.Publication, () => ShowBoard(view));
+            }, "ticket-link"));
+        }
         var plan = Box("ticket-plan");
         plan.Add(Text(ticket.Remaining, "ticket-remaining"));
         foreach (var id in ticket.Owners)

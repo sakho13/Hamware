@@ -9,6 +9,91 @@ public class GameSaveTests
     private string _slot;
 
     [Test]
+    public void ReleaseHistory_VersionEleven_KeepsBothUnknownAndStartsNumberingOnNextPublication()
+    {
+        // #93で収支入力・入力補助を一括公開し、月別グラフを下書きに保存。旧形式では公開単位が分からない。
+        const string compressed =
+            "H4sIAAAAAAACCvMI9w3mZmBg4MzILy1OzcjPSdnCDuSyADEjFLPn5aek6hakg9jogAmqhgnMY98C4sL0wfgaUHlkNUxY1KABRiza" +
+            "WKmqDaSENTWvpKiSqbQC3QzW5IzEohJQYJzgQvXxC3FUPrYw4Hzc3P+4ecHzKRsgdmFxKAPMVSxQvcxIGCbGBuWjAwlGVPcGYIQB" +
+            "KtAgIE9rwIQ9fJ5un4sInx3cqDpYoSzktMgCxWxQ87ih4VPBMLQBLI8xsAalJiaXgITY/IBCXsWgkOEKyC8uSS9KDS7MAclwuGUW" +
+            "pSYlFqeCUxFYQwVCAwMBDeBw4y0AJu681CLdgsyc/BLv57k/GKGhCoshQi4WIMF3IMN6kPjeUAx3RXpRfmnB1rMpMkwkukKEBFeA" +
+            "0sk/RkxXYM8SrEipDuYaoaf9fc+mrH/cuO75zN0vezY5BngyIucwDTwlJMwMUbgZT1uXPu2a/XzK7pdzFzEQMoYZzRiJF5t2P5+9" +
+            "7mnHUqBJz+Z0PFuz8OXsthcrOphgOhxwRAS6p1jQTQaaBjK2acPj5pWPm6eCzO/vBzoTbkoADm+iuxHd6+jFsA4kBEIjHjdNejZl" +
+            "59NpLe/3dDzduPTZ2i2PG7sfN3U+beuFKHm/pxNuUwKIaChtuQ8X4YIHMj7bmeGlPQ9StOB1L7gK4MDhO/RwA9YhMA+ie5SUkoAN" +
+            "n6QbHjlQLcWWk1ial5wBMQiYqcpLIGyOzLzkzBSg5yG8otTk/LLUokoILyU1MSUnMw9SOLCkpCZBVLGXp+Yk5+dChUtSE3OhrKLM" +
+            "fEiSzEssQIl7jtS8dKA5qUUcrlAGtJh/tngdI7wiQzQSWND4rGixhVz4MyGxcdcyBblMAb6wumXzNiY0S5nQLGXCYik7zDNINTAT" +
+            "XkuTi5mcg6GWvmzvY0azlBnNUmYslnIjVW0gyzgJ+XTXR7vQWvklmxuiZwkpPcm37tefcoklJcMsz6Oshe2pliEAVXGkVdcJAAA=";
+        WriteFixture(compressed);
+        Assert.IsTrue(GameSave.TryRead(_slot, out var game, out _, out var message), message);
+        var copy = RoundTrip(game, false);
+        Assert.IsNull(copy.ProductionVersion);
+        CollectionAssert.AreEqual(new[] { "entry", "ux" }, copy.Releases.Select(r => r.FeatureId));
+        Assert.IsTrue(copy.Releases.All(r => r.ProductVersion == null));
+        Assert.AreEqual("chart", copy.ReleaseDraft.Single());
+        Assert.AreEqual(new Version(1, 0, 0), copy.NextFeatureVersion);
+        foreach (var id in copy.Features.Single(f => f.Id == "chart").TaskIds)
+        {
+            var task = copy.Tasks.Single(t => t.Id == id);
+            for (int i = 0; i < 8 && !task.IsCompleted; i++)
+            {
+                Assert.IsTrue(copy.TryAllocateHours(copy.Employees[0], task, 40));
+                copy.AdvanceWeek();
+            }
+        }
+        Assert.IsTrue(copy.TryRelease("chart", out _));
+        var latest = RoundTrip(copy, false);
+        Assert.IsTrue(latest.Releases.Take(2).All(r => r.ProductVersion == null));
+        Assert.AreEqual(new Version(1, 0, 0), latest.ProductionVersion);
+        Assert.IsFalse(latest.ReplayUnversionedFeature(latest.Change.FeatureId));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ReleaseHistory_TwoReadyFeatures_PreservesOrderAndGroupingAcrossSave(bool together)
+    {
+        var game = ProductCatalog.Create("household", 1972);
+        for (int i = 0; i < 2; i++) Assert.IsTrue(game.TryAllocateHours(game.Employees[i], game.Tasks[i], 40));
+        game.AdvanceWeek();
+        var ids = new[] { "entry", "ux" };
+        Assert.IsTrue(game.TrySetReleaseDraft(ids));
+        Assert.IsFalse(game.TryReleaseTogether(ids, out _));
+        Assert.IsNull(game.ProductionVersion);
+        var ux = game.Tasks.Single(t => t.Id == game.Features.Single(f => f.Id == "ux").TaskIds.Single());
+        for (int i = 0; i < 6 && !ux.IsCompleted; i++)
+        {
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[1], ux, 40));
+            game.AdvanceWeek();
+        }
+        var seed = game.RandomState;
+        var first = new Version(1, 0, 0);
+        Assert.IsNull(game.NextMajorVersion);
+        Assert.IsFalse(game.TryReleaseTogether(ids, new Version(2, 0, 0), out _));
+        Assert.IsTrue(game.TryReleaseTogether(together ? ids : new[] { "entry" }, first, out _));
+        if (!together)
+        {
+            foreach (var invalid in new[] { null, first, new Version(0, 9, 0), new Version(1, 0, 1), new Version(1, 2, 0) })
+            {
+                Assert.IsFalse(game.TryReleaseTogether(game.ReleaseDraft, invalid, out _));
+                Assert.AreEqual(first, game.ProductionVersion);
+                Assert.AreEqual("ux", game.ReleaseDraft.Single());
+            }
+            Assert.IsTrue(game.TryReleaseTogether(game.ReleaseDraft, game.NextMajorVersion, out _));
+        }
+        Assert.AreEqual(seed, game.RandomState);
+        var copy = RoundTrip(game, false);
+        copy.AdvanceWeek();
+        var saved = RoundTrip(copy, true);
+        var rows = saved.LastWeekResult.Releases;
+        CollectionAssert.AreEqual(ids, rows.Select(r => r.FeatureId));
+        Assert.AreEqual(first, rows[0].ProductVersion);
+        Assert.AreEqual(new Version(together ? 1 : 2, 0, 0), rows[1].ProductVersion);
+        Assert.AreEqual(new Version(together ? 1 : 2, 1, 0), saved.NextFeatureVersion);
+        CollectionAssert.AreEqual(game.Features.Single(f => f.Id == "entry").TaskIds, rows[0].TaskIds);
+        Assert.AreEqual(ux.Name, rows[1].TaskNames.Single());
+        Assert.IsEmpty(saved.AdvanceWeek().Releases);
+    }
+
+    [Test]
     public void ReleaseDraft_VersionTen_RestoresPublishedEntryWithoutDraft()
     {
         // #89 の v10 で家計簿・1972、W2 に収支入力を公開した直後の保存。
@@ -23,13 +108,7 @@ public class GameSaveTests
             "vOTMFKDnIbyi1OT8slRoTceRkpqYkpOZBykcWFJSkyCq2MtTc5Lzc6HCJamJuVBWUWY+JEnmJRagxD1Hal460JzUIg5XKANazD9b" +
             "vI4RXpEhamoWND4rWmwhF/5MSGzctUxBLlOAL6xu2byNCc1SJjRLmbBYyg7zDFINzITX0uRiJudgqKUv2/uY0SxlRrOUGYul3EhV" +
             "G8gyTkI+9TJ4krTsqXut41K++ZdObV3GtCs6QrCm3Iu7ViOKbVPIcwBacB7xXAkAAA==";
-        Directory.CreateDirectory(Path.GetDirectoryName(_slot));
-        using (var gz = new System.IO.Compression.GZipStream(new MemoryStream(Convert.FromBase64String(compressed)),
-            System.IO.Compression.CompressionMode.Decompress))
-        using (var file = File.Create(_slot))
-        {
-            gz.CopyTo(file);
-        }
+        WriteFixture(compressed);
         Assert.IsTrue(GameSave.TryRead(_slot, out var game, out var report, out var message), message);
         Assert.IsFalse(report);
         Assert.IsEmpty(game.ReleaseDraft);
@@ -273,6 +352,17 @@ public class GameSaveTests
         Assert.AreEqual(g.Incidents.Id, restored.Incidents.Id);
         Assert.AreEqual(g.Customers.Count, restored.Customers.Count);
         Assert.AreEqual(40, restored.Employees[0].TechnologyHours(TechnologyId.Firebase));
+    }
+
+    private void WriteFixture(string compressed)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_slot));
+        using (var gz = new System.IO.Compression.GZipStream(new MemoryStream(Convert.FromBase64String(compressed)),
+            System.IO.Compression.CompressionMode.Decompress))
+        using (var file = File.Create(_slot))
+        {
+            gz.CopyTo(file);
+        }
     }
 
     [SetUp]
