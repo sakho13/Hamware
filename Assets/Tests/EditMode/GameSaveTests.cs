@@ -9,6 +9,64 @@ public class GameSaveTests
     private string _slot;
 
     [Test]
+    public void ReleaseDraft_VersionTen_RestoresPublishedEntryWithoutDraft()
+    {
+        // #89 の v10 で家計簿・1972、W2 に収支入力を公開した直後の保存。
+        const string compressed =
+            "H4sIAAAAAAACCvMI9w3mYmBg4MzILy1OzcjPSdnCDuQyATEjFLPn5aek6hakg9joAKaOCcxj3wLiwvTB+BpQeWQ1TFjUQIVYU/NK" +
+            "iiqRLQG5iIMd1doTkqh8bA7hfNzc/7h5wfMpGyDGg8gXzKj6WKH6WKB6mZEwTIwNykcHEighwsgQwIDKRwcaBORpDZiwh8/T7XPx" +
+            "hw8DNCwYkcKKBRouIPO4oeGjwTC0ASyhM7AGpSYml4CE2PyAQl7FIJ9xBeQXl6QXpQYX5oBkONwyi1KTEotTQRyIBg2EBgYCGsDh" +
+            "xluQWFSSl1qkW5CZk1/i/Tz3ByM0VGExRMjFAiT4DmRYDxLfG4rhrkgvyi8t2Ho2RYaJRFeIkOAKUDr5x4jpCuxZghUp1cFcI/S0" +
+            "v+/ZlPWPG9c9n7n7Zc8mxwBPRuQcpoGnmIKZIQo342nr0qdds59P2f1y7iIGQsYwoxkj8WLT7uez1z3tWAo06dmcjmdrFr6c3fZi" +
+            "RQcTTIcDjohA9xQLuslA00DGNm143LzycfNUkPn9/UBnwk0JwOFNdDeie50Vja8DCYHQiMdNk55N2fl0Wsv7PR1PNy59tnbL48bu" +
+            "x02dT9t6IUre7+mE25SAJ5Dx2c4ML+B5iNTBmpwBTJ8cOHyHHm5MpRUwD6J7lJSSgA2fpBseOVBVypaTWJqXnAExCJipyksgbI7M" +
+            "vOTMFKDnIbyi1OT8slRoTceRkpqYkpOZBykcWFJSkyCq2MtTc5Lzc6HCJamJuVBWUWY+JEnmJRagxD1Hal460JzUIg5XKANazD9b" +
+            "vI4RXpEhamoWND4rWmwhF/5MSGzctUxBLlOAL6xu2byNCc1SJjRLmbBYyg7zDFINzITX0uRiJudgqKUv2/uY0SxlRrOUGYul3EhV" +
+            "G8gyTkI+9TJ4krTsqXut41K++ZdObV3GtCs6QrCm3Iu7ViOKbVPIcwBacB7xXAkAAA==";
+        Directory.CreateDirectory(Path.GetDirectoryName(_slot));
+        using (var gz = new System.IO.Compression.GZipStream(new MemoryStream(Convert.FromBase64String(compressed)),
+            System.IO.Compression.CompressionMode.Decompress))
+        using (var file = File.Create(_slot))
+        {
+            gz.CopyTo(file);
+        }
+        Assert.IsTrue(GameSave.TryRead(_slot, out var game, out var report, out var message), message);
+        Assert.IsFalse(report);
+        Assert.IsEmpty(game.ReleaseDraft);
+        Assert.AreEqual("entry", game.Releases.Single().FeatureId);
+        Assert.AreEqual(2, game.CurrentWeek);
+        Assert.IsTrue(game.TrySetReleaseDraft(new[] { "chart" }));
+        var copy = RoundTrip(game, false);
+        Assert.AreEqual("chart", copy.ReleaseDraft.Single());
+        Assert.AreEqual("entry", copy.AdvanceWeek().Releases.Single().FeatureId);
+        Assert.IsEmpty(copy.AdvanceWeek().Releases);
+    }
+
+    [Test]
+    public void ReleaseDraft_RepeatedSaves_KeepLatestOrderAcrossReportAndSingleRelease()
+    {
+        var game = ProductCatalog.Create("household", 1972);
+        var ids = new[] { "chart", "entry" };
+        Assert.IsTrue(game.TrySetReleaseDraft(ids));
+        ids[0] = "ux";
+        Assert.IsFalse(game.TrySetReleaseDraft(new[] { "entry", "entry" }));
+        Assert.IsFalse(game.TrySetReleaseDraft(new[] { "invalid" }));
+        CollectionAssert.AreEqual(new[] { "chart", "entry" }, RoundTrip(game, false).ReleaseDraft);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[i], game.Tasks[i], 40));
+        }
+        game.AdvanceWeek();
+        CollectionAssert.AreEqual(game.ReleaseDraft, RoundTrip(game, true).ReleaseDraft);
+        Assert.IsTrue(game.TrySetReleaseDraft(Array.Empty<string>()));
+        Assert.IsEmpty(RoundTrip(game, false).ReleaseDraft);
+        Assert.IsTrue(game.TrySetReleaseDraft(new[] { "entry", "chart" }));
+        Assert.IsTrue(game.TryRelease("entry", out _));
+        Assert.IsFalse(game.TrySetReleaseDraft(new[] { "entry" }));
+        Assert.AreEqual("chart", RoundTrip(game, false).ReleaseDraft.Single());
+    }
+
+    [Test]
     public void LegacyReportResumesGrowthOnlyFromFirstUnfinishedWeek()
     {
         // M2 (PR #36) で家計簿、seed 1972、社員0が入力画面を2週連続40h担当して保存。
@@ -354,6 +412,8 @@ public class GameSaveTests
 
     [TestCase("version")]
     [TestCase("checkpoint")]
+    [TestCase("draft-count")]
+    [TestCase("draft-id")]
     [TestCase("recruitment")]
     [TestCase("stack")]
     [TestCase("process")]
@@ -369,6 +429,7 @@ public class GameSaveTests
         var game = ProductCatalog.Create("household");
         Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Tasks[0], 1));
         Assert.IsTrue(game.TryAllocateHours(game.Employees[1], game.Tasks[0], 1));
+        Assert.IsTrue(game.TrySetReleaseDraft(new[] { "entry" }));
         RoundTrip(game, false);
 
         var data = File.ReadAllBytes(_slot);
@@ -383,6 +444,7 @@ public class GameSaveTests
         // v10は割当件数の直前に在籍順の残業枠・休暇を各1バイト追加。
         int schedule = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4;
         int pair = schedule + 2 * game.Employees.Count + 4;
+        int draft = pair + pairBytes * 2;
         switch (problem)
         {
             case "overtime": data[schedule] = 9; break;
@@ -393,7 +455,9 @@ public class GameSaveTests
             case "process": data[stack + 1 + data[stack] + 4] = 255; break;
             case "stack": data[stack + 1] = 0; break;
             case "recruitment": data[data.Length - checksumLength - 1] ^= 1; break;
-            case "checkpoint": data[pair + pairBytes * 2] ^= 1; break;
+            case "draft-count": data[draft] = 255; break;
+            case "draft-id": data[draft + 5] = 0; break;
+            case "checkpoint": data[draft + 5 + data[draft + 4]] ^= 1; break;
             case "employee": Array.Clear(data, pair, 16); break;
             case "duplicate": Array.Copy(data, pair, data, pair + pairBytes, 16); break;
             case "count": data[pair - 1] = 127; break;

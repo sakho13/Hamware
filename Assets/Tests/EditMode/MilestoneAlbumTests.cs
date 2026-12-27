@@ -62,9 +62,21 @@ public class MilestoneAlbumTests
         var prior = game.Milestones;
         Assert.AreEqual(1, prior.ReleaseCount);
         int week = game.CurrentWeek;
-        Assert.IsTrue(game.TryRelease("ux", out _));
-        Assert.IsFalse(game.TryRelease("ux", out _));
-        Assert.IsTrue(game.TryRelease(game.Change.FeatureId, out _));
+        var ids = new[] { "ux", game.Change.FeatureId };
+        Assert.IsTrue(game.TrySetReleaseDraft(ids));
+        var quality = game.Product.Quality;
+        var debt = game.Product.TechnicalDebt;
+        var random = game.RandomState;
+        int benefit = game.Change.ReleaseBenefit(week);
+        Assert.IsTrue(game.TryReleaseTogether(game.ReleaseDraft, out _));
+        Assert.IsFalse(game.TryReleaseTogether(ids, out _));
+        Assert.IsEmpty(game.ReleaseDraft);
+        CollectionAssert.AreEqual(ids, game.Releases.Skip(1).Select(r => r.FeatureId));
+        Assert.AreEqual(benefit, game.Releases.Last().Benefit);
+        Assert.AreEqual(week, game.Change.ReleasedWeek);
+        Assert.AreEqual(quality, game.Product.Quality);
+        Assert.AreEqual(debt, game.Product.TechnicalDebt);
+        Assert.AreEqual(random, game.RandomState);
         var restored = CampaignJournal.Restore(CampaignJournal.ValidateForSave(game, false), out _);
         foreach (var g in new[] { game, restored })
         {

@@ -110,7 +110,7 @@ public sealed partial class HamwareUI
     private static string ContractLine(SalesDeal d, int week)
     {
         string phase = d.ReleasedWeek > 0 ? $"W{d.ReleasedWeek} 公開済み" :
-            week > d.DueWeek ? "納期超過" : week == d.DueWeek ? "今週が納期" : "開発中";
+            week > d.DueWeek ? "納期超過" : week == d.DueWeek ? "今週が納期" : $"あと{d.DueWeek - week}週";
         return $"納期 W{d.DueWeek}   ／   {phase}   ／   公開便益 ＋{d.ReleaseBenefit(week)}" +
             (d.PostponedWeek > 0 ? "   延期済み" : "") + (d.ReducedWeek > 0 ? "   縮小済み" : "");
     }
@@ -151,11 +151,8 @@ public sealed partial class HamwareUI
         Amend($"{ChangeRequest.ExtensionWeeks}週延期する", "extend-contract", ChangeDecision.Postpone,
             d.PostponedWeek == 0 && Game.CurrentWeek <= d.DueWeek);
         Amend("縮小して利用者向け作業を後回し", "reduce-contract", ChangeDecision.Reduce, d.ReducedWeek == 0 && !d.UxDone);
-        var publish = ActionButton("契約機能を公開", "publish-contract", () =>
-        {
-            bool ok = Session.TryRelease(d.Id, out var why);
-            ShowSales(ok ? "公開しました。来週からもう1人誘えるよ。" : why, !ok);
-        }, "primary");
+        var publish = ActionButton("契約機能の公開を確認", "publish-contract", () =>
+            ConfirmRelease(new[] { d.Id }, () => ShowSales(), () => ShowSales(_message)), "primary");
         bool ready = Game.CanRelease(d.Id, out var blocker);
         publish.SetEnabled(ready);
         actions.Add(publish);

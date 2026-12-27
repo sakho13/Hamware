@@ -6,6 +6,35 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void ReleaseDraft_ReportOrInvalidSelection_CannotPartiallyPublish()
+    {
+        var game = ProductCatalog.Create("household", 1972);
+        var session = new PrototypeSession(game);
+        Assert.IsTrue(session.TryToggleCandidate("entry"));
+        Assert.IsTrue(session.TryToggleCandidate("chart"));
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[i], game.Tasks[i], 40));
+        }
+        Assert.IsTrue(session.TryAdvanceWeek());
+        Assert.IsFalse(session.TryToggleCandidate("entry"));
+        Assert.IsFalse(session.TryReleaseTogether(new[] { "entry" }, out var reason));
+        StringAssert.Contains("ふりかえり", reason);
+        session.ContinuePlanning();
+        Assert.IsFalse(session.TryReleaseTogether(game.ReleaseDraft, out reason));
+        StringAssert.Contains("月別グラフ", reason);
+        Assert.IsFalse(session.TryReleaseTogether(new[] { "entry", "entry" }, out _));
+        Assert.IsFalse(session.TryReleaseTogether(new[] { "entry", "unknown" }, out _));
+        Assert.IsFalse(session.TryReleaseTogether(Array.Empty<string>(), out _));
+        Assert.IsEmpty(game.Releases);
+        Assert.AreEqual(2, game.ReleaseDraft.Count);
+        Assert.IsTrue(session.TryToggleCandidate("chart"));
+        Assert.IsTrue(session.TryReleaseTogether(game.ReleaseDraft, out _));
+        Assert.IsEmpty(game.ReleaseDraft);
+        Assert.AreEqual("entry", game.Releases.Single().FeatureId);
+    }
+
+    [Test]
     public void ReportPreventsChangingTheNextPlan()
     {
         var g = ProductCatalog.Create("household");

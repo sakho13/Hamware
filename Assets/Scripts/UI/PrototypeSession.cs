@@ -39,9 +39,22 @@ public sealed class PrototypeSession
     }
 
     public bool TryRelease(string featureId, out string reason)
+        => TryReleaseTogether(new[] { featureId }, out reason);
+
+    /// <summary>週報を閉じた計画中だけ、候補を追加・除外する。</summary>
+    public bool TryToggleCandidate(string featureId)
+    {
+        if (IsShowingReport) return false;
+        var next = new System.Collections.Generic.List<string>(Simulation.ReleaseDraft);
+        if (!next.Remove(featureId)) next.Add(featureId);
+        return Simulation.TrySetReleaseDraft(next);
+    }
+
+    /// <summary>週報確認中は公開せず、計画中は対象全件を再検証する。</summary>
+    public bool TryReleaseTogether(System.Collections.Generic.IReadOnlyList<string> ids, out string reason)
     {
         if (IsShowingReport) { reason = ReportOpenMessage; return false; }
-        return Simulation.TryRelease(featureId, out reason);
+        return Simulation.TryReleaseTogether(ids, out reason);
     }
 
     public bool TryAddImprovement(TaskType type, out string reason)

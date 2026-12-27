@@ -152,7 +152,15 @@ public class SalesTests
             Assert.IsFalse(g.TryRelease(id, out _));
             Assert.IsTrue(g.TryAmendContract(ChangeDecision.Reduce, out _));
         }
+        Assert.IsTrue(g.TrySetReleaseDraft(new[] { id, "entry" }));
+        var before = g.Contract;
+        Assert.IsFalse(g.TryReleaseTogether(g.ReleaseDraft, out var missing));
+        StringAssert.Contains("収支入力", missing);
+        Assert.AreSame(before, g.Contract);
+        Assert.IsEmpty(g.Releases);
+        Assert.AreEqual(2, g.ReleaseDraft.Count);
         Assert.IsTrue(g.TryRelease(id, out _));
+        Assert.AreEqual("entry", g.ReleaseDraft.Single());
         Assert.AreEqual(2, g.RemainingHireSlots);
         Assert.AreEqual(reduced ? 3 : 4, g.Releases.Single().Benefit);
         var loaded = Copy(g);
@@ -179,6 +187,32 @@ public class SalesTests
         Assert.AreEqual(3, Copy(copy, true).RemainingHireSlots);
         Assert.AreEqual(1, copy.Releases.Count);
         Assert.AreEqual(reduced ? 60 : 80, first.UserSatisfaction);
+    }
+
+    [Test]
+    public void ReleaseTogether_ContractAndEntry_GrantsOneSlotOnlyAfterWeekEnd()
+    {
+        var game = Pitch();
+        string id = game.Deals[0].Id;
+        Assert.IsTrue(game.TryAcceptDeal(id, out _));
+        Assert.IsTrue(game.TrySetReleaseDraft(new[] { "entry", id }));
+        Assert.IsTrue(game.TryAmendContract(ChangeDecision.Reduce, out _));
+        Develop(game, false);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[i], game.Tasks[i], 40));
+        }
+        game.AdvanceWeek();
+        int benefit = game.Contract.ReleaseBenefit(game.CurrentWeek);
+        Assert.IsTrue(game.TryReleaseTogether(game.ReleaseDraft, out var reason), reason);
+        Assert.AreEqual(benefit, game.Releases.Single(r => r.FeatureId == id).Benefit);
+        Assert.AreEqual(0, game.ContractHireSlots);
+        var restored = Copy(game);
+        Assert.AreEqual(2, restored.AdvanceWeek().Releases.Count);
+        Assert.AreEqual(1, restored.ContractHireSlots);
+        Assert.IsFalse(restored.TryReleaseTogether(new[] { "entry", id }, out _));
+        Assert.IsEmpty(restored.AdvanceWeek().Releases);
+        Assert.AreEqual(1, restored.ContractHireSlots);
     }
 
     [Test]
