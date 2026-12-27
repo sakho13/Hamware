@@ -65,7 +65,7 @@ public class PrototypeUITests
         Assert.IsNotNull(_ui.Root.Q("record-debt"));
         Assert.IsNull(_ui.Root.Q("unlock-debt"));
         Click("continue");
-        Click("release-entry");
+        Publish("release-entry");
         AdvanceAndContinue();
         Assert.AreEqual(4, Game.CurrentWeek);
     }
@@ -75,7 +75,7 @@ public class PrototypeUITests
     {
         for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
         AdvanceAndContinue();
-        Click("release-entry");
+        Publish("release-entry");
         Click("milestones");
         StringAssert.Contains("0 / 3", _ui.Root.Q<Label>("trio-progress").text);
         Assert.IsFalse(_ui.Root.Q("award-launch").ClassListContains("earned"));
@@ -109,8 +109,19 @@ public class PrototypeUITests
             if (!ux.IsCompleted) Allocate(Game.Employees[1], ux, 40);
             AdvanceAndContinue();
         }
-        Click("release-ux");
-        Click("release-" + Game.Change.FeatureId);
+        Click("board-open");
+        Click("board-draft");
+        Click("draft-toggle-ux");
+        Click("draft-toggle-" + Game.Change.FeatureId);
+        yield return Capture("draft-update.png", 1280, 720);
+        Click("draft-check");
+        yield return Capture("draft-confirm.png", 1280, 720);
+        Assert.AreEqual(1, Game.Releases.Count);
+        Click("publish-now");
+        Assert.AreEqual(3, Game.Releases.Count);
+        Assert.IsEmpty(Game.ReleaseDraft);
+        Assert.IsNotNull(_ui.Root.Q("board"));
+        Click("board-close");
         Click("advance");
         Click("confirm-week");
         Assert.IsNotNull(_ui.Root.Q("unlock-trio"));
@@ -151,6 +162,13 @@ public class PrototypeUITests
         AdvanceAndContinue();
         Click("board-open");
         yield return Capture("board-review.png", 1280, 720);
+        Click("board-draft");
+        Click("draft-toggle-entry");
+        yield return Capture("draft-scrum.png", 1280, 720);
+        Click("draft-gate-entry");
+        Assert.IsNotNull(_ui.Root.Q("focus-review"));
+        Click("close-process");
+        Click("board-open");
         Click("gate-" + Game.Tasks[0].Id);
         Assert.IsNotNull(_ui.Root.Q("focus-review"));
         yield return Capture("scrum-board.png", 1280, 720);
@@ -172,7 +190,7 @@ public class PrototypeUITests
         Allocate(Game.Employees[1], retro, 1);
         AdvanceAndContinue();
         Assert.AreEqual(2, Game.Process.Cycle);
-        Click("release-entry");
+        Publish("release-entry");
         Assert.AreEqual(1, Game.Releases.Count);
     }
 
@@ -189,13 +207,19 @@ public class PrototypeUITests
         for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
         AdvanceAndContinue();
         Assert.AreEqual(ProcessPhase.Verification, Game.Process.Phase);
+        Click("board-open");
+        Click("board-draft");
+        Click("draft-toggle-entry");
+        Click("draft-gate-entry");
+        Assert.IsNotNull(_ui.Root.Q("focus-" + Game.ProcessSteps.Single().SourceId));
+        Click("close-process");
         Click("service-tab");
         Assert.IsFalse(_ui.Root.Q<Button>("release-entry").enabledSelf);
         Click("work-tab");
         Allocate(Game.Employees[1], Game.ProcessSteps.Single(), 8);
         yield return Capture("waterfall-test.png", 1280, 720);
         AdvanceAndContinue();
-        Click("release-entry");
+        Publish("release-entry");
         Click("work-tab");
         Allocate(Game.Employees[0], Game.ProcessSteps.Single(), 12);
         AdvanceAndContinue();
@@ -253,7 +277,7 @@ public class PrototypeUITests
         Assert.IsFalse(_ui.Session.TrySetReviewHours(Game.Employees[0], 1, out _));
         StringAssert.Contains("エージェント", _ui.Root.Q<Label>("ai-result").text);
         Click("continue");
-        Click("release-entry");
+        Publish("release-entry");
         Click("ai");
         Assert.IsFalse(_ui.Root.Q<Button>("ai-plan-2").enabledSelf);
         Assert.AreEqual(2, Game.AiCredits);
@@ -326,6 +350,12 @@ public class PrototypeUITests
         Assert.AreEqual(4, Game.Employees.Count);
         Click("sales");
         Click("publish-contract");
+        Assert.IsNotNull(_ui.Root.Q("summary-" + id));
+        Assert.AreEqual(0, Game.Contract.ReleasedWeek);
+        yield return Capture("draft-contract.png", 1280, 720);
+        Click("publish-back");
+        Assert.AreEqual(0, Game.Contract.ReleasedWeek);
+        Publish("publish-contract");
         Click("close-sales");
         Assert.AreEqual(0, Game.RemainingHireSlots);
         Click("advance");
@@ -775,7 +805,7 @@ public class PrototypeUITests
         Allocate(game.Employees[1], game.Tasks[1], 40);
         AdvanceAndContinue();
         Click("service-tab");
-        Click("release-entry");
+        Publish("release-entry");
         Click("phone");
         Assert.IsTrue(_ui.Root.Q("app-preview").Query<Label>().ToList().Any(l => l.text.Contains("支出を記録")));
         Assert.IsNull(_ui.Root.Q(className: "sample-bars"));
@@ -841,7 +871,7 @@ public class PrototypeUITests
         }
         AdvanceAndContinue();
         expected.AdvanceWeek();
-        Click("release-entry");
+        Publish("release-entry");
         expected.TryRelease("entry", out _);
         AdvanceAndContinue();
         expected.AdvanceWeek();
@@ -879,7 +909,7 @@ public class PrototypeUITests
     {
         for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
         AdvanceAndContinue();
-        Click("release-entry");
+        Publish("release-entry");
         AdvanceAndContinue();
         Click("service-tab");
         Assert.IsTrue(_ui.Root.Q("change-card").Query<Label>().ToList().Any(l => l.text.Contains("48〜72")));
@@ -943,7 +973,7 @@ public class PrototypeUITests
         Assert.IsTrue(lines.Any(l => l.text.Contains("構成1.2") && l.text.Contains("Firebase習熟1")));
         Assert.IsTrue(lines.Any(l => l.text.Contains("翌週 ×1.05")));
         Click("continue");
-        Click("release-" + Game.Features[0].Id);
+        Publish("release-" + Game.Features[0].Id);
         Click("technology");
         Click("migrate-node-pg");
         Click("technology");
@@ -1121,6 +1151,10 @@ public class PrototypeUITests
         Click("service-tab");
         Assert.IsTrue(_ui.Root.Q<Button>("release-" + first.Id).enabledInHierarchy);
         Click("release-" + first.Id);
+        Assert.IsEmpty(Game.Releases);
+        Click("publish-back");
+        Assert.IsEmpty(Game.Releases);
+        Publish("release-" + first.Id);
         Assert.AreEqual(1, Game.Releases.Count);
         Assert.IsNull(_ui.Root.Q<Button>("release-" + first.Id));
         Assert.IsFalse(Game.Incidents.Active);
@@ -1149,6 +1183,65 @@ public class PrototypeUITests
         Assert.IsTrue(lines.Any(l => l.text.Contains("公開履歴")));
         Click("continue");
         Assert.AreEqual(1, Game.Releases.Count);
+    }
+
+    [UnityTest]
+    public IEnumerator ReleaseDraft_UnfinishedAndReady_OnlyPublishesConfirmedSelection()
+    {
+        Click("board-open");
+        _ui.Root.Q<TextField>("board-search").value = "API";
+        Click("board-draft");
+        Assert.IsFalse(_ui.Root.Q<Button>("draft-check").enabledSelf);
+        Click("draft-toggle-entry");
+        Click("draft-toggle-chart");
+        Click("draft-back");
+        Assert.AreEqual("API", _ui.Root.Q<TextField>("board-search").value);
+        StringAssert.Contains("公開候補", _ui.Root.Q<Label>(className: "ticket-feature").text);
+        Click("board-close");
+        Click("save");
+        Click("board-open");
+        Click("board-draft");
+        Click("draft-toggle-chart");
+        Click("draft-back");
+        Click("board-close");
+        Click("load");
+        Click("confirm-load");
+        CollectionAssert.AreEqual(new[] { "entry", "chart" }, Game.ReleaseDraft);
+        for (int i = 0; i < 2; i++)
+        {
+            Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        }
+        AdvanceAndContinue();
+        Click("board-open");
+        Click("board-draft");
+        yield return Capture("draft-mixed.png", 1280, 720);
+        Click("draft-check");
+        Assert.IsFalse(_ui.Root.Q<Button>("publish-now").enabledSelf);
+        Click("publish-now");
+        Assert.IsEmpty(Game.Releases);
+        Click("publish-back");
+        string taskId = Game.Features.Single(f => f.Id == "chart").TaskIds.First().ToString();
+        Click("draft-task-" + taskId);
+        Assert.IsTrue(_ui.Root.Q("ticket-" + taskId).ClassListContains("ticket-revealed"));
+        Click("board-draft");
+        Click("draft-toggle-chart");
+        Click("draft-check");
+        Click("publish-back");
+        Assert.IsEmpty(Game.Releases);
+        Assert.AreEqual("entry", Game.ReleaseDraft.Single());
+        Click("draft-check");
+        var button = _ui.Root.Q<Button>("publish-now");
+        Click("publish-now");
+        using (var repeat = ClickEvent.GetPooled())
+        {
+            repeat.target = button;
+            button.SendEvent(repeat);
+        }
+        Assert.AreEqual("entry", Game.Releases.Single().FeatureId);
+        Assert.IsEmpty(Game.ReleaseDraft);
+        Click("board-draft");
+        Assert.IsNull(_ui.Root.Q("draft-toggle-entry"));
+        yield return Capture("draft-live.png", 1280, 720);
     }
 
     [UnityTest]
@@ -1627,7 +1720,7 @@ public class PrototypeUITests
         for (int week = 1; week <= 26; ++week)
         {
             foreach (var feature in Game.Features)
-                if (Game.CanRelease(feature.Id, out _)) Click("release-" + feature.Id);
+                if (Game.CanRelease(feature.Id, out _)) Publish("release-" + feature.Id);
             if (week == 4) Click("add-testing");
 
             // 先に公開から復旧・個別回答まで進め、次の機能へ移る。すべての操作は画面で行う。
@@ -1693,6 +1786,13 @@ public class PrototypeUITests
         Click("advance");
         Click("confirm-week");
         Click("continue");
+    }
+
+    private void Publish(string button)
+    {
+        Click(button);
+        Assert.IsNotNull(_ui.Root.Q("publish-confirm"));
+        Click("publish-now");
     }
 
     private void Click(string name)

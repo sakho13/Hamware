@@ -193,12 +193,10 @@ public sealed partial class HamwareUI
             {
                 bool ready = Game.CanRelease(feature.Id, out var reason);
                 card.Add(Text(ready ? "必要な作業が完了しました。" : reason, "small"));
-                var button = ActionButton("公開する", "release-" + feature.Id, () =>
+                var button = ActionButton("公開内容を確認", "release-" + feature.Id, () =>
                 {
                     RememberTaskScroll();
-                    if (Session.TryRelease(feature.Id, out _message))
-                        _message = "「" + feature.Name + "」を公開しました。週を進めると顧客の反応が届きます。";
-                    Render();
+                    ConfirmRelease(new[] { feature.Id }, CloseModal, Render);
                 }, "primary");
                 button.SetEnabled(ready);
                 card.Add(button);

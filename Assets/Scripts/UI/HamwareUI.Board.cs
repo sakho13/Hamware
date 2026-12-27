@@ -26,11 +26,16 @@ public sealed partial class HamwareUI
         var heading = Box("board-heading");
         heading.Add(board.Q<Label>(className: "modal-title"));
         heading.Add(Text($"第 {Game.CurrentWeek} 週", "board-week"));
-        heading.Add(Text(notice ?? "専用のおしごと", "board-special"));
+        heading.Add(Text(notice ?? "", "board-special"));
         heading.Add(ActionButton("営業・契約", "board-sales", () => ShowSales()));
         heading.Add(ActionButton("面談・採用", "board-recruit", () => ShowRecruitment()));
         heading.Add(ActionButton("AIレビュー", "board-ai", () => ShowAi()));
-        heading.Add(ActionButton("公開・運用", "board-service", () => SwitchView(OfficeView.Service), "primary"));
+        heading.Add(ActionButton("公開・運用", "board-service", () => SwitchView(OfficeView.Service)));
+        heading.Add(ActionButton($"次のリリース　{Game.ReleaseDraft.Count}", "board-draft", () =>
+        {
+            RememberBoardScroll(board, view);
+            ShowReleaseDraft(view);
+        }, "primary"));
         heading.Add(ActionButton("閉じる", "board-close", CloseModal, "quiet"));
         board.Add(heading);
 
@@ -172,6 +177,7 @@ public sealed partial class HamwareUI
         card.Add(meta);
         card.Add(Text(ticket.Title, "ticket-title"));
         string feature = ticket.FeatureName + (ticket.FeatureId == null ? "" : "　／　" + ticket.ReleaseStatus);
+        if (Game.ReleaseDraft.Contains(ticket.FeatureId)) feature += "　／　公開候補";
         card.Add(Text(feature, "ticket-feature"));
         var plan = Box("ticket-plan");
         plan.Add(Text(ticket.Remaining, "ticket-remaining"));
@@ -202,6 +208,14 @@ public sealed partial class HamwareUI
         return card;
     }
 
+    private static void RememberBoardScroll(VisualElement board, BoardView view)
+    {
+        foreach (TicketBoard.Lane lane in Enum.GetValues(typeof(TicketBoard.Lane)))
+        {
+            view.Scroll[(int)lane] = board.Q<ScrollView>("lane-" + lane).scrollOffset;
+        }
+    }
+
     private void EditTicket(TicketBoard.Ticket ticket, VisualElement board, BoardView view, int? draggedMember)
     {
         var task = Game.Tasks.Single(t => t.Id == ticket.Id);
@@ -230,8 +244,7 @@ public sealed partial class HamwareUI
             body.Add(bar);
             AddHourEditor(body, employee, task, true, bar, hours =>
             {
-                foreach (TicketBoard.Lane lane in Enum.GetValues(typeof(TicketBoard.Lane)))
-                    view.Scroll[(int)lane] = board.Q<ScrollView>("lane-" + lane).scrollOffset;
+                RememberBoardScroll(board, view);
                 bool ok = SetHours(employee, task, hours);
                 string notice = hours == 0 ? $"{employee.Name}の担当を外したよ" : $"{employee.Name}に {hours}h お願いしたよ";
                 ShowBoard(view, notice: ok ? notice : _message);

@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v10の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v11の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 10;
+    private const int Version = 11;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -100,6 +100,14 @@ internal static class CampaignJournal
         prefix.Offset = stream.Position;
         ReadPlan(input, game, version);
         Require(!reportOpen || NoPlanningActions(game));
+        // 下書きは週次計算に影響しない現在の選択。キャッシュ再利用時も空の選択を含めて置き換える。
+        if (version >= 11)
+        {
+            int count = ReadCount(input, game.Features.Count);
+            var ids = new string[count];
+            for (int i = 0; i < count; i++) ids[i] = ReadId(input);
+            Require(game.TrySetReleaseDraft(ids));
+        }
         // 操作列も再生成するので、重複・余剰データ・非正規表現も拒否する。
         if (!data.SequenceEqual(Encode(game, reportOpen, version)))
             throw new InvalidDataException("保存内容と週次計算の結果が一致しません。");
@@ -253,6 +261,11 @@ internal static class CampaignJournal
             }
         }
 
+        if (version >= 11)
+        {
+            output.Write(game.ReleaseDraft.Count);
+            foreach (string id in game.ReleaseDraft) WriteId(output, id);
+        }
         WriteCheckpoint(output, game, version);
         output.Flush();
         return stream.ToArray();

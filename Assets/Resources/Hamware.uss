@@ -379,3 +379,26 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .board-editor .modal-title { margin-bottom: 10px; }
 .board-menu Button { flex-grow: 1; padding: 6px; font-size: 17px; }
 .board-preview { margin: 10px 0; }
+
+/* 次のリリース */
+.draft-window { width: 86%; max-width: 1460px; height: 84%; background-color: #fffaf0; }
+.draft-window .modal-title, .publish-window .modal-title { color: #174b3b; margin-bottom: 12px; }
+.draft-body { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; }
+.draft-choices, .draft-details { flex-basis: 0; flex-grow: 4; min-width: 0; padding: 4px 14px 14px; border-radius: 16px; background-color: #f5ecdb; }
+.draft-details { flex-grow: 6; margin-left: 16px; background-color: #e5f1e9; }
+.draft-window ScrollView, .publish-window ScrollView { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.draft-option, .draft-summary { flex-shrink: 0; background-color: #fffefa; border-radius: 12px; padding: 13px 16px; margin: 0 4px 10px 0; }
+.draft-option { flex-direction: row; align-items: center; border-width: 2px; border-color: #fffefa; }
+.draft-option.in-draft { border-color: #4e866b; }
+.draft-info { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.draft-name { font-size: 20px; color: #253f34; -unity-font-style: bold; margin-bottom: 5px; }
+.draft-add, .draft-task { background-color: #e8f3eb; border-color: #c3ded0; color: #185539; }
+.draft-task { -unity-text-align: middle-left; white-space: normal; margin: 7px 0 0; }
+.draft-task:hover, .draft-add:hover { background-color: #d2e8db; }
+.draft-empty { margin: 50px 10px; font-size: 18px; -unity-text-align: middle-center; color: #41614c; }
+.draft-ready { color: #226240; -unity-font-style: bold; font-size: 16px; margin-top: 6px; }
+.draft-total { font-size: 18px; color: #23583f; -unity-font-style: bold; }
+.draft-footer { flex-direction: row; justify-content: space-between; align-items: center; flex-shrink: 0; margin-top: 14px; }
+.publish-window { width: 840px; max-height: 88%; }
+.publish-window .draft-total { margin-bottom: 14px; }
+.publish-window .draft-summary { background-color: #f2f1e6; }

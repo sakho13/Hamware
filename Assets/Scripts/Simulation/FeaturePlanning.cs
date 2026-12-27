@@ -27,11 +27,11 @@ public sealed class Release
     public int Benefit { get; }
     public int Week { get; }
 
-    internal Release(Feature feature, int week, int penalty = 0)
+    internal Release(Feature feature, int week, int benefit)
     {
         FeatureId = feature.Id;
         Name = feature.Name;
-        Benefit = feature.Benefit - penalty;
+        Benefit = benefit;
         Week = week;
     }
 }
@@ -45,6 +45,21 @@ public partial class GameSimulation
 
     public IReadOnlyList<Feature> Features => _features.AsReadOnly();
     public IReadOnlyList<Release> Releases => _releases.AsReadOnly();
+
+    /// <summary>次に公開したい機能IDを選択順に保持する。週をまたいでも公開は確定しない。</summary>
+    public IReadOnlyList<string> ReleaseDraft { get; private set; } = Array.Empty<string>();
+
+    /// <summary>未完了も含む未公開の機能で下書きを置き換える。不明・重複・公開済みなら変更しない。</summary>
+    public bool TrySetReleaseDraft(IEnumerable<string> ids)
+    {
+        if (ids == null) return false;
+        var next = ids.ToList();
+        if (next.Count != next.Distinct().Count() ||
+            next.Any(id => !_features.Any(f => f.Id == id) || _releases.Any(r => r.FeatureId == id)))
+            return false;
+        ReleaseDraft = next.AsReadOnly();
+        return true;
+    }
 
     /// <summary>前提なしの場合は空リスト。前提の達成後も定義上のIDを保持する。</summary>
     public IReadOnlyList<Guid> GetPrerequisites(DevelopmentTask task) =>
@@ -122,20 +137,52 @@ public partial class GameSimulation
         return true;
     }
 
-    /// <summary>計画中に即時公開。負債・品質へのタスク完了効果は週末処理だけが扱う。</summary>
-    public bool TryRelease(string featureId, out string reason)
+    /// <summary>今週公開した場合の便益。納期・縮小・延期を反映し、公開可否は CanRelease で別に判定する。</summary>
+    public int ReleaseBenefit(Feature feature)
     {
-        if (!CanRelease(featureId, out reason)) return false;
-        bool update = Change?.FeatureId == featureId;
-        int penalty = update ? Change.Benefit - Change.ReleaseBenefit(CurrentWeek) : 0;
-        var contract = Contract;
-        if (contract?.Id == featureId)
+        if (feature.Id == Change?.FeatureId) return Change.ReleaseBenefit(CurrentWeek);
+        if (feature.Id == Contract?.Id) return Contract.ReleaseBenefit(CurrentWeek);
+        return feature.Benefit;
+    }
+
+    /// <summary>指定した1件だけを公開する。他の下書きは残す。</summary>
+    public bool TryRelease(string featureId, out string reason) =>
+        TryReleaseTogether(new[] { featureId }, out reason);
+
+    /// <summary>全件を現在の週で再検証し、すべて公開できる場合だけ選択順に確定する。</summary>
+    public bool TryReleaseTogether(IEnumerable<string> ids, out string reason)
+    {
+        var targets = ids?.ToList();
+        if (targets == null || targets.Count == 0 || targets.Distinct().Count() != targets.Count)
         {
-            penalty = contract.Benefit - contract.ReleaseBenefit(CurrentWeek);
-            ReplaceDeal(contract.Publish(CurrentWeek));
+            reason = "公開する機能を重複しないように選んでください。";
+            return false;
         }
-        _releases.Add(new Release(_features.Find(f => f.Id == featureId), CurrentWeek, penalty));
-        if (update) Change = Change.Publish(CurrentWeek);
+
+        var failures = new List<string>();
+        var ready = new List<Release>();
+        foreach (string id in targets)
+        {
+            var feature = _features.Find(f => f.Id == id);
+            if (!CanRelease(id, out var why))
+            {
+                failures.Add(feature == null ? why : $"{feature.Name}　{why}");
+                continue;
+            }
+            ready.Add(new Release(feature, CurrentWeek, ReleaseBenefit(feature)));
+        }
+        if (failures.Count > 0)
+        {
+            reason = string.Join("\n", failures);
+            return false;
+        }
+
+        // ここからは失敗する操作を挟まず、品質・負債の完了効果は再適用しない。
+        if (Contract != null && targets.Contains(Contract.Id)) ReplaceDeal(Contract.Publish(CurrentWeek));
+        if (Change != null && targets.Contains(Change.FeatureId)) Change = Change.Publish(CurrentWeek);
+        _releases.AddRange(ready);
+        ReleaseDraft = ReleaseDraft.Where(id => !targets.Contains(id)).ToList().AsReadOnly();
+        reason = string.Empty;
         return true;
     }
 
