@@ -134,10 +134,11 @@ public sealed partial class HamwareUI : MonoBehaviour
         var header = Box("schedule-header");
         header.Add(title);
         var selected = Game.Employees[_selected];
+        header.Add(ActionButton("おしごと順", "work-order", ShowWorkOrder, "schedule-open"));
         header.Add(ActionButton(selected.Schedule.IsStandard ? "残業・休暇" : ScheduleLabel(selected.Schedule) + "  ›",
             "schedule", ShowSchedule, "schedule-open"));
         backlog.Add(header);
-        if (Game.Process.IsFree) backlog.Add(Text("バーを動かして、進み具合を見てみよう。1件ずつ「決定」で予定に入るよ。", "muted"));
+        if (Game.Process.IsFree) backlog.Add(Text("これからの時間を選んで「決定」。使った時間はそのままだよ。", "muted"));
         var improvements = Box("actions");
         improvements.Add(ActionButton("＋ テストを追加", "add-testing", () => AddWork(TaskType.Testing)));
         improvements.Add(ActionButton("＋ 設計改善を追加", "add-architecture", () => AddWork(TaskType.Architecture)));
@@ -225,7 +226,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         var progress = new ProgressBar { name = "progress-" + task.Id };
         row.Add(progress);
         var assigned = Game.Employees.Where(e => Game.GetAllocatedHours(e, task) > 0)
-            .Select(e => $"{e.Name} {Game.GetAllocatedHours(e, task)}h");
+            .Select(e => $"{e.Name}　済 {Game.SpentOn(e, task)}h・予定 {Game.GetAllocatedHours(e, task) - Game.SpentOn(e, task)}h");
         row.Add(Text(assigned.Any() ? "今週の予定   " + string.Join("  /  ", assigned) : "だれに頼もう？", "small"));
         AddHourEditor(row, employee, task, available, progress);
         if (wait != null) row.Add(Text(wait, "warning"));
@@ -234,22 +235,22 @@ public sealed partial class HamwareUI : MonoBehaviour
         parent.Add(row);
     }
 
-    private void ShowTaskProgress(ProgressBar bar, DevelopmentTask task, WorkForecast forecast)
+    private void ShowTaskProgress(ProgressBar bar, DevelopmentTask task, WorkForecast forecast, bool preview = false)
     {
         var change = Game.Change;
         bool estimate = change?.TaskId == task.Id && !change.Known;
         decimal goal = estimate ? change.Estimate + change.Uncertainty : task.RequiredProgressHours;
-        decimal done = task.CompletedProgressHours;
-        decimal projected = Math.Min(goal, done + (forecast?.Progress ?? 0m));
-        string amount = projected > done ? $"週末の見込み  {N(done)} → {N(projected)}" : $"進み具合  {N(done)}";
+        decimal done = task.CompletedProgressHours + Game.ProgressThisWeek(task);
+        decimal projected = Math.Min(goal, task.CompletedProgressHours + (forecast?.Progress ?? 0m));
+        string amount = projected > done ? $"現在 {N(done)} → 週末の見込み {N(projected)}" : $"進み具合  {N(done)}";
         bar.title = $"{amount} / {N(goal)} h相当" + (estimate ? "（見積上限比）" : "");
-        bar.value = (float)(projected / goal * 100m);
+        bar.value = (float)((preview ? projected : done) / goal * 100m);
     }
 
     private void AddHourEditor(VisualElement row, Employee employee, DevelopmentTask task, bool available,
         ProgressBar progress, Action<int> onConfirm = null)
     {
-        int saved = Game.GetAllocatedHours(employee, task);
+        int saved = Game.GetAllocatedHours(employee, task) - Game.SpentOn(employee, task);
         var original = available ? Game.Forecast(employee, task, saved) : null;
         int max = original?.MaxHours ?? 0;
         var edit = Box("task-edit");
@@ -258,7 +259,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         slider.tooltip = $"0〜{max}h。ドラッグか左右キーで1hずつ変えられるよ。";
         var input = new IntegerField { name = "hours-" + task.Id, value = saved, isDelayed = false };
         input.AddToClassList("hours-input");
-        input.tooltip = "このおしごとに使う時間。0hにして決定すると担当から外れるよ。";
+        input.tooltip = "これから使う時間。0hにすると残りの予定だけ外せるよ。";
         void Step(int delta)
         {
             long next = (long)input.value + delta;
@@ -318,7 +319,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         void Preview(int hours)
         {
             var f = hours == saved ? original : Game.Forecast(employee, task, hours);
-            ShowTaskProgress(progress, task, f);
+            ShowTaskProgress(progress, task, f, hours != saved);
             slider.SetValueWithoutNotify(Mathf.Clamp(hours, 0, max));
             revert.SetEnabled(hours != saved);
             apply.SetEnabled(hours != saved && f != null);
@@ -342,7 +343,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         RememberTaskScroll();
         bool ok = Session.TrySetHours(employee, task, hours, out var failure);
         if (ok)
-            _message = hours == 0 ? $"「{task.Name}」を今週の予定から外したよ。" : $"「{task.Name}」に {hours}h 使うよ。週を進めるまでは変更できるよ。";
+            _message = hours == 0 ? $"「{task.Name}」の残りの予定を外したよ。" : $"「{task.Name}」にこれから {hours}h 使うよ。";
         else _message = FailureText(failure);
         Render();
         return ok;
@@ -378,7 +379,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         var details = new ScrollView();
         details.style.flexShrink = 1;
         card.Add(details);
-        details.Add(Text($"おしごと {Game.AllocatedHours}h　／　おやすみ {Game.Employees.Sum(RestHours)}h\nあいた時間はみんなのおやすみ。週を進めると、今週の予定は変更できないよ。", "modal-copy"));
+        details.Add(Text($"おしごと {Game.AllocatedHours}h　／　おやすみ {Game.Employees.Sum(RestHours)}h\n今週のおしごとはここまで。確定すると、成果とつかれをふりかえるよ。", "modal-copy"));
         AddScheduleSummary(details);
         if (Game.CanReview) details.Add(Text(AiSummary(Game.PreviewAi()), "modal-copy"));
         var contract = Game.Contract;

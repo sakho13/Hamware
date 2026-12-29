@@ -94,13 +94,15 @@ public sealed partial class HamwareUI
         else
         {
             int planned = Game.PlannedInterviewHours(c.Id);
-            int current = Game.PlannedInterviewHours(c.Id, employee);
+            int spent = Game.SpentOn(employee, TaskPurpose.Interview, c.Id);
+            int current = Game.PlannedInterviewHours(c.Id, employee) - spent;
             int remaining = RecruitmentCandidate.InterviewHours - c.InterviewedHours - planned;
             panel.Add(Text($"おはなし {c.InterviewedHours}h   ＋   今週 {planned}h", "growth-note"));
             var assignments = Game.Employees.Where(e => Game.PlannedInterviewHours(c.Id, e) > 0)
                 .Select(e => $"{e.Name} {Game.PlannedInterviewHours(c.Id, e)}h");
             panel.Add(Text(planned > 0 ? string.Join(" ／ ", assignments) : "今週はまだ予定がないよ。", "small"));
             var edit = Box("task-edit");
+            if (spent > 0) panel.Add(Text($"{employee.Name}は {spent}h おはなし済み。入力はこれからの分だよ。", "small"));
             var input = new IntegerField { name = "interview-hours-" + c.Id,
                 value = current > 0 ? current : System.Math.Min(remaining, employee.AvailableHours) };
             input.AddToClassList("hours-input");

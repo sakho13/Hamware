@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v13の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v14の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 13;
+    private const int Version = 14;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -95,6 +95,12 @@ internal static class CampaignJournal
         while (game.CurrentWeek < currentWeek)
         {
             ReadPlan(input, game, version);
+            if (version >= 14)
+            {
+                var end = new WeekClock(WeekClock.End);
+                foreach (var employee in game.Employees)
+                    Require(game.RestoreElapsed(employee, end, employee.AssignedHours, input.ReadByte()));
+            }
             game.AdvanceWeek();
         }
         prefix.Offset = stream.Position;
@@ -112,7 +118,20 @@ internal static class CampaignJournal
         {
             long position = input.ReadInt64();
             Require(position >= 0 && position <= WeekClock.End);
-            game.RestoreClock(position);
+            if (version == 13) game.ApplyLegacyClock(position);
+            else
+            {
+                game.RestoreClock(position);
+                foreach (var task in game.AllWork)
+                    foreach (var employee in game.Employees)
+                        if (game.GetAllocatedHours(employee, task) > 0)
+                            Require(game.RestoreSpent(employee, task, input.ReadByte()));
+                foreach (var employee in game.Employees)
+                {
+                    int spent = game.AllWork.Sum(t => game.SpentOn(employee, t));
+                    Require(game.RestoreElapsed(employee, game.Clock, spent, input.ReadByte()));
+                }
+            }
         }
         Require(!reportOpen || NoPlanningActions(game));
         // 操作列も再生成するので、重複・余剰データ・非正規表現も拒否する。
@@ -305,6 +324,8 @@ internal static class CampaignJournal
                 foreach (var task in tasks)
                     foreach (var c in task.Contributions)
                         WriteAllocation(output, c.EmployeeId, task.TaskId, c.WorkedHours);
+                if (version >= 14)
+                    foreach (var employee in report.Employees) output.Write(checked((byte)employee.OvertimeHours));
             }
         }
 
@@ -314,6 +335,11 @@ internal static class CampaignJournal
             foreach (string id in game.ReleaseDraft) WriteId(output, id);
         }
         if (version >= 13) output.Write(game.Clock.Position);
+        if (version >= 14)
+        {
+            foreach (var item in game.GetAllocations()) output.Write(checked((byte)item.SpentHours));
+            foreach (var employee in game.Employees) output.Write(checked((byte)employee.Schedule.SpentExtra));
+        }
         WriteCheckpoint(output, game, version);
         output.Flush();
         return stream.ToArray();
@@ -363,7 +389,7 @@ internal static class CampaignJournal
             output.Write(e.Name);
             output.Write(e.WeeklyAvailableHours);
             if (version >= 10) WriteSchedule(output, e.Schedule);
-            output.Write(e.AvailableHours);
+            output.Write(version >= 14 ? e.AvailableHours : e.Schedule.Capacity - e.AssignedHours);
             output.Write(e.Fatigue);
             output.Write(e.Skills.Count);
             foreach (var s in e.Skills.OrderBy(s => s.Type))

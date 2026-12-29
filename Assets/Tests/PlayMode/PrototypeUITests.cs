@@ -1648,6 +1648,48 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator WorkProgress_MondayThenReassign_OnlyFutureHoursAreEditable()
+    {
+        var e = Game.Employees[0];
+        var first = Game.Tasks[0];
+        var second = Game.Tasks[1];
+        Allocate(e, first, 24);
+        Allocate(e, second, 16);
+        Click("clock-3");
+        _ui.Session.TickClock(System.TimeSpan.FromSeconds(10));
+        Click("clock-0");
+        Assert.AreEqual(8, e.SpentHours);
+        Assert.AreEqual(16, _ui.Root.Q<IntegerField>("hours-" + first.Id).value);
+        Assert.Greater(_ui.Root.Q<ProgressBar>("progress-" + first.Id).value, 0);
+        yield return Capture("progress-tuesday.png", 1280, 720);
+        Click("work-order");
+        StringAssert.Contains("これから 32h", _ui.Root.Q<Label>("work-summary").text);
+        Assert.AreEqual(2, _ui.Root.Query(className: "work-step").ToList().Count);
+        yield return Capture("progress-order.png", 1280, 720);
+        Click("close-modal");
+        Click("cancel-" + first.Id);
+        Click("apply-" + first.Id);
+        Assert.AreEqual(8, Game.GetAllocatedHours(e, first));
+        Assert.AreEqual(16, e.AvailableHours);
+        Click("all-" + second.Id);
+        Click("apply-" + second.Id);
+        Assert.AreEqual(32, Game.GetAllocatedHours(e, second));
+        Click("board-open");
+        StringAssert.Contains("済8h", _ui.Root.Q("ticket-" + first.Id).Q<Label>(className: "ticket-assignment").text);
+        yield return Capture("progress-board.png", 1280, 720);
+        Click("board-close");
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(8, Game.Employees[0].SpentHours);
+        Assert.AreEqual(32, Game.Employees[0].PendingHours);
+        Click("advance");
+        Click("confirm-week");
+        Assert.AreEqual(40, Game.LastWeekResult.WorkedHours);
+        yield return Capture("progress-report.png", 1280, 720);
+    }
+
+    [UnityTest]
     public IEnumerator Clock_SpeedPauseLunchAndLoad_KeepCameraAndConfirmOnce()
     {
         var random = Game.RandomState;

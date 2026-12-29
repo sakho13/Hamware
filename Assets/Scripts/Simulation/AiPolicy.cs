@@ -87,6 +87,8 @@ public partial class GameSimulation
         var plan = AiPlan.All.FirstOrDefault(p => p.Id == id);
         reason = null;
         if (Definition == null || plan == null) reason = "AI方針を選択できません。";
+        else if (plan != CurrentAi && _spent.Count != 0)
+            reason = "今週のおしごとが始まったよ。AI方針は来週また選んでね。";
         else if (plan.Cost > AiCredits) reason = $"予算が{plan.Cost - AiCredits}不足しています。";
         else if (plan == AiPlan.Off && PendingReview == 0m && ReviewHours() > 0)
             reason = "先にレビューを取り消してください。";
@@ -106,7 +108,7 @@ public partial class GameSimulation
         if (!_employees.Contains(employee)) reason = "担当するなかまを選んでね。";
         else if (!CanReview || _review == null) reason = "AIの利用予定と持ち越した未確認分がありません。";
         else if (hours < 0) reason = "レビュー時間は0以上で指定してください。";
-        else if (!SetHoursCore(employee, _review, hours, out _))
+        else if (!SetPendingCore(employee, _review, hours, out _))
             reason = $"{employee.Name}の残り時間は{employee.AvailableHours}hだよ。";
         return reason == null;
     }

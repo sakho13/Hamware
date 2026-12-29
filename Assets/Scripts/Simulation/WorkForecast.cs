@@ -4,7 +4,7 @@ using System.Linq;
 /// <summary>未確定の計画。時間は対象社員の合計、進捗は全担当者の合計。</summary>
 public sealed class WorkForecast
 {
-    /// <summary>他の予定を維持したまま本人がこの作業に使える合計時間。</summary>
+    /// <summary>他の予定を維持したまま本人がこの作業にこれから使える時間。</summary>
     public int MaxHours { get; }
     public int AvailableHoursAfter { get; }
     public decimal Progress { get; }
@@ -29,11 +29,12 @@ public sealed class WorkForecast
 
 public partial class GameSimulation
 {
-    /// <summary>今週の上書き案を評価する。週次処理と同じ補正を使い、抽選・確定は行わない。</summary>
+    /// <summary>これから使う時間の上書き案を評価する。進捗には消費済みの分も含む。週次処理と同じ補正を使い、抽選・確定は行わない。</summary>
     public WorkForecast Forecast(Employee employee, DevelopmentTask task, int hours)
     {
         if (ValidateTarget(employee, task, hours) != AllocationFailure.None) return null;
-        int old = GetAllocatedHours(employee, task);
+        int spent = SpentOn(employee, task);
+        int old = GetAllocatedHours(employee, task) - spent;
         int max = employee.AvailableHours + old;
         if (task.UsesFixedHours) max = Math.Min(max, old + RemainingFixedHours(task));
         if (hours > max) return null;
@@ -43,7 +44,7 @@ public partial class GameSimulation
         decimal colleagues = _employees.Where(e => e != employee && GetAllocatedHours(e, task) > 0)
             .Sum(e => WeekProcessor.Contribution(task, e, GetAllocatedHours(e, task), debt, stack, CurrentAi).CalculatedProgress);
         decimal Calculate(int proposal) => colleagues +
-            WeekProcessor.Contribution(task, employee, proposal, debt, stack, CurrentAi).CalculatedProgress;
+            WeekProcessor.Contribution(task, employee, spent + proposal, debt, stack, CurrentAi).CalculatedProgress;
 
         bool uncertain = Change?.TaskId == task.Id && !Change.Known;
         decimal high = uncertain ? Change.RemainingHigh : task.RequiredProgressHours - task.CompletedProgressHours;

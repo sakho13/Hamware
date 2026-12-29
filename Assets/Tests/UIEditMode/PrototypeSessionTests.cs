@@ -6,6 +6,31 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void WorkProgress_CancelPending_LeavesSpentHoursOnTheBoard()
+    {
+        var session = new PrototypeSession(ProductCatalog.Create("household", 1972));
+        var game = session.Simulation;
+        var employee = game.Employees[0];
+        var task = game.Tasks[0];
+        Assert.IsTrue(session.TrySetHours(employee, task, 40, out _));
+        Assert.IsTrue(session.TryPlayClock(3));
+        session.TickClock(TimeSpan.FromSeconds(10));
+        session.PauseClock();
+        Assert.IsTrue(session.TrySetHours(employee, task, 0, out _));
+        var ticket = new TicketBoard(game).Tickets.Single(t => t.Id == task.Id);
+        Assert.AreEqual(TicketBoard.Lane.Doing, ticket.Column);
+        StringAssert.Contains("済8h", ticket.Assignment);
+        Assert.IsFalse(session.TrySetHours(employee, game.Tasks[1], 33, out _));
+        Assert.IsTrue(session.TrySetHours(employee, game.Tasks[1], 32, out _));
+        Assert.AreEqual(32, employee.PendingHours);
+        session.SkipClock();
+        Assert.IsTrue(session.TrySetHours(employee, game.Tasks[1], 0, out _));
+        Assert.AreEqual(40, employee.SpentHours);
+        Assert.IsTrue(session.TryAdvanceWeek());
+        Assert.AreEqual(40, game.LastWeekResult.WorkedHours);
+    }
+
+    [Test]
     public void Clock_PauseAndReport_BlockTimeAndRepeatedCommit()
     {
         var session = new PrototypeSession();

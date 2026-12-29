@@ -82,16 +82,16 @@ public sealed partial class HamwareUI
             int used = e.AssignedHours;
             int overtime = plan.OvertimeWorked(used);
             int normal = used - overtime;
-            total.text = $"おしごと {used} / {plan.Capacity}h　　あと{plan.Capacity - used}h";
+            total.text = $"おしごと {used} / {plan.UsableCapacity}h　　あと{plan.UsableCapacity - used}h";
             bar.Clear();
             Segment(normal, "time-work");
             Segment(overtime, "time-extra");
-            Segment(plan.Capacity - used, "time-free");
+            Segment(plan.UsableCapacity - used, "time-free");
             Segment(plan.LeaveHours, "time-leave");
             line.text = Breakdown(normal, overtime, plan.LeaveHours);
             fatigue.text = $"来週のつかれ　{N(e.Fatigue)} → {FatiguePreview(e, plan, used)}";
-            if (used < plan.Capacity)
-                fatigue.text += $"　（{plan.Capacity}h働くと {FatiguePreview(e, plan, plan.Capacity)}）";
+            if (used < plan.UsableCapacity)
+                fatigue.text += $"　（{plan.UsableCapacity}h働くと {FatiguePreview(e, plan, plan.UsableCapacity)}）";
         }
 
         void Choose(TimeMode next)
@@ -106,7 +106,7 @@ public sealed partial class HamwareUI
                 : (current.LeaveHours > 0 ? current.LeaveHours : Math.Min(8, regular)));
             hint.text = mode switch
             {
-                TimeMode.Overtime => $"{regular}hを超えた分だけ残業になるよ。枠を増やしたら、おしごとを入れてね。",
+                TimeMode.Overtime => $"通常の空き時間を超えた分が残業だよ。枠を増やしたら、おしごとを入れてね。",
                 TimeMode.Leave => "休暇の分だけおしごとの時間が減るよ。あけておくより、つかれがよく取れるよ。",
                 _ => $"いつもは週{regular}hまで。{regular * FatigueCalculator.NeutralUtilization:0.##}hならつかれはそのまま。短いと回復するよ。"
             };

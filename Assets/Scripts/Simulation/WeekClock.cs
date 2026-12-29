@@ -25,6 +25,8 @@ public readonly struct WeekClock
     private int Today => (int)(Position % DayUnits / UnitsPerMinute);
     public int Hour => 9 + Today / 60;
     public int Minute => Today % 60;
+    internal int RegularSlots => RegularMinutes / 60;
+    internal int ExtraSlots => Day * 2 + Math.Max(0, Hour - 18);
     public bool IsLunch => Hour == 12;
     public bool IsWeekEnd => Position == End;
     public bool IsOvertime => Hour >= 18 && !IsWeekEnd;
@@ -37,7 +39,9 @@ public readonly struct WeekClock
     {
         if (employee == null) throw new ArgumentNullException(nameof(employee));
         int regular = Math.Min(RegularMinutes, Math.Min(40, employee.WeeklyAvailableHours - employee.Schedule.LeaveHours) * 60);
-        int extra = Math.Min(employee.OvertimeHours * 60, Day * 120 + Math.Max(0, Today - DayMinutes));
+        int extra = employee.Schedule.SpentExtra * 60 +
+            Math.Min((employee.OvertimeHours - employee.Schedule.SpentExtra) * 60,
+                Math.Max(0, Day * 120 + Math.Max(0, Today - DayMinutes) - employee.Schedule.PastExtraSlots * 60));
         return regular + extra;
     }
 
@@ -88,9 +92,12 @@ public partial class GameSimulation
     private ClockStop MoveClock(long units)
     {
         int overtime = 0;
-        foreach (var employee in _employees) overtime = Math.Max(overtime, employee.OvertimeHours);
+        foreach (var employee in _employees)
+            overtime = Math.Max(overtime, employee.OvertimeHours - employee.Schedule.SpentExtra);
         var stop = NextStop;
-        Clock = Clock.Advance(units, overtime, stop);
+        var next = Clock.Advance(units, Clock.ExtraSlots + overtime, stop);
+        ConsumeUntil(next);
+        Clock = next;
         if (Clock.IsWeekEnd) return ClockStop.WeekEnd;
         return stop == ClockStop.Deadline && Clock.Day == 4 ? ClockStop.Deadline : ClockStop.None;
     }

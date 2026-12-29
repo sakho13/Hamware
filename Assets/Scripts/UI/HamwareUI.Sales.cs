@@ -53,14 +53,17 @@ public sealed partial class HamwareUI
         panel.Add(Text($"法人　{d.Requirement}  {d.CoreHours}h相当\n利用者　{d.Usability}  {d.UxHours}h相当", "report-line"));
         panel.Add(Text($"通常顧客の獲得に効く公開便益   ＋{d.Benefit}", "small"));
         if (d.DeclinedWeek > 0) return panel;
-        panel.Add(new ProgressBar { value = (float)(100m * d.Progress / d.SalesHours),
-            title = $"営業進捗   {N(d.Progress)} / {d.SalesHours}h相当" });
+        decimal progress = d.Progress + Game.SalesProgressThisWeek(d.Id);
+        panel.Add(new ProgressBar { value = (float)(100m * progress / d.SalesHours),
+            title = $"営業進捗   {N(progress)} / {d.SalesHours}h相当" });
         if (!d.Ready)
         {
-            int current = Game.PlannedSalesHours(d.Id, employee);
+            int spent = Game.SpentOn(employee, TaskPurpose.Sales, d.Id);
+            int current = Game.PlannedSalesHours(d.Id, employee) - spent;
             decimal Rate(Employee e) => new ProductivityCalculator().CalculateProgress(e, TaskSkillProfiles.Get(TaskType.Sales), 1);
             decimal others = Game.Employees.Where(e => e != employee).Sum(e => Game.PlannedSalesHours(d.Id, e) * Rate(e));
             int finish = (int)Math.Ceiling(Math.Max(0, d.SalesHours - d.Progress - others) / Rate(employee));
+            finish = Math.Max(0, finish - spent);
             var edit = Box("task-edit");
             var input = new IntegerField { name = "sales-hours-" + d.Id,
                 value = current > 0 ? current : Math.Min(finish, employee.AvailableHours) };
@@ -70,10 +73,10 @@ public sealed partial class HamwareUI
             edit.Add(ActionButton(employee.Name + " の営業を決定", "pitch-" + d.Id, () =>
             {
                 bool ok = Session.TrySetSalesHours(employee, d.Id, input.value, out var why);
-                ShowSales(ok ? $"{employee.Name}の営業は {input.value}h。週を進めると反映されるよ。" : why, !ok);
+                ShowSales(ok ? $"{employee.Name}の営業は {input.value}h。これから進めるよ。" : why, !ok);
             }));
             panel.Add(edit);
-            panel.Add(Text($"チーム計 {Game.PlannedSalesHours(d.Id)}h・本人 {current}h   ／   本人計{finish}hで完了見込み。0hで取り消せるよ。", "small"));
+            panel.Add(Text($"チーム計 {Game.PlannedSalesHours(d.Id)}h・本人は済 {spent}h・予定 {current}h   ／   あと{finish}hで完了見込み。", "small"));
         }
         else
         {

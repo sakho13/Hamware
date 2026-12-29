@@ -110,7 +110,7 @@ public sealed class PrototypeSession
             failure = PlanningFailure.ReportOpen;
             return false;
         }
-        bool success = Simulation.TrySetAllocatedHours(employee, task, hours, out var allocationReason);
+        bool success = Simulation.TrySetPendingHours(employee, task, hours, out var allocationReason);
         failure = PlanningFailure.FromAllocation(allocationReason);
         return success;
     }

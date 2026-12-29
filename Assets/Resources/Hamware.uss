@@ -421,3 +421,8 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .clock-controls .clock-active { color: white; background-color: #245e49; border-color: #245e49; -unity-font-style: bold; }
 .clock-controls .clock-skip { margin-left: 9px; min-width: 140px; background-color: #ffda8a; border-color: #efc373; color: #58411f; -unity-font-style: bold; }
 .clock-controls .clock-skip:hover { background-color: #ffc960; }
+
+.work-summary { background-color: #225945; color: #fffbe8; border-radius: 10px; padding: 12px 15px; font-size: 19px; -unity-font-style: bold; }
+.work-step { background-color: #edf3e9; border-radius: 9px; padding: 10px 14px; margin: 0 0 9px; flex-shrink: 0; }
+.work-step .badge { margin-right: 10px; background-color: #ffdc90; color: #654521; }
+.work-step .task-title { flex-grow: 1; }

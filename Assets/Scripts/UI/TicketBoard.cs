@@ -81,10 +81,11 @@ public sealed class TicketBoard
         foreach (var task in game.Tasks)
         {
             var plan = plans[task.Id].ToList();
-            var lane = task.IsCompleted ? Lane.Done : task.CompletedProgressHours > 0 ? Lane.Doing : Lane.Todo;
+            decimal progress = game.ProgressThisWeek(task);
+            var lane = task.IsCompleted ? Lane.Done : task.CompletedProgressHours + progress > 0 ? Lane.Doing : Lane.Todo;
             var owners = plan.Select(a => a.EmployeeId).ToList();
             string assignment = plan.Count > 0
-                ? "今週　" + string.Join("  /  ", plan.Select(a => $"{a.EmployeeName} {a.Hours}h"))
+                ? "今週　" + string.Join("  /  ", plan.Select(a => a.SpentHours == 0 ? $"{a.EmployeeName} {a.Hours}h" : $"{a.EmployeeName} 済{a.SpentHours}h・予定{a.PendingHours}h"))
                 : lane == Lane.Doing ? "今週は未割当" : "未割当";
             if (task.IsCompleted)
             {
@@ -94,8 +95,9 @@ public sealed class TicketBoard
                 assignment = staff.Count > 0 ? "担当　" + string.Join("・", staff.Select(e => e.Name)) : "担当記録なし";
             }
             string remaining = task.IsCompleted ? "完了" : change?.TaskId == task.Id && !change.Known
-                ? $"残り {change.RemainingLow:0.###}〜{change.RemainingHigh:0.###}h相当"
-                : $"残り {task.RequiredProgressHours - task.CompletedProgressHours:0.###}h" + (task.UsesFixedHours ? "" : "相当");
+                ? $"残り {Math.Max(0, change.RemainingLow - progress):0.###}〜{change.RemainingHigh - progress:0.###}h相当"
+                : task.CompletedProgressHours + progress >= task.RequiredProgressHours ? "週末に完了"
+                : $"残り {task.RequiredProgressHours - task.CompletedProgressHours - progress:0.###}h" + (task.UsesFixedHours ? "" : "相当");
             features.TryGetValue(task.Id, out var feature);
             bool waiting = feature != null && approval.Contains(feature.Id);
             Release release = null;

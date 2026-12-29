@@ -48,12 +48,12 @@ public sealed partial class HamwareUI
         decimal high = Math.Max(0m, f.High - f.Progress);
         string remaining = high == 0 ? "完了見込み" : f.Uncertain
             ? $"残り {N(low)}〜{N(high)}h相当（見積）" : $"残り {N(high)}h相当";
-        string time = employee.Schedule.Capacity == 0 ? "今週は休暇" : $"この作業 {hours}h　 空き {f.AvailableHoursAfter}h";
+        string time = employee.Schedule.Capacity == 0 ? "今週は休暇" : $"これから {hours}h　 空き {f.AvailableHoursAfter}h";
         if (f.MaxHours == 0 && employee.Schedule.Capacity > 0)
             time = f.AvailableHoursAfter == 0 ? "今週の空きは 0h" : "この作業は割り当て済み";
-        if (hours == 0 && saved > 0) time = $"決定で担当から外す　 空き {f.AvailableHoursAfter}h";
+        if (hours == 0 && saved > 0) time = $"残りの予定を外す　 空き {f.AvailableHoursAfter}h";
         return $"{time}　 来週のつかれ {N(employee.Fatigue)} → {N(f.Fatigue)}\n" +
-            $"みんなの進み ＋{N(f.Progress)}h相当（上限適用前）　{remaining}";
+            $"今週の見込み ＋{N(f.Progress)}h相当（上限適用前）　{remaining}";
     }
 
     private void DrawHud(VisualElement page)
@@ -269,13 +269,15 @@ public sealed partial class HamwareUI
             if (activity.Tired) btn.AddToClassList("sleepy");
             if (activity.Repairing) btn.AddToClassList("repairing");
             var jobs = activity.Jobs;
-            btn.Add(Text(e.Name + "   残 " + e.AvailableHours + "h", "staff-name"));
+            btn.Add(Text(e.Name + "   空き " + e.AvailableHours + "h", "staff-name"));
             var plan = e.Schedule;
             var status = plan.LeaveHours == plan.RegularHours ? "休暇中" : activity.Label;
             btn.Add(Text($"{status}  つかれ {N(e.Fatigue)}", "staff-state"));
             string timing = plan.LeaveHours > 0 ? $"通常{e.RegularWorkedHours}h　休暇{plan.LeaveHours}h"
                 : plan.OvertimeLimit > 0 ? $"通常{e.RegularWorkedHours}h　残業{e.OvertimeHours}/{plan.OvertimeLimit}h"
                 : $"通常 {e.RegularWorkedHours}/{plan.RegularHours}h";
+            if (Game.Clock.RegularMinutes >= 60)
+                timing = $"済 {e.SpentHours}h　予定 {e.PendingHours}h";
             var time = Text(timing, "staff-hours");
             if (!plan.IsStandard) time.AddToClassList(plan.LeaveHours > 0 ? "on-leave" : "on-extra");
             btn.Add(time);
