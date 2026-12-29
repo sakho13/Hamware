@@ -6,14 +6,14 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v14の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v15の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 14;
-    private const int MaxWeeks = 10000;
+    private const int Version = 15;
+    internal const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
     // 同じゲームの連続した自動保存では、前回までの確定週を再実行しない。
@@ -37,7 +37,7 @@ internal static class CampaignJournal
         Verified.TryGetValue(game, out var prefix);
         Verified.Remove(game);
         var verified = Replay(payload, prefix, out _);
-        if (NoPlanningActions(verified.Game)) Verified.Add(game, verified);
+        if (verified.Game.Booking == null && NoPlanningActions(verified.Game)) Verified.Add(game, verified);
         return payload;
     }
 
@@ -121,7 +121,9 @@ internal static class CampaignJournal
             if (version == 13) game.ApplyLegacyClock(position);
             else
             {
-                game.RestoreClock(position);
+                bool deferred = version >= 15 && input.ReadBoolean();
+                Require(!deferred || position == WeekClock.Friday && (game.ContractDueThisWeek || game.ChangeDueThisWeek));
+                game.RestoreClock(position, deferred);
                 foreach (var task in game.AllWork)
                     foreach (var employee in game.Employees)
                         if (game.GetAllocatedHours(employee, task) > 0)
@@ -132,6 +134,12 @@ internal static class CampaignJournal
                     Require(game.RestoreElapsed(employee, game.Clock, spent, input.ReadByte()));
                 }
             }
+        }
+        if (version >= 15)
+        {
+            Require(game.Releases.All(r => r.Week < game.CurrentWeek || !r.PublishedAt.HasValue ||
+                r.PublishedAt.Value.Position <= game.Clock.Position));
+            if (input.ReadBoolean()) ReadBooking(input, game);
         }
         Require(!reportOpen || NoPlanningActions(game));
         // 操作列も再生成するので、重複・余剰データ・非正規表現も拒否する。
@@ -222,9 +230,39 @@ internal static class CampaignJournal
         }
     }
 
+    private static void ReadBooking(BinaryReader input, GameSimulation game)
+    {
+        int week = ReadCount(input, MaxWeeks);
+        int day = input.ReadByte();
+        int hour = input.ReadByte();
+        Require(day <= 4 && hour >= 9 && hour <= 18);
+        Require(System.Version.TryParse(ReadId(input), out var target));
+        int published = ReadCount(input, game.Releases.Count);
+        byte scope = input.ReadByte();
+        int count = ReadCount(input, game.Features.Count);
+        var ids = new string[count];
+        for (int i = 0; i < count; i++) ids[i] = ReadId(input);
+        Require(game.RestoreBooking(new ReleaseBooking(week, WeekClock.At(day, hour), target, ids, published, scope)));
+    }
+
+    private static void WriteBooking(BinaryWriter output, ReleaseBooking booking)
+    {
+        output.Write(booking != null);
+        if (booking == null) return;
+        output.Write(booking.Week);
+        output.Write((byte)booking.Time.Day);
+        output.Write((byte)booking.Time.Hour);
+        WriteId(output, booking.TargetVersion.ToString());
+        output.Write(booking.PublishedCount);
+        output.Write(booking.Scope);
+        output.Write(booking.FeatureIds.Count);
+        foreach (string id in booking.FeatureIds) WriteId(output, id);
+    }
+
     private static void ReadReleases(BinaryReader input, GameSimulation game, int version)
     {
         int remaining = ReadCount(input, game.Features.Count);
+        long previous = -1;
         while (remaining > 0)
         {
             // 空の版は移行前の機能1件。旧データから同週の公開単位を推測しない。
@@ -239,7 +277,11 @@ internal static class CampaignJournal
             Require(count > 0);
             var ids = new string[count];
             for (int i = 0; i < count; ++i) ids[i] = ReadId(input);
-            Require(System.Version.TryParse(number, out var target) && game.TryReleaseTogether(ids, target, out _));
+            long position = version >= 15 ? input.ReadInt64() : -1;
+            Require(position >= previous && position <= WeekClock.End);
+            previous = position;
+            WeekClock? time = position < 0 ? (WeekClock?)null : new WeekClock(position);
+            Require(System.Version.TryParse(number, out var target) && game.ReplayRelease(ids, target, time));
             remaining -= count;
         }
     }
@@ -262,6 +304,7 @@ internal static class CampaignJournal
                 }
             }
             while (i < end) WriteId(output, rows[i++].FeatureId);
+            if (version >= 15 && number != null) output.Write(rows[end - 1].PublishedAt?.Position ?? -1L);
         }
     }
 
@@ -335,11 +378,13 @@ internal static class CampaignJournal
             foreach (string id in game.ReleaseDraft) WriteId(output, id);
         }
         if (version >= 13) output.Write(game.Clock.Position);
+        if (version >= 15) output.Write(game.DeadlinePending);
         if (version >= 14)
         {
             foreach (var item in game.GetAllocations()) output.Write(checked((byte)item.SpentHours));
             foreach (var employee in game.Employees) output.Write(checked((byte)employee.Schedule.SpentExtra));
         }
+        if (version >= 15) WriteBooking(output, game.Booking);
         WriteCheckpoint(output, game, version);
         output.Flush();
         return stream.ToArray();
@@ -368,6 +413,7 @@ internal static class CampaignJournal
             foreach (var release in game.Releases)
             {
                 output.Write(release.Week);
+                if (version >= 15) output.Write(release.PublishedAt?.Position ?? -1L);
                 WriteId(output, release.ProductVersion?.ToString() ?? "");
                 WriteId(output, release.FeatureId);
                 output.Write(release.Name);

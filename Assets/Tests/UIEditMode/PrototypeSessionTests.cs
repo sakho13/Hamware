@@ -6,6 +6,36 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void ReleaseBooking_NextMonday_WaitsForReportAndPublishesOnlyOnce()
+    {
+        var session = new PrototypeSession(ProductCatalog.Create("household", 1972));
+        var game = session.Simulation;
+        Assert.IsTrue(session.TryToggleCandidate("entry"));
+        Assert.IsTrue(session.TryBookRelease(2, 0, 9, game.NextFeatureVersion, out _));
+        var booking = game.Booking;
+        for (int i = 0; i < 2; ++i)
+            Assert.IsTrue(session.TrySetHours(game.Employees[i], game.Tasks[i], 40, out _));
+        Assert.AreEqual(ClockStop.WeekEnd, session.SkipClock());
+        Assert.IsTrue(session.TryAdvanceWeek());
+        Assert.IsTrue(game.BookingDue);
+        Assert.IsFalse(session.TryPublishBooking(booking, out _));
+        Assert.IsFalse(session.TryCancelBooking(booking));
+        Assert.IsFalse(session.TryBookRelease(3, 0, 9, game.NextFeatureVersion, out _));
+        Assert.AreEqual(ClockStop.None, session.SkipClock());
+        session.ContinuePlanning();
+        Assert.IsFalse(session.TryPlayClock(10));
+        Assert.IsFalse(session.TryAdvanceWeek());
+        Assert.AreEqual(ClockStop.Release, session.SkipClock());
+        Assert.IsTrue(session.TryPublishBooking(booking, out _));
+        Assert.IsFalse(session.TryPublishBooking(booking, out _));
+        Assert.AreEqual(1, game.Releases.Count);
+        Assert.IsEmpty(game.LastWeekResult.Releases);
+        Assert.AreEqual(ClockStop.WeekEnd, session.SkipClock());
+        Assert.IsTrue(session.TryAdvanceWeek());
+        Assert.AreEqual(1, game.LastWeekResult.Releases.Count);
+    }
+
+    [Test]
     public void WorkProgress_CancelPending_LeavesSpentHoursOnTheBoard()
     {
         var session = new PrototypeSession(ProductCatalog.Create("household", 1972));

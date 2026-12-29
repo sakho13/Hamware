@@ -26,18 +26,21 @@ public sealed class Release
     public string Name { get; }
     public int Benefit { get; }
     public int Week { get; }
+    /// <summary>実際に公開した時刻。v14以前に公開済みの記録は不明。</summary>
+    public WeekClock? PublishedAt { get; }
 
     /// <summary>同じ公開操作では全機能が同じ版。v11以前に公開した機能だけは版不明。</summary>
     public Version ProductVersion { get; }
     public IReadOnlyList<Guid> TaskIds { get; }
     public IReadOnlyList<string> TaskNames { get; }
 
-    internal Release(Feature feature, int week, int benefit, Version version, IEnumerable<string> taskNames)
+    internal Release(Feature feature, int week, int benefit, Version version, IEnumerable<string> taskNames, WeekClock? publishedAt)
     {
         FeatureId = feature.Id;
         Name = feature.Name;
         Benefit = benefit;
         Week = week;
+        PublishedAt = publishedAt;
         ProductVersion = version;
         TaskIds = feature.TaskIds;
         TaskNames = taskNames.ToList().AsReadOnly();
@@ -58,11 +61,16 @@ public partial class GameSimulation
     public Version ProductionVersion => _releases.LastOrDefault()?.ProductVersion;
 
     /// <summary>採番開始は1.0.0。現在の公開対象はすべて機能追加で、修正だけの公開はない。</summary>
-    public Version NextFeatureVersion => ProductionVersion == null ? new Version(1, 0, 0) :
-        new Version(ProductionVersion.Major, ProductionVersion.Minor + 1, 0);
+    public Version NextFeatureVersion => FeatureVersionAfter(ProductionVersion);
+
+    private static Version FeatureVersionAfter(Version current) => current == null ? new Version(1, 0, 0) :
+        new Version(current.Major, current.Minor + 1, 0);
+    private static Version MajorVersionAfter(Version current) => current == null ? null : new Version(current.Major + 1, 0, 0);
+    private static bool IsNextVersion(Version current, Version target) =>
+        target != null && (target == FeatureVersionAfter(current) || target == MajorVersionAfter(current));
 
     /// <summary>初回以降は大きな変更として次のメジャー版を選べる。</summary>
-    public Version NextMajorVersion => ProductionVersion == null ? null : new Version(ProductionVersion.Major + 1, 0, 0);
+    public Version NextMajorVersion => MajorVersionAfter(ProductionVersion);
 
     /// <summary>次に公開したい機能IDを選択順に保持する。週をまたいでも公開は確定しない。</summary>
     public IReadOnlyList<string> ReleaseDraft { get; private set; } = Array.Empty<string>();
@@ -174,19 +182,22 @@ public partial class GameSimulation
     /// <summary>確認した版が現在の候補から外れていたら、機能も版も確定しない。</summary>
     public bool TryReleaseTogether(IEnumerable<string> ids, Version version, out string reason)
     {
-        if (version == null || (version != NextFeatureVersion && version != NextMajorVersion))
+        if (!IsNextVersion(ProductionVersion, version))
         {
             reason = "本番の版が変わりました。公開内容をもう一度確認してください。";
             return false;
         }
-        return PublishFeatures(ids, version, out reason);
+        return PublishFeatures(ids, version, Clock, out reason);
     }
 
     // 旧版には公開の区切りがない。採番が始まってから旧履歴を挿入することも許さない。
     internal bool ReplayUnversionedFeature(string id) =>
-        ProductionVersion == null && PublishFeatures(new[] { id }, null, out _);
+        ProductionVersion == null && PublishFeatures(new[] { id }, null, null, out _);
 
-    private bool PublishFeatures(IEnumerable<string> ids, Version version, out string reason)
+    internal bool ReplayRelease(IEnumerable<string> ids, Version version, WeekClock? time) =>
+        IsNextVersion(ProductionVersion, version) && PublishFeatures(ids, version, time, out _);
+
+    private bool PublishFeatures(IEnumerable<string> ids, Version version, WeekClock? time, out string reason)
     {
         var targets = ids?.ToList();
         if (targets == null || targets.Count == 0 || targets.Distinct().Count() != targets.Count)
@@ -206,7 +217,7 @@ public partial class GameSimulation
                 continue;
             }
             ready.Add(new Release(feature, CurrentWeek, ReleaseBenefit(feature), version,
-                feature.TaskIds.Select(taskId => _tasks.Single(t => t.Id == taskId).Name)));
+                feature.TaskIds.Select(taskId => _tasks.Single(t => t.Id == taskId).Name), time));
         }
         if (failures.Count > 0)
         {
@@ -218,6 +229,7 @@ public partial class GameSimulation
         if (Contract != null && targets.Contains(Contract.Id)) ReplaceDeal(Contract.Publish(CurrentWeek));
         if (Change != null && targets.Contains(Change.FeatureId)) Change = Change.Publish(CurrentWeek);
         _releases.AddRange(ready);
+        if (Booking != null && Booking.FeatureIds.All(targets.Contains)) Booking = null;
         ReleaseDraft = ReleaseDraft.Where(id => !targets.Contains(id)).ToList().AsReadOnly();
         reason = string.Empty;
         return true;

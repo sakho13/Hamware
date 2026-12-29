@@ -1210,6 +1210,92 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator ReleaseCalendar_FridayToMonday_ReloadAndConfirmOnce()
+    {
+        for (int i = 0; i < 2; ++i) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        Click("board-open");
+        Click("board-draft");
+        Click("draft-toggle-entry");
+        Click("draft-calendar");
+        Assert.IsFalse(_ui.Root.Q<Button>("calendar-hour-9").enabledSelf);
+        Click("calendar-day-4");
+        Click("calendar-hour-17");
+        Click("calendar-save");
+        Assert.IsNotNull(Game.Booking);
+        Assert.IsNull(Game.ProductionVersion);
+        Click("advance");
+        Assert.AreEqual(17, Game.Clock.Hour);
+        Assert.IsFalse(_ui.Root.Q<Button>("booking-publish").enabledSelf);
+        StringAssert.Contains("未完了", _ui.Root.Q<Label>("booking-status").text);
+        yield return Capture("calendar-held.png", 1280, 720);
+        Click("booking-edit");
+        Click("calendar-next");
+        Click("calendar-day-0");
+        Click("calendar-hour-9");
+        StringAssert.Contains("W2", _ui.Root.Q<Label>("calendar-selection").text);
+        yield return Capture("calendar-monday.png", 1280, 720);
+        Click("calendar-save");
+        Assert.AreEqual(2, Game.Booking.Week);
+        Click("advance");
+        Click("confirm-week");
+        Assert.IsNotNull(_ui.Root.Q("continue"));
+        Assert.IsNull(_ui.Root.Q("booking-due"));
+        Click("continue");
+        Assert.IsNotNull(_ui.Root.Q("booking-due"));
+        Click("booking-draft");
+        Click("draft-back");
+        Click("board-close");
+        Click("load-auto");
+        Click("confirm-load");
+        Assert.IsNotNull(_ui.Root.Q("continue"));
+        Click("continue");
+        var button = _ui.Root.Q<Button>("booking-publish");
+        Assert.IsTrue(button.enabledInHierarchy);
+        yield return Capture("calendar-confirm.png", 1280, 720);
+        Click("booking-publish");
+        using (var repeat = ClickEvent.GetPooled())
+        {
+            repeat.target = button;
+            button.SendEvent(repeat);
+        }
+        Assert.AreEqual(1, Game.Releases.Count);
+        Assert.AreEqual(9, Game.Releases.Single().PublishedAt.Value.Hour);
+        Assert.IsNull(Game.Booking);
+        Click("advance");
+        Click("confirm-week");
+        StringAssert.Contains("月曜 09:00", _ui.Root.Q<Button>("report-note-entry").text);
+        Click("report-note-entry");
+        yield return Capture("calendar-note.png", 1280, 720);
+    }
+
+    [UnityTest]
+    public IEnumerator ReleaseCalendar_DeadlineWarningAndCancellation_KeepProduction()
+    {
+        for (int i = 0; i < 2; ++i) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        Publish("release-entry");
+        AdvanceAndContinue();
+        var version = Game.ProductionVersion;
+        Click("board-open");
+        Click("board-draft");
+        Click("draft-toggle-" + Game.Change.FeatureId);
+        Click("draft-calendar");
+        for (int week = Game.CurrentWeek; week <= Game.Change.DueWeek; ++week) Click("calendar-next");
+        Click("calendar-major");
+        string impact = _ui.Root.Q<Label>(className: "calendar-impact").text;
+        StringAssert.Contains("期限超過", impact);
+        StringAssert.Contains("今週 ＋4 → 予約週 ＋3", impact);
+        yield return Capture("calendar-late.png", 1280, 720);
+        Click("calendar-save");
+        Assert.AreEqual(Game.NextMajorVersion, Game.Booking.TargetVersion);
+        Click("office-booking");
+        Click("calendar-cancel");
+        Assert.IsNull(Game.Booking);
+        Assert.AreEqual(version, Game.ProductionVersion);
+        Assert.AreEqual(Game.Change.FeatureId, Game.ReleaseDraft.Single());
+    }
+
+    [UnityTest]
     public IEnumerator ReleaseDraft_UnfinishedAndReady_OnlyPublishesConfirmedSelection()
     {
         Click("board-open");

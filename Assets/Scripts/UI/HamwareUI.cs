@@ -118,6 +118,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         footer.Add(history);
         page.Add(footer);
         if (Session.IsShowingReport) ShowReport(true);
+        else if (Game.BookingDue) ShowBookingDue();
     }
 
     private VisualElement DrawPlanner()

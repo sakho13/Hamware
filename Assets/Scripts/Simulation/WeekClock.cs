@@ -1,6 +1,6 @@
 using System;
 
-public enum ClockStop { None, Deadline, WeekEnd }
+public enum ClockStop { None, Deadline, WeekEnd, Release }
 
 /// <summary>月曜9時から金曜18時まで。時間枠だけを表し、割当・作業進捗には触れない。</summary>
 public readonly struct WeekClock
@@ -10,7 +10,7 @@ public readonly struct WeekClock
     private const int DayMinutes = 9 * 60;
     private const int SlotMinutes = DayMinutes + 120; // 月〜木の残業を各日最大2時間まで表せる。
     private const long DayUnits = SlotMinutes * UnitsPerMinute;
-    private const long Friday = 4 * DayUnits;
+    internal const long Friday = 4 * DayUnits;
     internal const long End = Friday + DayMinutes * UnitsPerMinute;
     internal long Position { get; }
 
@@ -45,12 +45,11 @@ public readonly struct WeekClock
         return regular + extra;
     }
 
-    internal ClockStop NextStop(bool deadline) =>
-        deadline && Position < Friday ? ClockStop.Deadline : ClockStop.WeekEnd;
+    internal static WeekClock At(int day, int hour) =>
+        new WeekClock(day * DayUnits + (hour - 9) * 60 * UnitsPerMinute);
 
-    internal WeekClock Advance(long units, int overtimeHours, ClockStop stop)
+    internal WeekClock Advance(long units, int overtimeHours, long limit)
     {
-        long limit = stop == ClockStop.Deadline ? Friday : End;
         long position = Position;
         while (position < limit && units > 0)
         {
@@ -58,7 +57,7 @@ public readonly struct WeekClock
             int extra = Math.Min(Math.Max(overtimeHours - day * 2, 0), 2);
             long close = day * DayUnits + (DayMinutes + extra * 60) * UnitsPerMinute;
             // 夕方に予定を減らした場合も、通過した時刻を巻き戻さない。
-            long span = Math.Max(0, close - position);
+            long span = Math.Max(0, Math.Min(close, limit) - position);
             if (units < span) return new WeekClock(position + units);
             units -= span;
             position = Math.Min(limit, (day + 1) * DayUnits);
@@ -80,8 +79,21 @@ public partial class GameSimulation
     public bool ChangeDueThisWeek => Change?.ReleasedWeek == 0 && Change.DueWeek == CurrentWeek;
     public bool ContractDueThisWeek => Contract?.ReleasedWeek == 0 && Contract.DueWeek == CurrentWeek;
 
-    /// <summary>期限当日の朝に一度だけ判断を促す。両方が同じ週なら同時に止める。</summary>
-    public ClockStop NextStop => Clock.NextStop(ChangeDueThisWeek || ContractDueThisWeek);
+    private bool _deferredDeadline;
+    public bool DeadlinePending => _deferredDeadline && (ChangeDueThisWeek || ContractDueThisWeek);
+
+    /// <summary>同時刻では公開予約、未解決の期限、週末の順に確認する。</summary>
+    public ClockStop NextStop
+    {
+        get
+        {
+            bool deadline = DeadlinePending || Clock.Position < WeekClock.Friday &&
+                (ChangeDueThisWeek || ContractDueThisWeek);
+            if (Booking?.Week == CurrentWeek && (!deadline || Booking.Time.Position <= WeekClock.Friday))
+                return ClockStop.Release;
+            return deadline ? ClockStop.Deadline : ClockStop.WeekEnd;
+        }
+    }
 
     /// <summary>実時間と倍率（1・3・10）から次の判断まで進む。超過分を持ち越さず、週は確定しない。</summary>
     public ClockStop AdvanceClock(TimeSpan elapsed, int speed) => MoveClock(WeekClock.ToUnits(elapsed, speed));
@@ -95,12 +107,19 @@ public partial class GameSimulation
         foreach (var employee in _employees)
             overtime = Math.Max(overtime, employee.OvertimeHours - employee.Schedule.SpentExtra);
         var stop = NextStop;
-        var next = Clock.Advance(units, Clock.ExtraSlots + overtime, stop);
+        long limit = stop == ClockStop.Release ? Booking.Time.Position :
+            stop == ClockStop.Deadline ? WeekClock.Friday : WeekClock.End;
+        var next = Clock.Advance(units, Clock.ExtraSlots + overtime, limit);
         ConsumeUntil(next);
         Clock = next;
-        if (Clock.IsWeekEnd) return ClockStop.WeekEnd;
-        return stop == ClockStop.Deadline && Clock.Day == 4 ? ClockStop.Deadline : ClockStop.None;
+        if (Clock.Position != limit) return ClockStop.None;
+        _deferredDeadline = stop == ClockStop.Release && limit == WeekClock.Friday;
+        return stop;
     }
 
-    internal void RestoreClock(long position) => Clock = new WeekClock(position);
+    internal void RestoreClock(long position, bool deferred = false)
+    {
+        Clock = new WeekClock(position);
+        _deferredDeadline = deferred;
+    }
 }

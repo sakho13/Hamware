@@ -205,6 +205,12 @@ public sealed partial class HamwareUI
         var caption = Box("scene-caption");
         string product = _view == OfficeView.Overview ? $"{Game.Definition.Name}　{ProductionLabel}" : Game.Definition.Name;
         caption.Add(ActionButton(product + "  ›", "product", ShowProduct, "product-link"));
+        if (Game.Booking != null)
+            caption.Add(ActionButton("公開予約　" + BookingTime(Game.Booking) + "  ›", "office-booking", () =>
+            {
+                if (Game.BookingDue) ShowBookingDue();
+                else ShowReleaseCalendar(CloseModal);
+            }, "product-link"));
         if (Game.Incidents.Active)
             caption.Add(ActionButton("！ 本番障害  ›", "alert", () => FocusTask(Game.Incidents.TaskId), "incident-link"));
         var change = Game.Change;
@@ -385,7 +391,7 @@ public sealed partial class HamwareUI
         foreach (var release in PrototypePresentation.NoteHeads(report.Releases))
         {
             string names = string.Join("、", NoteEntries(release).Select(r => r.Name));
-            tile.Add(ActionButton($"公開！　{PrototypePresentation.VersionLabel(release)}　{names}　›",
+            tile.Add(ActionButton($"公開！　{PrototypePresentation.VersionLabel(release)}　{PublishedTime(release)}　{names}　›",
                 "report-note-" + release.FeatureId, () => ShowReleaseNote(release, () => ShowReport(Session.IsShowingReport)),
                 "draft-task"));
         }
