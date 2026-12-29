@@ -73,7 +73,7 @@ public class TicketBoardTests
         Assert.AreEqual("公開可能", Find(g, t).ReleaseStatus);
         Assert.AreEqual(0, g.Releases.Count);
         Assert.IsTrue(g.TryRelease("entry", out _));
-        Assert.AreEqual("W4 公開済み", Find(g, t).ReleaseStatus);
+        Assert.AreEqual("W4 公開済み　v1.0.0", Find(g, t).ReleaseStatus);
     }
 
     [Test]

@@ -53,8 +53,14 @@ public sealed class PrototypeSession
     /// <summary>週報確認中は公開せず、計画中は対象全件を再検証する。</summary>
     public bool TryReleaseTogether(System.Collections.Generic.IReadOnlyList<string> ids, out string reason)
     {
+        return TryReleaseTogether(ids, Simulation.NextFeatureVersion, out reason);
+    }
+
+    public bool TryReleaseTogether(System.Collections.Generic.IReadOnlyList<string> ids,
+        System.Version version, out string reason)
+    {
         if (IsShowingReport) { reason = ReportOpenMessage; return false; }
-        return Simulation.TryReleaseTogether(ids, out reason);
+        return Simulation.TryReleaseTogether(ids, version, out reason);
     }
 
     public bool TryAddImprovement(TaskType type, out string reason)

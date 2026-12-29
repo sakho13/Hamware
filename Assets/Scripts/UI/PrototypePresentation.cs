@@ -4,6 +4,20 @@ using System.Linq;
 /// <summary>ドメインの公開値を文言・表情へ変換する。数値ルールはドメインから参照する。</summary>
 public static class PrototypePresentation
 {
+    public static string VersionLabel(Release release) => release.ProductVersion == null
+        ? "旧履歴・版不明" : $"v{release.ProductVersion}";
+
+    // 同じ週に別々の公開がある。旧履歴は同じ版とみなさず、機能単位で表示する。
+    public static IEnumerable<Release> NoteHeads(IEnumerable<Release> releases)
+    {
+        System.Version previous = null;
+        foreach (var release in releases)
+        {
+            if (release.ProductVersion == null || release.ProductVersion != previous) yield return release;
+            previous = release.ProductVersion;
+        }
+    }
+
     // 表情の切替は表示上の設定。疲労の計算式とは独立している。
     public const decimal RestMessageThreshold = 30m;
     public const decimal SleepyFaceThreshold = 60m;

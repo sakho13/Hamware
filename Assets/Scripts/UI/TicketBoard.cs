@@ -16,6 +16,7 @@ public sealed class TicketBoard
         public TaskPurpose Purpose { get; internal set; }
         public string FeatureId { get; internal set; }
         public string FeatureName { get; internal set; }
+        public Release Publication { get; internal set; }
         public string ReleaseStatus { get; internal set; }
         public bool AwaitingApproval { get; internal set; }
         public int? DueWeek { get; internal set; }
@@ -97,8 +98,9 @@ public sealed class TicketBoard
                 : $"残り {task.RequiredProgressHours - task.CompletedProgressHours:0.###}h" + (task.UsesFixedHours ? "" : "相当");
             features.TryGetValue(task.Id, out var feature);
             bool waiting = feature != null && approval.Contains(feature.Id);
-            string status = feature == null ? "" : releases.TryGetValue(feature.Id, out var release)
-                ? $"W{release.Week} 公開済み" : ready.Contains(feature.Id) ? "公開可能" : waiting
+            Release release = null;
+            string status = feature == null ? "" : releases.TryGetValue(feature.Id, out release)
+                ? $"W{release.Week} 公開済み　{PrototypePresentation.VersionLabel(release)}" : ready.Contains(feature.Id) ? "公開可能" : waiting
                 ? game.Process.Method == DevelopmentProcess.Scrum ? "レビュー承認待ち" : "検証承認待ち"
                 : "未公開";
             int? due = null;
@@ -113,7 +115,7 @@ public sealed class TicketBoard
                 FeatureId = feature?.Id, FeatureName = feature?.Name ?? "機能指定なし", DueWeek = due,
                 Assignment = assignment, Owners = owners.AsReadOnly(), Remaining = remaining,
                 Blockers = blockers.AsReadOnly(), ProcessWait = game.ProcessBlocker(task),
-                ReleaseStatus = status, AwaitingApproval = waiting
+                Publication = release, ReleaseStatus = status, AwaitingApproval = waiting
             });
         }
         Tickets = tickets.AsReadOnly();

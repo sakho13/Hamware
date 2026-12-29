@@ -5,10 +5,68 @@ using UnityEngine.UIElements;
 
 public sealed partial class HamwareUI
 {
+    private string ProductionLabel => Game.Releases.Count == 0 ? "未公開" :
+        Game.ProductionVersion == null ? "本番  版不明" : $"本番 v{Game.ProductionVersion}";
+
+    private void ShowReleaseHistory(Action back)
+    {
+        var panel = Modal("リリース履歴");
+        panel.AddToClassList("publish-window");
+        panel.Add(Text($"{ProductionLabel}　／　公開した機能 {Game.Releases.Count}件", "draft-total"));
+        var list = new ScrollView();
+        panel.Add(list);
+        if (Game.Releases.Count == 0) list.Add(Text("まだ公開した機能はありません。", "draft-empty"));
+        foreach (var head in PrototypePresentation.NoteHeads(Game.Releases).Reverse())
+        {
+            string names = string.Join("、", NoteEntries(head).Select(r => r.Name));
+            list.Add(ActionButton($"第{head.Week}週　{PrototypePresentation.VersionLabel(head)}　　{names}　›",
+                "note-" + head.FeatureId, () => ShowReleaseNote(head, () => ShowReleaseHistory(back)), "draft-task"));
+        }
+        panel.Add(ActionButton("戻る", "history-back", back, "quiet"));
+    }
+
+    private System.Collections.Generic.IEnumerable<Release> NoteEntries(Release item) =>
+        Game.Releases.Where(r => r == item || (item.ProductVersion != null && item.ProductVersion == r.ProductVersion));
+
+    private void ShowReleaseNote(Release item, Action back)
+    {
+        var panel = Modal($"リリースノート　{PrototypePresentation.VersionLabel(item)}");
+        panel.name = "release-note";
+        panel.AddToClassList("publish-window");
+        var entries = NoteEntries(item).ToList();
+        string summary = "旧履歴のため、同時に公開した機能と版は分かりません。";
+        if (item.ProductVersion != null)
+        {
+            var previous = Game.Releases.TakeWhile(r => r != entries[0]).LastOrDefault();
+            string change = previous?.ProductVersion == null ? "採番開始" :
+                previous.ProductVersion.Major < item.ProductVersion.Major ? "大きな変更" : "機能追加";
+            string from = previous == null ? "未公開" : PrototypePresentation.VersionLabel(previous);
+            summary = $"{from} → v{item.ProductVersion}　／　{change}　＋{entries.Count}件";
+        }
+        panel.Add(Text($"第{item.Week}週　{summary}", "draft-total"));
+        var list = new ScrollView();
+        panel.Add(list);
+        foreach (var entry in entries)
+        {
+            var card = Box("draft-summary");
+            card.Add(Text($"＋ {entry.Name}　　公開便益 ＋{entry.Benefit}", "draft-name"));
+            card.Add(Text("公開に必要だったチケット", "muted"));
+            for (int i = 0; i < entry.TaskIds.Count; i++)
+            {
+                var id = entry.TaskIds[i];
+                string name = entry.TaskNames[i];
+                if (Session.IsShowingReport) card.Add(Text(name, "report-line"));
+                else card.Add(ActionButton(name + "　›", "note-task-" + id, () => ShowBoard(reveal: id), "draft-task"));
+            }
+            list.Add(card);
+        }
+        panel.Add(ActionButton("戻る", "note-back", back, "quiet"));
+    }
+
     private void ShowReleaseDraft(BoardView boardView, Vector2 scroll = default)
     {
         if (Session.IsShowingReport) return;
-        var panel = Modal("次のリリース");
+        var panel = Modal($"次のリリース　　{ProductionLabel} → v{Game.NextFeatureVersion}");
         panel.name = "draft";
         panel.AddToClassList("draft-window");
         var body = Box("draft-body");
@@ -30,7 +88,7 @@ public sealed partial class HamwareUI
             row.Add(info);
             if (published != null)
             {
-                info.Add(Text($"本番　W{published.Week} 公開済み", "muted"));
+                info.Add(Text($"W{published.Week} 公開済み　{PrototypePresentation.VersionLabel(published)}", "muted"));
             }
             else
             {
@@ -78,6 +136,8 @@ public sealed partial class HamwareUI
         var footer = Box("draft-footer");
         panel.Add(footer);
         footer.Add(ActionButton("カンバンに戻る", "draft-back", () => ShowBoard(boardView), "quiet"));
+        footer.Add(ActionButton("リリース履歴", "draft-history",
+            () => ShowReleaseHistory(() => ShowReleaseDraft(boardView, options.scrollOffset)), "quiet"));
         footer.Add(Text($"本番 {Game.Releases.Count}件　＋　候補 {draft.Count}件", "draft-total"));
         var check = ActionButton("公開内容を確認", "draft-check", () =>
         {
@@ -123,7 +183,31 @@ public sealed partial class HamwareUI
         var panel = Modal($"第{Game.CurrentWeek}週　公開内容の確認");
         panel.name = "publish-confirm";
         panel.AddToClassList("publish-window");
-        panel.Add(Text($"本番の機能　{Game.Releases.Count}件 → {Game.Releases.Count + ids.Length}件", "draft-total"));
+        var target = Game.NextFeatureVersion;
+        var major = Game.NextMajorVersion;
+        var preview = Text("", "draft-total");
+        preview.name = "version-preview";
+        panel.Add(preview);
+        var choices = Box("version-options");
+        if (major != null) panel.Add(choices);
+        void SelectVersion(Version version)
+        {
+            target = version;
+            preview.text = $"{ProductionLabel} → v{target}　　機能 {Game.Releases.Count}件 → {Game.Releases.Count + ids.Length}件";
+            foreach (var option in choices.Children()) option.EnableInClassList("primary", version.Equals(option.userData));
+        }
+        void Option(string title, string key, Version version)
+        {
+            var button = ActionButton($"{title}　v{version}", key, () => SelectVersion(version));
+            button.userData = version;
+            choices.Add(button);
+        }
+        if (major != null)
+        {
+            Option("機能追加", "version-feature", target);
+            Option("大きな変更", "version-major", major);
+        }
+        SelectVersion(target);
         var list = new ScrollView();
         panel.Add(list);
         foreach (string id in ids)
@@ -139,14 +223,13 @@ public sealed partial class HamwareUI
         footer.Add(ActionButton("戻る", "publish-back", cancel, "quiet"));
         var publish = ActionButton($"今すぐ公開　{ids.Length}件", "publish-now", () =>
         {
-            if (!Session.TryReleaseTogether(ids, out var reason))
+            if (!Session.TryReleaseTogether(ids, target, out var reason))
             {
                 status.text = reason;
                 status.AddToClassList("warning");
                 return;
             }
-            _message = ids.Length == 1 ? "「" + Game.Releases.Last().Name + "」を公開しました。" :
-                $"{ids.Length}件を公開しました。";
+            _message = $"v{target} で{ids.Length}件を公開しました。";
             published();
         }, "primary");
         publish.SetEnabled(ready);
