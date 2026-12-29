@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v12の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v13の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 12;
+    private const int Version = 13;
     private const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -45,7 +45,7 @@ internal static class CampaignJournal
         => Replay(data, null, out reportOpen).Game;
 
     private static bool NoPlanningActions(GameSimulation game) =>
-        game.Employees.All(e => e.Schedule.IsStandard) &&
+        game.Clock.Position == 0 && game.Employees.All(e => e.Schedule.IsStandard) &&
         game.CurrentAi == AiPlan.Off && game.AllocatedHours == 0 && SalesChoices(game, game.CurrentWeek) == 0 &&
         game.Change?.PostponedWeek != game.CurrentWeek &&
         game.Change?.ReducedWeek != game.CurrentWeek &&
@@ -99,7 +99,6 @@ internal static class CampaignJournal
         }
         prefix.Offset = stream.Position;
         ReadPlan(input, game, version);
-        Require(!reportOpen || NoPlanningActions(game));
         // 下書きは週次計算に影響しない現在の選択。キャッシュ再利用時も空の選択を含めて置き換える。
         if (version >= 11)
         {
@@ -108,6 +107,14 @@ internal static class CampaignJournal
             for (int i = 0; i < count; i++) ids[i] = ReadId(input);
             Require(game.TrySetReleaseDraft(ids));
         }
+        // 時刻は現在の週だけ。旧版の計画と週報の次週は月曜9時から始める。
+        if (version >= 13)
+        {
+            long position = input.ReadInt64();
+            Require(position >= 0 && position <= WeekClock.End);
+            game.RestoreClock(position);
+        }
+        Require(!reportOpen || NoPlanningActions(game));
         // 操作列も再生成するので、重複・余剰データ・非正規表現も拒否する。
         if (!data.SequenceEqual(Encode(game, reportOpen, version)))
             throw new InvalidDataException("保存内容と週次計算の結果が一致しません。");
@@ -306,6 +313,7 @@ internal static class CampaignJournal
             output.Write(game.ReleaseDraft.Count);
             foreach (string id in game.ReleaseDraft) WriteId(output, id);
         }
+        if (version >= 13) output.Write(game.Clock.Position);
         WriteCheckpoint(output, game, version);
         output.Flush();
         return stream.ToArray();

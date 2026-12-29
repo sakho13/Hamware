@@ -9,6 +9,33 @@ public class GameSaveTests
     private string _slot;
 
     [Test]
+    public void WeekClock_VersionTwelve_StartsMondayAndPreservesProductionAndDraft()
+    {
+        // #94 の家計簿・1972で第2週に収支入力を公開し、入力補助を下書きに保存。
+        const string compressed =
+            "H4sIAAAAAAACCvMI9w3mYWBg4MzILy1OzcjPSdnCDuQyATEjFLPn5aek6hakg9joAKaOCcxj3wLiwvTB+BpQeWQ1TFjUQIVYDfUM" +
+            "9AzArNS8kqJKZOvAVpVWgJwIsxWiHKKU52l/37Mp65+2Ln3aNZsHzRswq4Qgih43rns+c/fLnk2OAZ7orhGFK4EY9XzK7pdzF3Gw" +
+            "o/r8hCQqH1tYcD5u7n/cvOD5lA0QH4LIF8yo+lih+ligepmRMEyMDcpHBxKMqMETwIAeXKhAg4A8rQET9vB5un0u/vBhgIYFI1JY" +
+            "sUDDBWQeNzR8NBiGNoDlNQbWoNTE5BKQEJsfUMirGOQzroD84pL0otTgwhyQDIdbZlFqUmJxKogD0aCB0MBAQAM43HgLEotK8lKL" +
+            "dAsyc/JLvJ/n/mCEhioshgi5WIAE34EM60Hie0Mx3BXpRfmlBVvPpsgwkegKERJcAUon/xgxXYE9S7ASV4QwIucwDTwlJf4yhoGQ" +
+            "Mcxoxki82LT7+ex1TzuWAk16Nqfj2ZqFL2e3vVjRwQTT4YAjItA9xYJuMtA0kLFNGx43r3zcPBVkfn8/0JlwUwJweBPdjeheZ0Xj" +
+            "60BCIDTicdOkZ1N2Pp3W8n5Px9ONS5+t3fK4sftxU+fTtl6Ikvd7OuE2JeAJZHy2M8NrFh4idbAmZwDTJwcO36GHG7B+gnkQ3aOk" +
+            "lARs+CTd8MhxgTTnJJbmJWdADAJmqvISCJsjMy85MwXoeQivKDU5vywVWsVypKQmpuRk5kEKB5aU1CSIKvby1Jzk/FyocElqYi6U" +
+            "VZSZD0mSeYkFKHHPkZqXDjQntYjDFcqAFvPPFq9jhFdkiMYCCxqfFS22kAt/JiQ27lqmIJcpwBdWt2zexoRmKROapUxYLGWHeQap" +
+            "BmbCa2lyMZNzMNTSl+19zGiWMqNZyozFUm6kqg1kGSchn3oqfjJ2exHiePKhetb7j2IOv2cKvPl7I6ySPdXNw62MXwUAmW+rmt8J" +
+            "AAA=";
+        WriteFixture(compressed);
+        Assert.IsTrue(GameSave.TryRead(_slot, out var game, out var report, out var error), error);
+        Assert.IsFalse(report);
+        Assert.AreEqual(2, game.CurrentWeek);
+        Assert.AreEqual(0, game.Clock.Position);
+        Assert.AreEqual(new Version(1, 0, 0), game.ProductionVersion);
+        Assert.AreEqual("ux", game.ReleaseDraft.Single());
+        game.AdvanceClock(TimeSpan.FromSeconds(11), 1);
+        Assert.IsTrue(RoundTrip(game, false).Clock.IsLunch);
+    }
+
+    [Test]
     public void ReleaseHistory_VersionEleven_KeepsBothUnknownAndStartsNumberingOnNextPublication()
     {
         // #93で収支入力・入力補助を一括公開し、月別グラフを下書きに保存。旧形式では公開単位が分からない。
@@ -387,6 +414,7 @@ public class GameSaveTests
         Assert.AreNotSame(game, copy);
         Assert.AreEqual(reportOpen, report);
         Assert.AreEqual(game.CurrentWeek, copy.CurrentWeek);
+        Assert.AreEqual(game.Clock.Position, copy.Clock.Position);
         Assert.AreEqual(game.RandomState, copy.RandomState);
         Assert.AreEqual(game.Product.TechnicalDebt, copy.Product.TechnicalDebt);
         Assert.AreEqual(game.Product.Quality, copy.Product.Quality);
@@ -504,6 +532,7 @@ public class GameSaveTests
     [TestCase("checkpoint")]
     [TestCase("draft-count")]
     [TestCase("draft-id")]
+    [TestCase("clock")]
     [TestCase("recruitment")]
     [TestCase("stack")]
     [TestCase("process")]
@@ -535,6 +564,7 @@ public class GameSaveTests
         int schedule = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4;
         int pair = schedule + 2 * game.Employees.Count + 4;
         int draft = pair + pairBytes * 2;
+        int clock = draft + 5 + data[draft + 4];
         switch (problem)
         {
             case "overtime": data[schedule] = 9; break;
@@ -547,7 +577,8 @@ public class GameSaveTests
             case "recruitment": data[data.Length - checksumLength - 1] ^= 1; break;
             case "draft-count": data[draft] = 255; break;
             case "draft-id": data[draft + 5] = 0; break;
-            case "checkpoint": data[draft + 5 + data[draft + 4]] ^= 1; break;
+            case "clock": BitConverter.GetBytes(WeekClock.End + 1).CopyTo(data, clock); break;
+            case "checkpoint": data[clock + sizeof(long)] ^= 1; break;
             case "employee": Array.Clear(data, pair, 16); break;
             case "duplicate": Array.Copy(data, pair, data, pair + pairBytes, 16); break;
             case "count": data[pair - 1] = 127; break;

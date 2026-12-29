@@ -1648,6 +1648,75 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Clock_SpeedPauseLunchAndLoad_KeepCameraAndConfirmOnce()
+    {
+        var random = Game.RandomState;
+        Assert.AreEqual("月曜 09:00", _ui.Root.Q<Label>("clock-time").text);
+        Click("clock-1");
+        yield return null;
+        yield return null;
+        Assert.AreEqual(1, _ui.Session.ClockSpeed);
+        Click("clock-3");
+        Assert.AreEqual(3, _ui.Session.ClockSpeed);
+        Click("board-open");
+        Assert.AreEqual(0, _ui.Session.ClockSpeed);
+        Click("board-close");
+        Click("restart");
+        Click("confirm-restart");
+        Click("clock-10");
+        _ui.Session.TickClock(System.TimeSpan.FromSeconds(1));
+        Click("clock-0");
+        Assert.IsTrue(Game.Clock.IsLunch);
+        Assert.AreEqual("昼休み", _ui.Root.Q<Label>("clock-period").text);
+        Click("camera-in");
+        yield return Capture("clock-lunch.png", 1280, 720);
+        Assert.AreEqual(0, Game.Clock.Minute);
+        Click("save");
+        Click("clock-10");
+        _ui.Session.TickClock(System.TimeSpan.FromSeconds(4));
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(0, _ui.Session.ClockSpeed);
+        Assert.AreEqual("月曜 12:00", _ui.Root.Q<Label>("clock-time").text);
+        Assert.AreEqual(random, Game.RandomState);
+        Click("advance");
+        Assert.IsTrue(Game.Clock.IsWeekEnd);
+        Click("close-modal");
+        Assert.IsEmpty(Game.History);
+        Click("advance");
+        Click("confirm-week");
+        Click("advance");
+        Assert.AreEqual(1, Game.History.Count);
+        Click("continue");
+        Assert.AreEqual("月曜 09:00", _ui.Root.Q<Label>("clock-time").text);
+    }
+
+    [UnityTest]
+    public IEnumerator Clock_DeadlineSkip_StopsBeforeWeekEnd()
+    {
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        Publish("release-entry");
+        AdvanceAndContinue();
+        while (Game.CurrentWeek < Game.Change.DueWeek) AdvanceAndContinue();
+        int week = Game.CurrentWeek;
+        Assert.IsFalse(_ui.Session.TryAdvanceWeek());
+        Click("advance");
+        Assert.IsNotNull(_ui.Root.Q("deadline-stop"));
+        Assert.AreEqual("金曜 09:00", _ui.Root.Q<Label>("clock-time").text);
+        Assert.AreEqual(0, _ui.Session.ClockSpeed);
+        Assert.IsNull(_ui.Root.Q("confirm-week"));
+        yield return Capture("clock-deadline.png", 1280, 720);
+        Click("clock-change");
+        Assert.IsNotNull(_ui.Root.Q("change-card"));
+        Assert.AreEqual(week, Game.CurrentWeek);
+        Click("advance");
+        Assert.IsNotNull(_ui.Root.Q("confirm-week"));
+        Click("confirm-week");
+        Assert.AreEqual(week + 1, Game.CurrentWeek);
+    }
+
+    [UnityTest]
     public IEnumerator ConfirmationAndReport_BlockBackgroundControls()
     {
         Click("advance");
@@ -1810,6 +1879,7 @@ public class PrototypeUITests
     private void AdvanceAndContinue()
     {
         Click("advance");
+        if (_ui.Root.Q("deadline-stop") != null) Click("clock-weekend");
         Click("confirm-week");
         Click("continue");
     }

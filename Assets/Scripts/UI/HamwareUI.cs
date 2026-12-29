@@ -109,13 +109,13 @@ public sealed partial class HamwareUI : MonoBehaviour
         page.Add(workspace);
         page.Add(DrawTeam(activities));
         var footer = Box("footer");
+        AddClock(footer);
         var status = Text(_message, "status");
         status.name = "status";
         footer.Add(status);
         var history = ActionButton("先週のふりかえり", "history", () => ShowReport(false), "quiet");
         history.SetEnabled(Game.LastWeekResult != null);
         footer.Add(history);
-        footer.Add(ActionButton("1週間進める →", "advance", ConfirmWeek, "primary"));
         page.Add(footer);
         if (Session.IsShowingReport) ShowReport(true);
     }
@@ -328,7 +328,11 @@ public sealed partial class HamwareUI : MonoBehaviour
             forecast.EnableInClassList("invalid-hours", f == null);
         }
         slider.RegisterValueChangedCallback(evt => input.value = evt.newValue);
-        input.RegisterValueChangedCallback(evt => Preview(evt.newValue));
+        input.RegisterValueChangedCallback(evt =>
+        {
+            PauseClock();
+            Preview(evt.newValue);
+        });
         if (onConfirm == null) _discardHourDrafts += () => input.value = saved;
         Preview(saved);
     }
@@ -346,6 +350,7 @@ public sealed partial class HamwareUI : MonoBehaviour
 
     private VisualElement Modal(string title)
     {
+        PauseClock();
         _discardHourDrafts?.Invoke();
         Root.Q("overlay")?.RemoveFromHierarchy();
         Root.Q(className: "page").SetEnabled(false);
@@ -369,7 +374,7 @@ public sealed partial class HamwareUI : MonoBehaviour
     private void ConfirmWeek()
     {
         if (Session.IsShowingReport) return;
-        var card = Modal($"第{Game.CurrentWeek}週はこの予定でいい？");
+        var card = Modal($"第{Game.CurrentWeek}週　金曜 18:00　この予定でいい？");
         var details = new ScrollView();
         details.style.flexShrink = 1;
         card.Add(details);
@@ -381,7 +386,7 @@ public sealed partial class HamwareUI : MonoBehaviour
             details.Add(Text($"{contract.Client} の納期はW{contract.DueWeek}です。未公開のまま進めると契約先の満足度が10下がります。", "warning"));
         foreach (var candidate in Game.Candidates.Where(c => Game.HiringOwner(c.Id) != null))
             details.Add(Text($"{candidate.Name}が来週からなかまになるよ！", "growth-note"));
-        card.Add(ActionButton("この予定で1週間進める", "confirm-week", () =>
+        card.Add(ActionButton("この予定で週を確定する", "confirm-week", () =>
         {
             try
             {
