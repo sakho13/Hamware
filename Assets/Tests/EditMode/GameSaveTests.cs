@@ -9,6 +9,33 @@ public class GameSaveTests
     private string _slot;
 
     [Test]
+    public void ReleaseBooking_VersionFourteen_PreservesClockButDoesNotGuessReleaseTime()
+    {
+        // #96 の家計簿・1972。第2週火曜朝に収支入力を公開したデータ。
+        const string compressed =
+            "H4sIAAAAAAACCvMI9w3mY2Bg4MzILy1OzcjPSdnCDuQyATEjFLPn5aek6hakg9joAKaOCcxj3wLiwvTB+BpQeWQ1TFjUgAFIkNVQ" +
+            "z0DPAMxKzSspqsS0NaUTohnkVpj1EF0QHTxP+/ueTVn/tHXp067ZPGj+gdkpBFH0uHHd85m7X/ZscgzwRHeWKFwJxKjnU3a/nLuI" +
+            "gx01CE5IovKxBQrn4+b+x80Lnk/ZAPGqAhC/YEbVxwrVxwLVy4yEYWJsUD46kECJHUaGAAZUPjrQICBPa8CEPXyebp+LP3wYoGHB" +
+            "iBRWLNBwAZnHDQ0fDYahDWCZjoE1KDUxuQQkxOYHFPIqBvmMKyC/uCS9KDW4MAckw+GWWZSalFicCuJANGggNDAQ0AAON96CxKKS" +
+            "vNQi3YLMnPwS7+e5PxihoQqLIUIuFiDBdyDDepD43lAMd0V6UX5pwdazKTJMJLpChARXgNLJP0ZMV2DPEqzEFSGMyDlMA0+Rib+M" +
+            "YSBkDDOaMRIvNu1+Pnvd046lQJOezel4tmbhy9ltL1Z0MMF0OOCICHRPsaCbDDQNZGzThsfNKx83TwWZ398PdCbclAAc3kR3I7rX" +
+            "WdH4OpAQCI143DTp2ZSdT6e1vN/T8XTj0mdrtzxu7H7c1Pm0rRei5P2eTrhNCXgCGZ/tzPAKhodIHazJGcD0yYHDd+jhxlRaAfMg" +
+            "ukdJKQnY8Em64ZHjAmnOSSzNS86AGATMVOUlEDZHZl5yZgrQ8xBeUWpyflkqtKblSElNTMnJzIMUDiwpqUkQVezlqTnJ+blQ4ZLU" +
+            "xFwoqygzH5Ik8xILUOKeIzUvHWhOahGHK5QBLeafLV7HCK/IEK0GFjQ+K1psIRf+TEhs3LVMQS5TgC+sbtm8jQnNUiY0S5mwWMoO" +
+            "8wxSDcyE19LkYibnYKilL9v7mNEsZUazlBmLpdxIVRvIMk5CPn1VfMxKTdem8lWA/bmGbK99t6d8PVf6ZufpL1r1k3KCQsUAQWSc" +
+            "x+gJAAA=";
+        WriteFixture(compressed);
+        Assert.IsTrue(GameSave.TryRead(_slot, out var game, out _, out var error), error);
+        Assert.AreEqual(1, game.Clock.Day);
+        Assert.AreEqual(2, game.Releases.Single().Week);
+        Assert.IsNull(game.Releases.Single().PublishedAt);
+        Assert.IsNull(game.Booking);
+        var copy = RoundTrip(game, false);
+        Assert.IsNull(copy.Releases.Single().PublishedAt);
+        Assert.AreEqual(new Version(1, 0, 0), copy.ProductionVersion);
+    }
+
+    [Test]
     public void WorkProgress_VersionThirteen_ConsumesMondayFromSavedPlan()
     {
         // #95 の家計簿・1972。登録APIに16h割り当て、火曜9時に保存。

@@ -225,6 +225,8 @@ public partial class GameSimulation
     /// <exception cref="System.InvalidOperationException">計算から確定の間に状態が変更された場合。確定前に失敗する。</exception>
     public WeekResult AdvanceWeek()
     {
+        if (Booking?.Week == CurrentWeek || DeadlinePending)
+            throw new System.InvalidOperationException("先に今週の公開予約と期限を確認してください。");
         int nextWeek = checked(CurrentWeek + 1);
         var joining = PrepareNewEmployees();
         var activeStack = Definition != null && CurrentWeek >= TechnologyStartWeek ? Stack : null;
@@ -274,6 +276,7 @@ public partial class GameSimulation
         _spent.Clear();
         CurrentWeek = nextWeek;
         Clock = default;
+        _deferredDeadline = false;
         _history.Add(result);
         return result;
     }

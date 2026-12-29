@@ -12,7 +12,7 @@ public sealed class PrototypeSession
 
     public bool TryPlayClock(int speed)
     {
-        if (IsShowingReport || Simulation.Clock.IsWeekEnd || (speed != 1 && speed != 3 && speed != 10)) return false;
+        if (IsShowingReport || Simulation.BookingDue || Simulation.Clock.IsWeekEnd || (speed != 1 && speed != 3 && speed != 10)) return false;
         ClockSpeed = speed;
         return true;
     }
@@ -89,6 +89,22 @@ public sealed class PrototypeSession
     {
         if (IsShowingReport) { reason = ReportOpenMessage; return false; }
         return Simulation.TryReleaseTogether(ids, version, out reason);
+    }
+
+    public bool TryBookRelease(int week, int day, int hour, System.Version version, out string reason)
+    {
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
+        PauseClock();
+        return Simulation.TryBookRelease(week, day, hour, version, out reason);
+    }
+
+    public bool TryCancelBooking(ReleaseBooking booking) =>
+        !IsShowingReport && Simulation.TryCancelBooking(booking);
+
+    public bool TryPublishBooking(ReleaseBooking booking, out string reason)
+    {
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
+        return Simulation.TryPublishBooking(booking, out reason);
     }
 
     public bool TryAddImprovement(TaskType type, out string reason)
@@ -189,7 +205,7 @@ public sealed class PrototypeSession
 
     public bool TryAdvanceWeek()
     {
-        if (IsShowingReport || Simulation.NextStop == ClockStop.Deadline) return false;
+        if (IsShowingReport || Simulation.NextStop != ClockStop.WeekEnd) return false;
         PauseClock();
         Simulation.AdvanceWeek();
         IsShowingReport = true;

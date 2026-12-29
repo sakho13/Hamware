@@ -426,3 +426,19 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .work-step { background-color: #edf3e9; border-radius: 9px; padding: 10px 14px; margin: 0 0 9px; flex-shrink: 0; }
 .work-step .badge { margin-right: 10px; background-color: #ffdc90; color: #654521; }
 .work-step .task-title { flex-grow: 1; }
+
+.calendar-open { background-color: #ffdf9c; border-color: #e3bc75; color: #614520; -unity-font-style: bold; }
+.calendar-window { width: 85%; max-width: 1280px; height: 76%; max-height: 720px; background-color: #fffbf1; }
+.calendar-window .modal-title { color: #194b3d; margin-bottom: 12px; }
+.calendar-now { background-color: #215341; color: #fff7dc; border-radius: 10px; padding: 12px 17px; font-size: 19px; margin-bottom: 14px; -unity-font-style: bold; }
+.calendar-body { flex-direction: row; flex-grow: 1; min-height: 0; }
+.calendar-picker { flex-grow: 6; flex-basis: 0; padding: 8px 22px 8px 0; }
+.calendar-preview { flex-grow: 5; flex-basis: 0; padding: 18px; background-color: #e9f1e6; border-radius: 15px; }
+.calendar-preview ScrollView { flex-grow: 1; min-height: 0; flex-shrink: 1; }
+.calendar-row { flex-direction: row; flex-shrink: 0; align-items: center; }
+.calendar-week { width: 38%; -unity-text-align: middle-center; -unity-font-style: bold; color: #215341; font-size: 22px; }
+.calendar-option { flex-grow: 1; flex-basis: 0; padding: 6px 4px; min-height: 43px; }
+.calendar-chosen { background-color: #2b6b50; color: white; border-color: #2b6b50; -unity-font-style: bold; }
+.calendar-chosen:hover { background-color: #205641; }
+.calendar-selection { border-radius: 9px; background-color: #ffdc93; color: #60421e; padding: 10px 14px; font-size: 21px; -unity-font-style: bold; margin-bottom: 8px; }
+.calendar-impact { font-size: 17px; color: #345445; margin-bottom: 5px; }

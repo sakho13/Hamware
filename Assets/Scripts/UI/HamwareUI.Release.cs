@@ -19,7 +19,7 @@ public sealed partial class HamwareUI
         foreach (var head in PrototypePresentation.NoteHeads(Game.Releases).Reverse())
         {
             string names = string.Join("、", NoteEntries(head).Select(r => r.Name));
-            list.Add(ActionButton($"第{head.Week}週　{PrototypePresentation.VersionLabel(head)}　　{names}　›",
+            list.Add(ActionButton($"{PublishedTime(head)}　{PrototypePresentation.VersionLabel(head)}　　{names}　›",
                 "note-" + head.FeatureId, () => ShowReleaseNote(head, () => ShowReleaseHistory(back)), "draft-task"));
         }
         panel.Add(ActionButton("戻る", "history-back", back, "quiet"));
@@ -43,7 +43,7 @@ public sealed partial class HamwareUI
             string from = previous == null ? "未公開" : PrototypePresentation.VersionLabel(previous);
             summary = $"{from} → v{item.ProductVersion}　／　{change}　＋{entries.Count}件";
         }
-        panel.Add(Text($"第{item.Week}週　{summary}", "draft-total"));
+        panel.Add(Text($"{PublishedTime(item)}　{summary}", "draft-total"));
         var list = new ScrollView();
         panel.Add(list);
         foreach (var entry in entries)
@@ -138,7 +138,10 @@ public sealed partial class HamwareUI
         footer.Add(ActionButton("カンバンに戻る", "draft-back", () => ShowBoard(boardView), "quiet"));
         footer.Add(ActionButton("リリース履歴", "draft-history",
             () => ShowReleaseHistory(() => ShowReleaseDraft(boardView, options.scrollOffset)), "quiet"));
-        footer.Add(Text($"本番 {Game.Releases.Count}件　＋　候補 {draft.Count}件", "draft-total"));
+        var calendar = ActionButton(Game.Booking == null ? "リリースカレンダー" : "予約を変更・取消",
+            "draft-calendar", () => ShowReleaseCalendar(() => ShowReleaseDraft(boardView, options.scrollOffset)), "calendar-open");
+        calendar.SetEnabled(draft.Count > 0 || Game.Booking != null);
+        footer.Add(calendar);
         var check = ActionButton("公開内容を確認", "draft-check", () =>
         {
             var position = options.scrollOffset;

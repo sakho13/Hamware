@@ -85,10 +85,11 @@ public sealed partial class HamwareUI
         foreach (var option in _speeds)
         {
             int speed = (int)option.userData;
-            option.SetEnabled(!clock.IsWeekEnd || speed == 0);
+            option.SetEnabled(speed == 0 || !clock.IsWeekEnd && !Game.BookingDue);
             option.EnableInClassList("clock-active", speed == Session.ClockSpeed);
         }
-        _skip.text = clock.IsWeekEnd ? "週を確定へ" :
+        _skip.text = Game.NextStop == ClockStop.Release ? "公開予約の確認へ" :
+            clock.IsWeekEnd ? "週を確定へ" :
             Game.NextStop == ClockStop.Deadline ? "期限の確認へ" : "週末まで進む";
     }
 
@@ -119,6 +120,7 @@ public sealed partial class HamwareUI
     private void HandleStop(ClockStop stop)
     {
         RefreshClock();
+        if (stop == ClockStop.Release) ShowBookingDue();
         if (stop == ClockStop.WeekEnd) ConfirmWeek();
         if (stop != ClockStop.Deadline) return;
         var card = Modal("金曜 09:00　今週が公開期限だよ");
@@ -134,6 +136,6 @@ public sealed partial class HamwareUI
             card.Add(ActionButton("契約を確認", "clock-sales", () => ShowSales(), "primary"));
         }
         card.Add(ActionButton("停止したまま戻る", "close-modal", CloseModal, "quiet"));
-        card.Add(ActionButton("週末まで進む", "clock-weekend", () => HandleStop(Session.SkipClock())));
+        card.Add(ActionButton(Game.NextStop == ClockStop.Release ? "公開予約の確認へ" : "週末まで進む", "clock-weekend", () => HandleStop(Session.SkipClock())));
     }
 }
