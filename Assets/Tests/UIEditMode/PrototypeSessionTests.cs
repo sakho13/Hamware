@@ -6,6 +6,58 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void Clock_PauseAndReport_BlockTimeAndRepeatedCommit()
+    {
+        var session = new PrototypeSession();
+        var game = session.Simulation;
+        Assert.IsFalse(session.TryPlayClock(2));
+        session.TickClock(TimeSpan.FromSeconds(30));
+        Assert.AreEqual(9, game.Clock.Hour);
+        Assert.IsTrue(session.TryPlayClock(3));
+        session.TickClock(TimeSpan.FromSeconds(4));
+        Assert.IsTrue(game.Clock.IsLunch);
+        session.PauseClock();
+        session.TickClock(TimeSpan.MaxValue);
+        Assert.AreEqual(36, game.Clock.Minute);
+        Assert.IsTrue(session.TryPlayClock(10));
+        Assert.AreEqual(ClockStop.WeekEnd, session.TickClock(TimeSpan.MaxValue));
+        Assert.AreEqual(0, session.ClockSpeed);
+        Assert.IsFalse(session.TryPlayClock(1));
+        Assert.AreEqual(ClockStop.None, session.TickClock(TimeSpan.MaxValue));
+        Assert.IsEmpty(game.History);
+        Assert.IsTrue(session.TryAdvanceWeek());
+        Assert.IsFalse(session.TryAdvanceWeek());
+        Assert.IsFalse(session.TryPlayClock(1));
+        Assert.AreEqual(ClockStop.None, session.SkipClock());
+        Assert.AreEqual(1, game.History.Count);
+        Assert.AreEqual(0, game.Clock.Day);
+        session.ContinuePlanning();
+        Assert.IsTrue(session.TryPlayClock(1));
+        session.Restart();
+        Assert.AreEqual(0, session.ClockSpeed);
+    }
+
+    [Test]
+    public void Clock_SaveDuringPlayback_RestoresPausedAtSameTime()
+    {
+        var session = new PrototypeSession();
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".sav");
+        try
+        {
+            Assert.IsTrue(session.TryPlayClock(1));
+            session.TickClock(TimeSpan.FromSeconds(45));
+            Assert.IsTrue(session.TrySave(path, out var message), message);
+            session.TickClock(TimeSpan.FromSeconds(30));
+            Assert.IsTrue(session.TryLoad(path, out message), message);
+            Assert.AreEqual(0, session.ClockSpeed);
+            Assert.AreEqual(1, session.Simulation.Clock.Day);
+            Assert.AreEqual(13, session.Simulation.Clock.Hour);
+            Assert.AreEqual(30, session.Simulation.Clock.Minute);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    [Test]
     public void ReleaseDraft_ReportOrInvalidSelection_CannotPartiallyPublish()
     {
         var game = ProductCatalog.Create("household", 1972);

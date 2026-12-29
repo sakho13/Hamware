@@ -1,0 +1,99 @@
+using System;
+
+public enum ClockStop { None, Deadline, WeekEnd }
+
+/// <summary>月曜9時から金曜18時まで。時間枠だけを表し、割当・作業進捗には触れない。</summary>
+public readonly struct WeekClock
+{
+    // 通常速度では実時間1秒でゲーム内18分。端数をフレームごとに丸めずに保存する。
+    private const long UnitsPerMinute = TimeSpan.TicksPerSecond;
+    private const int DayMinutes = 9 * 60;
+    private const int SlotMinutes = DayMinutes + 120; // 月〜木の残業を各日最大2時間まで表せる。
+    private const long DayUnits = SlotMinutes * UnitsPerMinute;
+    private const long Friday = 4 * DayUnits;
+    internal const long End = Friday + DayMinutes * UnitsPerMinute;
+    internal long Position { get; }
+
+    internal WeekClock(long position)
+    {
+        if (position < 0 || position > End) throw new ArgumentOutOfRangeException(nameof(position));
+        Position = position;
+    }
+
+    /// <summary>月曜を0、金曜を4とする。</summary>
+    public int Day => (int)(Position / DayUnits);
+    private int Today => (int)(Position % DayUnits / UnitsPerMinute);
+    public int Hour => 9 + Today / 60;
+    public int Minute => Today % 60;
+    public bool IsLunch => Hour == 12;
+    public bool IsWeekEnd => Position == End;
+    public bool IsOvertime => Hour >= 18 && !IsWeekEnd;
+
+    /// <summary>昼休み・夜間・残業を除いた、今週の通常時間帯の経過分数。週末は2400分。</summary>
+    public int RegularMinutes => Day * 480 + Math.Min(Today, 180) + Math.Min(Math.Max(Today - 240, 0), 300);
+
+    /// <summary>通常枠の末尾を休暇にし、実際に割り当てた残業だけを月〜木に順番に置く。</summary>
+    public int ElapsedCapacityMinutes(Employee employee)
+    {
+        if (employee == null) throw new ArgumentNullException(nameof(employee));
+        int regular = Math.Min(RegularMinutes, Math.Min(40, employee.WeeklyAvailableHours - employee.Schedule.LeaveHours) * 60);
+        int extra = Math.Min(employee.OvertimeHours * 60, Day * 120 + Math.Max(0, Today - DayMinutes));
+        return regular + extra;
+    }
+
+    internal ClockStop NextStop(bool deadline) =>
+        deadline && Position < Friday ? ClockStop.Deadline : ClockStop.WeekEnd;
+
+    internal WeekClock Advance(long units, int overtimeHours, ClockStop stop)
+    {
+        long limit = stop == ClockStop.Deadline ? Friday : End;
+        long position = Position;
+        while (position < limit && units > 0)
+        {
+            int day = (int)(position / DayUnits);
+            int extra = Math.Min(Math.Max(overtimeHours - day * 2, 0), 2);
+            long close = day * DayUnits + (DayMinutes + extra * 60) * UnitsPerMinute;
+            // 夕方に予定を減らした場合も、通過した時刻を巻き戻さない。
+            long span = Math.Max(0, close - position);
+            if (units < span) return new WeekClock(position + units);
+            units -= span;
+            position = Math.Min(limit, (day + 1) * DayUnits);
+        }
+        return new WeekClock(position);
+    }
+
+    internal static long ToUnits(TimeSpan elapsed, int speed)
+    {
+        if (elapsed < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(elapsed));
+        if (speed != 1 && speed != 3 && speed != 10) throw new ArgumentOutOfRangeException(nameof(speed));
+        return Math.Min(elapsed.Ticks, End) * 18 * speed;
+    }
+}
+
+public partial class GameSimulation
+{
+    public WeekClock Clock { get; private set; }
+    public bool ChangeDueThisWeek => Change?.ReleasedWeek == 0 && Change.DueWeek == CurrentWeek;
+    public bool ContractDueThisWeek => Contract?.ReleasedWeek == 0 && Contract.DueWeek == CurrentWeek;
+
+    /// <summary>期限当日の朝に一度だけ判断を促す。両方が同じ週なら同時に止める。</summary>
+    public ClockStop NextStop => Clock.NextStop(ChangeDueThisWeek || ContractDueThisWeek);
+
+    /// <summary>実時間と倍率（1・3・10）から次の判断まで進む。超過分を持ち越さず、週は確定しない。</summary>
+    public ClockStop AdvanceClock(TimeSpan elapsed, int speed) => MoveClock(WeekClock.ToUnits(elapsed, speed));
+
+    /// <summary>倍速と同じ規則で次の判断または週末まで進む。</summary>
+    public ClockStop SkipToNextStop() => MoveClock(WeekClock.End);
+
+    private ClockStop MoveClock(long units)
+    {
+        int overtime = 0;
+        foreach (var employee in _employees) overtime = Math.Max(overtime, employee.OvertimeHours);
+        var stop = NextStop;
+        Clock = Clock.Advance(units, overtime, stop);
+        if (Clock.IsWeekEnd) return ClockStop.WeekEnd;
+        return stop == ClockStop.Deadline && Clock.Day == 4 ? ClockStop.Deadline : ClockStop.None;
+    }
+
+    internal void RestoreClock(long position) => Clock = new WeekClock(position);
+}

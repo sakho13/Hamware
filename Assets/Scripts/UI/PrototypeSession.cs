@@ -5,6 +5,32 @@ public sealed class PrototypeSession
     public GameSimulation Simulation { get; private set; }
     public bool IsShowingReport { get; private set; }
 
+    /// <summary>停止中は0。速度は保存せず、再開時には同じ時刻で待機する。</summary>
+    public int ClockSpeed { get; private set; }
+
+    public void PauseClock() => ClockSpeed = 0;
+
+    public bool TryPlayClock(int speed)
+    {
+        if (IsShowingReport || Simulation.Clock.IsWeekEnd || (speed != 1 && speed != 3 && speed != 10)) return false;
+        ClockSpeed = speed;
+        return true;
+    }
+
+    public ClockStop TickClock(System.TimeSpan elapsed)
+    {
+        if (ClockSpeed == 0 || IsShowingReport) return ClockStop.None;
+        var stop = Simulation.AdvanceClock(elapsed, ClockSpeed);
+        if (stop != ClockStop.None) PauseClock();
+        return stop;
+    }
+
+    public ClockStop SkipClock()
+    {
+        PauseClock();
+        return IsShowingReport ? ClockStop.None : Simulation.SkipToNextStop();
+    }
+
     public PrototypeSession() : this(PrototypeScenario.Create()) { }
 
     public PrototypeSession(GameSimulation simulation)
@@ -17,6 +43,7 @@ public sealed class PrototypeSession
     {
         if (!PrototypeScenario.TryCreate(productId, seed, out var game, out error, process)) return false;
         Simulation = game;
+        PauseClock();
         IsShowingReport = false;
         return true;
     }
@@ -25,6 +52,7 @@ public sealed class PrototypeSession
     {
         if (!GameSave.TryRead(path, out var game, out var reportOpen, out error)) return false;
         Simulation = game;
+        PauseClock();
         IsShowingReport = reportOpen;
         return true;
     }
@@ -161,7 +189,8 @@ public sealed class PrototypeSession
 
     public bool TryAdvanceWeek()
     {
-        if (IsShowingReport) return false;
+        if (IsShowingReport || Simulation.NextStop == ClockStop.Deadline) return false;
+        PauseClock();
         Simulation.AdvanceWeek();
         IsShowingReport = true;
         return true;
@@ -171,6 +200,7 @@ public sealed class PrototypeSession
 
     public void Restart()
     {
+        PauseClock();
         Simulation = Simulation.Definition == null ? PrototypeScenario.Create()
             : ProductCatalog.Create(Simulation.Definition.Id, Simulation.Seed);
         IsShowingReport = false;

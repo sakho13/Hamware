@@ -12,6 +12,7 @@ public sealed partial class HamwareUI
 
     private void SwitchView(OfficeView view)
     {
+        PauseClock();
         RememberTaskScroll();
         _view = view;
         Render();

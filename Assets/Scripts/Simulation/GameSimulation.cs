@@ -248,6 +248,7 @@ public partial class GameSimulation
         RandomState = random.State;
         _allocations.Clear();
         CurrentWeek = nextWeek;
+        Clock = default;
         _history.Add(result);
         return result;
     }

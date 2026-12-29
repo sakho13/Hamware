@@ -405,3 +405,19 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .version-options { flex-direction: row; flex-shrink: 0; margin: 0 0 14px; }
 .version-options Button { flex-grow: 1; flex-basis: 0; }
 .version-options .primary { padding: 8px 16px; }
+
+/* 週内時計。カメラや席のしぐさの再生速度は変えない。 */
+.week-clock { width: 188px; flex-shrink: 0; margin-right: 14px; }
+.clock-line, .clock-days, .clock-controls { flex-direction: row; align-items: center; }
+.clock-line { justify-content: space-between; }
+.clock-time { font-size: 21px; color: #204d3d; -unity-font-style: bold; }
+.clock-period { font-size: 15px; color: #295742; background-color: #dfefde; border-radius: 7px; padding: 2px 8px; }
+.clock-period.break-time { color: #774419; background-color: #ffdfa0; }
+.clock-days { margin: 4px 0 3px; }
+.clock-day { height: 5px; flex-grow: 1; flex-basis: 0; background-color: #dedac7; border-radius: 3px; margin-right: 3px; }
+.clock-fill { height: 5px; background-color: #337353; border-radius: 3px; }
+.clock-controls { flex-shrink: 0; margin-right: 16px; }
+.clock-controls Button { min-width: 56px; padding: 6px 10px; margin: 2px; font-size: 16px; }
+.clock-controls .clock-active { color: white; background-color: #245e49; border-color: #245e49; -unity-font-style: bold; }
+.clock-controls .clock-skip { margin-left: 9px; min-width: 140px; background-color: #ffda8a; border-color: #efc373; color: #58411f; -unity-font-style: bold; }
+.clock-controls .clock-skip:hover { background-color: #ffc960; }
