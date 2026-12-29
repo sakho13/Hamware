@@ -39,7 +39,7 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .modal { width: 760px; max-height: 90%; padding: 30px; background-color: rgb(255, 254, 247); border-radius: 20px; }
 .modal-title { font-size: 28px; -unity-font-style: bold; margin-bottom: 18px; }
 .modal-copy { font-size: 18px; margin-bottom: 24px; }
-.report { width: 1120px; }
+.report { width: 1120px; max-width: 96%; }
 .report ScrollView { flex-shrink: 1; margin-bottom: 16px; }
 .report-summary { font-size: 25px; color: rgb(41, 104, 73); -unity-font-style: bold; margin-bottom: 14px; }
 .report-metrics { font-size: 21px; }
@@ -442,3 +442,43 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .calendar-chosen:hover { background-color: #205641; }
 .calendar-selection { border-radius: 9px; background-color: #ffdc93; color: #60421e; padding: 10px 14px; font-size: 21px; -unity-font-style: bold; margin-bottom: 8px; }
 .calendar-impact { font-size: 17px; color: #345445; margin-bottom: 5px; }
+
+/* 週末のまとめ。全員の内訳は詳細で読む。 */
+.report .modal-title { color: #174b3b; margin-bottom: 14px; }
+.recap-page { flex-shrink: 0; }
+.recap-banner, .recap-metrics, .recap-metric, .recap-body, .recap-footer, .recap-awards { flex-direction: row; align-items: center; flex-shrink: 0; }
+.recap-banner { padding: 12px 24px; border-radius: 16px; background-color: #205541; }
+.recap-banner .hamster { scale: 0.76 0.76; margin-left: -23px; }
+.recap-head { flex-grow: 1; min-width: 0; flex-basis: 0; }
+.recap-banner Label, .recap-metric Label, .recap-action Label, .recap-awards Label { margin-top: 0; margin-bottom: 0; }
+.recap-tag { color: #ffda87; font-size: 17px; -unity-font-style: bold; }
+.recap-headline { color: #fffdf3; font-size: 28px; -unity-font-style: bold; margin: 4px 0; }
+.recap-totals { color: #ddf0db; font-size: 17px; }
+.recap-metrics { justify-content: space-between; margin: 5px 0 14px; }
+.recap-metric { width: 32.5%; background-color: #f1f1e6; padding: 12px 16px; border-radius: 12px; }
+.recap-key { color: #4a5d51; font-size: 17px; flex-grow: 1; }
+.recap-value { font-size: 25px; color: #163f33; -unity-font-style: bold; }
+.recap-up, .recap-down, .recap-same { margin-left: 12px; border-radius: 8px; font-size: 16px; padding: 4px 9px; -unity-font-style: bold; }
+.recap-up { background-color: #d2ebd8; color: #146140; }
+.recap-down { background-color: #fbe1cf; color: #934322; }
+.recap-same { background-color: #e3e6da; color: #596354; }
+.recap-body { align-items: stretch; }
+.recap-events, .recap-next { min-height: 232px; padding: 12px 18px; border-radius: 14px; }
+.recap-events { width: 43%; margin-right: 14px; background-color: #edf3e8; }
+.recap-next { flex-grow: 1; flex-basis: 0; background-color: #fbf0d9; }
+.recap-heading { margin-top: 0; font-size: 22px; color: #204e3d; -unity-font-style: bold; margin-bottom: 8px; }
+.recap-next .recap-heading { color: #704516; }
+.recap-event { color: #35493b; font-size: 18px; margin: 4px 0 8px; }
+.recap-release { font-size: 17px; background-color: #fffef9; -unity-text-align: middle-left; color: #205844; margin: 4px 0; }
+.recap-awards { margin-top: 8px; }
+.recap-awards .medal { width: 56px; height: 56px; margin-right: 12px; }
+.recap-earned { color: #855616; font-size: 16px; -unity-font-style: bold; }
+.recap-medal { font-size: 17px; color: #294635; }
+.recap-booking { margin-top: 0; color: #774c1c; font-size: 16px; margin-bottom: 6px; }
+.recap-action, .recap-record { align-items: flex-start; justify-content: center; background-color: #fffdf7; border-color: #e6c895; border-radius: 10px; padding: 9px 14px; margin: 3px 0; }
+.recap-record, .recap-reason { color: #59391d; font-size: 17px; white-space: normal; -unity-text-align: middle-left; }
+.recap-go { color: #206044; font-size: 16px; -unity-font-style: bold; margin-top: 2px; }
+.recap-action { flex-direction: row; align-items: center; min-height: 58px; }
+.recap-reason { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.recap-action:hover { background-color: #ffdf9e; }
+.recap-status { flex-grow: 1; flex-basis: 0; margin: 0 15px; color: #56695e; font-size: 15px; }

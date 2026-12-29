@@ -28,7 +28,7 @@ public sealed partial class HamwareUI
     private System.Collections.Generic.IEnumerable<Release> NoteEntries(Release item) =>
         Game.Releases.Where(r => r == item || (item.ProductVersion != null && item.ProductVersion == r.ProductVersion));
 
-    private void ShowReleaseNote(Release item, Action back)
+    private void ShowReleaseNote(Release item, Action back, bool readOnly = false)
     {
         var panel = Modal($"リリースノート　{PrototypePresentation.VersionLabel(item)}");
         panel.name = "release-note";
@@ -55,7 +55,7 @@ public sealed partial class HamwareUI
             {
                 var id = entry.TaskIds[i];
                 string name = entry.TaskNames[i];
-                if (Session.IsShowingReport) card.Add(Text(name, "report-line"));
+                if (readOnly || Session.IsShowingReport) card.Add(Text(name, "report-line"));
                 else card.Add(ActionButton(name + "　›", "note-task-" + id, () => ShowBoard(reveal: id), "draft-task"));
             }
             list.Add(card);

@@ -119,6 +119,12 @@ public sealed partial class HamwareUI : MonoBehaviour
         page.Add(footer);
         if (Session.IsShowingReport) ShowReport(true);
         else if (Game.BookingDue) ShowBookingDue();
+        else if (_afterBooking != null)
+        {
+            var notice = _afterBooking;
+            _afterBooking = null;
+            OpenReportTarget(notice);
+        }
     }
 
     private VisualElement DrawPlanner()
@@ -411,18 +417,11 @@ public sealed partial class HamwareUI : MonoBehaviour
         card.Add(ActionButton("予定に戻る", "close-modal", CloseModal, "quiet"));
     }
 
-    private void ShowReport(bool continueRequired)
+    private void DrawReportDetails(ScrollView scroll, WeekResult report)
     {
-        var report = Game.LastWeekResult;
-        if (report == null) return;
-        var card = Modal($"第{report.Week}週のふりかえり");
-        card.AddToClassList("report");
-        var scroll = new ScrollView { name = "report-content" };
-        DrawHighlights(scroll, report, continueRequired && _celebrate);
-        _celebrate = false;
+        DrawDetailHighlights(scroll, report);
         scroll.Add(Text($"おしごと時間 {report.WorkedHours}h    →    進んだ量 {N(report.AppliedProgress)}h相当", "report-summary"));
         AddScheduleReport(scroll, report);
-        if (continueRequired) scroll.Add(Text(_message, "small"));
         DrawProcessReport(scroll, report);
         DrawAiReport(scroll, report);
         DrawSalesReport(scroll, report);
@@ -473,12 +472,6 @@ public sealed partial class HamwareUI : MonoBehaviour
             if (task.CompletedThisWeek && task.Purpose != TaskPurpose.Migration && task.Purpose != TaskPurpose.Monitoring)
                 scroll.Add(Text($"  完了効果：負債 {Signed(task.TechnicalDebtChange)} ／ 品質 {Signed(task.QualityChange)}", "small"));
         }
-        card.Add(scroll);
-        card.Add(ActionButton(continueRequired ? $"第{Game.CurrentWeek}週の予定へ →" : "予定に戻る", "continue", () =>
-        {
-            if (continueRequired) Session.ContinuePlanning();
-            Render();
-        }, "primary"));
     }
 
     private static string N(decimal value) => value.ToString("0.###");

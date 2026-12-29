@@ -84,7 +84,10 @@ public class PrototypeUITests
         Click("confirm-week");
         Assert.IsNotNull(_ui.Root.Q("unlock-launch"));
         Assert.IsNotNull(_ui.Root.Q("unlock-incident"));
-        StringAssert.Contains("収支入力", _ui.Root.Q("unlock-launch").Q<Label>(className: "stamp-evidence").text);
+        Click("report-details");
+        StringAssert.Contains("収支入力", _ui.Root.Q("record-launch").Q<Label>(className: "stamp-evidence").text);
+        Click("report-back");
+        Assert.IsNull(_ui.Root.Q("unlock-launch"));
         Click("continue");
         Click("load-auto");
         Click("confirm-load");
@@ -202,6 +205,7 @@ public class PrototypeUITests
         Allocate(Game.Employees[1], Game.ProcessSteps.Single(t => t.SourceId == "retro"), 1);
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         Assert.IsNotNull(_ui.Root.Q("process-result"));
         StringAssert.Contains("試作レビュー", Game.LastWeekResult.Feedback);
         yield return Capture("scrum-feedback.png", 1280, 720);
@@ -297,6 +301,7 @@ public class PrototypeUITests
         Click("close-ai");
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         Assert.IsFalse(_ui.Session.TrySetAiPlan(1, out _));
         Assert.IsFalse(_ui.Session.TrySetReviewHours(Game.Employees[0], 1, out _));
         StringAssert.Contains("エージェント", _ui.Root.Q<Label>("ai-result").text);
@@ -349,6 +354,7 @@ public class PrototypeUITests
         Click("close-recruit");
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         Assert.IsNotNull(_ui.Root.Q("deal-report-" + id));
         Assert.IsFalse(_ui.Session.TryAcceptDeal(id, out _));
         Click("continue");
@@ -384,6 +390,7 @@ public class PrototypeUITests
         Assert.AreEqual(0, Game.RemainingHireSlots);
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         Assert.IsNotNull(_ui.Root.Q("deal-report-" + id));
         yield return Capture("sales-report.png", 1280, 720);
         Click("continue");
@@ -427,6 +434,13 @@ public class PrototypeUITests
         Click("board-close");
         Click("advance");
         yield return Capture("hours-five-confirm.png", 1280, 720);
+        Click("confirm-week");
+        Assert.AreEqual(5, _ui.Root.Q("highlights").Query(className: "hamster").ToList().Count);
+        yield return Capture("recap-five.png", 1280, 720);
+        Click("report-details");
+        Assert.AreEqual(5, Game.LastWeekResult.Employees.Count);
+        foreach (var employee in Game.Employees)
+            Assert.IsTrue(_ui.Root.Q("report-content").Query<Label>().ToList().Any(l => l.text.StartsWith(employee.Name + "  ·")));
     }
 
     [UnityTest]
@@ -949,6 +963,7 @@ public class PrototypeUITests
         Assert.AreEqual(7, Game.Change.DueWeek);
         Assert.IsNull(_ui.Root.Q("change-reduce"));
         Click("history");
+        Click("report-details");
         var history = _ui.Root.Q("report-content").Query<Label>().ToList();
         Assert.IsTrue(history.Any(l => l.text.Contains("祝日の振替")));
         Assert.IsFalse(history.Any(l => l.text.Contains("W7")));
@@ -961,6 +976,7 @@ public class PrototypeUITests
         Assert.AreEqual(20, Game.AllocatedHours);
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         var lines = _ui.Root.Q("report-content").Query<Label>().ToList();
         Assert.IsTrue(lines.Any(l => l.text.Contains("確定）")));
         Assert.IsTrue(lines.Any(l => l.text.Contains("除外")));
@@ -972,9 +988,10 @@ public class PrototypeUITests
         while (Game.CurrentWeek < Game.Change.DueWeek - 1) AdvanceAndContinue();
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         Assert.IsTrue(_ui.Root.Q("report-content").Query<Label>().ToList().Any(l => l.text.Contains("次週が期限")));
-        Click("continue");
-        Click("deadline");
+        Click("report-back");
+        Click("recap-change");
         Assert.IsTrue(_ui.Root.Q("change-card").Query<Label>().ToList().Any(l => l.text.Contains("今週が期限")));
     }
 
@@ -993,6 +1010,7 @@ public class PrototypeUITests
         Click("close-technology");
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         var lines = _ui.Root.Q("report-content").Query<Label>().ToList();
         Assert.IsTrue(lines.Any(l => l.text.Contains("構成1.2") && l.text.Contains("Firebase習熟1")));
         Assert.IsTrue(lines.Any(l => l.text.Contains("翌週 ×1.05")));
@@ -1017,6 +1035,7 @@ public class PrototypeUITests
         Assert.AreSame(TechnologyStack.Firebase, Game.Stack);
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         StringAssert.Contains("翌週から Node.js", _ui.Root.Q<Label>("stack-result").text);
         StringAssert.Contains("翌週から監視開始", _ui.Root.Q<Label>("stack-result").text);
         yield return Capture("technology-report.png");
@@ -1053,6 +1072,7 @@ public class PrototypeUITests
         Click("close-recruit");
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         var interview = _ui.Root.Q<Label>("recruit-result-engineer").text;
         StringAssert.Contains("ハム森とおはなし", interview);
         StringAssert.Contains("おはなし完了", interview);
@@ -1080,8 +1100,9 @@ public class PrototypeUITests
         Assert.AreEqual(35, Game.AvailableHours);
         Click("advance");
         Click("confirm-week");
+        Click("report-details");
         StringAssert.Contains("第3週", _ui.Root.Q<Label>("recruit-result-engineer").text);
-        StringAssert.Contains("お迎え準備", _ui.Root.Q("unlock-welcome").Q<Label>(className: "stamp-evidence").text);
+        StringAssert.Contains("お迎え準備", _ui.Root.Q("record-welcome").Q<Label>(className: "stamp-evidence").text);
         yield return Capture("recruitment-report.png");
         Click("continue");
         Click("load-auto");
@@ -1108,6 +1129,8 @@ public class PrototypeUITests
             yield return null;
             var report = _ui.Root.Q("report-content");
             Assert.IsNotNull(report.Q(i == 0 ? "unlock-growth" : "record-growth"));
+            Click("report-details");
+            report = _ui.Root.Q("report-content");
             StringAssert.Contains("未習得 → Lv1", report.Q<Label>(className: "growth-note").text);
             Assert.IsTrue(report.Query<Label>().ToList().Any(l => l.text.Contains(task.Name + " 40h × 1")));
             Click("continue");
@@ -1201,6 +1224,7 @@ public class PrototypeUITests
         Assert.IsTrue(Game.Customers.Inquiries.Single(q => q.Id == question.Id).Resolved);
         Assert.IsTrue(faq.IsCompleted);
         Click("history");
+        Click("report-details");
         var lines = _ui.Root.Q("report-content").Query<Label>().ToList();
         Assert.IsTrue(lines.Any(l => l.text.Contains("復旧済み")));
         Assert.IsTrue(lines.Any(l => l.text.Contains("個別回答で解決")));
@@ -1663,6 +1687,7 @@ public class PrototypeUITests
         Click("advance");
         yield return Capture("hours-confirm.png", 1280, 720);
         Click("confirm-week");
+        Click("report-details");
         Assert.IsFalse(_ui.Session.TrySetSchedule(Game.Employees[0], 0, 8, out _));
         Assert.IsTrue(_ui.Root.Q("schedule-report").Query<Label>().ToList()
             .Any(l => l.text.Contains("残業 8h") && l.text.Contains("つかれ 0 → 26")));
@@ -1670,6 +1695,7 @@ public class PrototypeUITests
         Click("continue");
         Click("load-auto");
         Click("confirm-load");
+        Click("report-details");
         Assert.IsTrue(_ui.Root.Q("schedule-report").Query<Label>().ToList().Any(l => l.text.Contains("休暇 40h")));
         Click("continue");
         Assert.AreEqual(26m, Game.Employees[0].Fatigue);
@@ -1725,6 +1751,7 @@ public class PrototypeUITests
         Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text.Contains("おしごと 16h") && l.text.Contains("おやすみ 64h")));
         yield return Capture("words-confirm.png", 1280, 720);
         Click("confirm-week");
+        Click("report-details");
         var summary = _ui.Root.Q<Label>(className: "report-summary").text;
         StringAssert.Contains("おしごと時間 16h", summary);
         StringAssert.Contains("進んだ量", summary);
@@ -1845,6 +1872,110 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Recap_AutoSaveOpensRecoveryOnce_HistoryOnlyReadsTheNote()
+    {
+        for (int i = 0; i < 2; ++i) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        Publish("release-entry");
+        Click("advance");
+        Click("confirm-week");
+        uint state = Game.RandomState;
+        Assert.IsNotNull(_ui.Root.Q("recap-recovery"));
+        yield return Capture("recap-release.png", 1280, 720);
+        Click("report-details");
+        Assert.IsNull(_ui.Root.Q("recap-recovery"));
+        yield return Capture("recap-details.png", 1280, 720);
+        Click("report-back");
+        Click("continue");
+        Click("load-auto");
+        Click("confirm-load");
+        Assert.IsNull(_ui.Root.Q("unlock-launch"));
+        var button = _ui.Root.Q<Button>("recap-recovery");
+        Click("recap-recovery");
+        using (var repeat = ClickEvent.GetPooled())
+        {
+            repeat.target = button;
+            button.SendEvent(repeat);
+        }
+        Assert.IsFalse(_ui.Session.IsShowingReport);
+        Assert.IsNotNull(_ui.Root.Q("row-" + Game.Incidents.TaskId));
+        yield return Capture("recap-work.png", 1280, 720);
+        Click("history");
+        Assert.IsNull(_ui.Root.Q("recap-recovery"));
+        Assert.IsNotNull(_ui.Root.Q(className: "recap-record"));
+        Click("report-note-entry");
+        Assert.IsNull(_ui.Root.Q("note-task-" + Game.Tasks[0].Id));
+        Click("note-back");
+        Click("report-details");
+        Click("report-note-entry");
+        Assert.IsNull(_ui.Root.Q("note-task-" + Game.Tasks[0].Id));
+        Click("note-back");
+        Assert.IsNotNull(_ui.Root.Q("report-back"));
+        Click("continue");
+        Assert.AreEqual(2, Game.History.Count);
+        Assert.AreEqual(state, Game.RandomState);
+        Assert.Zero(Game.AllocatedHours);
+    }
+
+    [UnityTest]
+    public IEnumerator Recap_MondayPublicationResolvesContract_ReturnsToOffice()
+    {
+        var id = Game.Deals[0].Id;
+        foreach (var e in Game.Employees) Assert.IsTrue(_ui.Session.TrySetSalesHours(e, id, 28, out _));
+        AdvanceAndContinue();
+        Assert.IsTrue(_ui.Session.TryAcceptDeal(id, out _));
+        Assert.IsTrue(_ui.Session.TryAmendContract(ChangeDecision.Reduce, out _));
+        Allocate(Game.Employees[0], Game.Tasks.Single(t => t.Id == Game.Contract.CoreId), 40);
+        AdvanceAndContinue();
+        Assert.IsTrue(_ui.Session.TryToggleCandidate(id));
+        Assert.IsTrue(_ui.Session.TryBookRelease(Game.Contract.DueWeek, 0, 9, Game.NextFeatureVersion, out _));
+        Click("advance");
+        Click("confirm-week");
+        Click("recap-contract");
+        Assert.IsNotNull(_ui.Root.Q("booking-due"));
+        Click("booking-publish");
+        yield return null;
+        Assert.AreEqual(Game.CurrentWeek, Game.Contract.ReleasedWeek);
+        Assert.IsNull(_ui.Root.Q("overlay"));
+        Assert.IsNull(_ui.Root.Q("planner"));
+        Assert.AreEqual(1, Game.Releases.Count);
+    }
+
+    [UnityTest]
+    public IEnumerator Recap_ThreeNotices_MondayBookingPrecedesContractWork()
+    {
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        Publish("release-entry");
+        var id = Game.Deals[0].Id;
+        foreach (var e in Game.Employees) Assert.IsTrue(_ui.Session.TrySetSalesHours(e, id, 28, out _));
+        AdvanceAndContinue();
+        Assert.IsTrue(_ui.Session.TryAcceptDeal(id, out _));
+        AdvanceAndContinue();
+        Click("board-open");
+        Click("board-draft");
+        Click("draft-toggle-" + id);
+        Click("draft-calendar");
+        Click("calendar-next");
+        Click("calendar-day-0");
+        Click("calendar-hour-9");
+        Click("calendar-save");
+        Click("advance");
+        Click("confirm-week");
+        CollectionAssert.AreEqual(new[] { "recap-recovery", "recap-change", "recap-contract" },
+            _ui.Root.Query<Button>(className: "recap-action").ToList().Select(b => b.name));
+        yield return Capture("recap-three.png", 1280, 720);
+        Click("recap-contract");
+        Assert.IsNotNull(_ui.Root.Q("booking-due"));
+        Assert.IsNull(_ui.Root.Q("planner"));
+        Click("booking-cancel");
+        Assert.IsNotNull(_ui.Root.Q("row-" + Game.Contract.CoreId));
+        Assert.IsNull(Game.Booking);
+        Assert.AreEqual(5, Game.CurrentWeek);
+        Assert.Zero(Game.AllocatedHours);
+    }
+
+    [UnityTest]
     public IEnumerator ConfirmationAndReport_BlockBackgroundControls()
     {
         Click("advance");
@@ -1864,7 +1995,9 @@ public class PrototypeUITests
         // 現在のパネル上の無効なボタンを操作する。削除済みの確認ボタンには送らない。
         Click("advance");
         Assert.AreEqual(2, Game.CurrentWeek);
-        yield return Capture("week-report.png");
+        Assert.AreEqual(3, _ui.Root.Query(className: "recap-same").ToList().Count);
+        StringAssert.Contains("おやすみ", _ui.Root.Q<Label>(className: "recap-headline").text);
+        yield return Capture("week-report.png", 1280, 720);
         Click("continue");
         Assert.IsTrue(_ui.Root.Q<Button>("advance").enabledInHierarchy);
         Assert.IsFalse(_ui.Session.IsShowingReport);
@@ -1887,7 +2020,18 @@ public class PrototypeUITests
                 if (task != null && !task.IsCompleted)
                     foreach (var employee in Game.Employees) Allocate(employee, task, 40);
             }
-            AdvanceAndContinue();
+            if (week == 6)
+            {
+                Click("advance");
+                Click("confirm-week");
+                Assert.AreEqual(2, _ui.Root.Query(className: "recap-action").ToList().Count);
+                yield return Capture("recap-rest.png", 1280, 720);
+                Click("recap-rest-" + Game.Employees[1].Id);
+                Assert.IsNotNull(_ui.Root.Q("schedule-hours"));
+                StringAssert.Contains(Game.Employees[1].Name, _ui.Root.Q<Label>(className: "modal-title").text);
+                Click("cancel-schedule");
+            }
+            else AdvanceAndContinue();
             AssertReportMatchesGame();
             if (week == 6)
             {
@@ -2044,8 +2188,10 @@ public class PrototypeUITests
     private IEnumerator Capture(string name, int width = 1600, int height = 1000)
     {
         var directory = System.Environment.GetEnvironmentVariable("HAMWARE_CAPTURE_DIR");
-        if (string.IsNullOrEmpty(directory)) yield break;
-        Directory.CreateDirectory(directory);
+        bool capture = !string.IsNullOrEmpty(directory);
+        // 週報の表示領域は画像の保存先が未指定でも検証する。
+        if (!capture && _ui.Root.Q("highlights") == null) yield break;
+        if (capture) Directory.CreateDirectory(directory);
         var panel = _ui.GetComponent<UIDocument>().panelSettings;
         var target = new RenderTexture(width, height, 24);
         target.Create();
@@ -2056,6 +2202,7 @@ public class PrototypeUITests
         try
         {
             for (int i = 0; i < 10; i++) yield return null;
+            if (_ui.Root.Q("highlights") != null) yield return new WaitForSecondsRealtime(.4f);
             foreach (var staff in _ui.Root.Query(className: "staff").ToList())
             {
                 Assert.Greater(staff.worldBound.width, 0);
@@ -2076,6 +2223,20 @@ public class PrototypeUITests
                     Assert.LessOrEqual(bounds.yMax, _ui.Root.worldBound.yMax);
                 }
             }
+            var recap = _ui.Root.Q("highlights");
+            if (recap != null)
+            {
+                var viewport = _ui.Root.Q<ScrollView>("report-content").contentViewport.worldBound;
+                foreach (var item in recap.Query(className: "recap-action").ToList()
+                    .Concat(new[] { recap.Q(className: "recap-banner"), recap.Q(className: "recap-body") }))
+                {
+                    Assert.Greater(item.worldBound.height, 0, name);
+                    Assert.GreaterOrEqual(item.worldBound.yMin, viewport.yMin - 1, name);
+                    Assert.LessOrEqual(item.worldBound.yMax, viewport.yMax + 1, name + " で全件表示");
+                }
+                Assert.LessOrEqual(_ui.Root.Q("continue").worldBound.yMax, _ui.Root.worldBound.yMax);
+            }
+            if (!capture) yield break;
             RenderTexture.active = target;
             texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
