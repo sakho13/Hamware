@@ -26,6 +26,9 @@ public partial class GameSimulation
     private void ReplaceDeal(SalesDeal next) =>
         Deals = Deals.Select(d => d.Id == next.Id ? next : d).ToList().AsReadOnly();
 
+    public decimal SalesProgressThisWeek(string id) =>
+        ProgressThisWeek(_salesWork.Find(t => t.SourceId == id));
+
     public int PlannedSalesHours(string id, Employee employee = null)
     {
         var task = _salesWork.Find(t => t.SourceId == id);
@@ -49,7 +52,7 @@ public partial class GameSimulation
         if (!_employees.Contains(employee)) reason = "担当するなかまを選んでね。";
         else if (deal.Ready) reason = "提案が完了しています。受注か辞退を選んでください。";
         else if (hours < 0) reason = "営業時間は0以上で指定してください。";
-        else if (!SetHoursCore(employee, _salesWork.Single(t => t.Id == deal.SalesId), hours, out _))
+        else if (!SetPendingCore(employee, _salesWork.Single(t => t.Id == deal.SalesId), hours, out _))
             reason = $"{employee.Name}の残り時間は{employee.AvailableHours}hだよ。";
         return reason == null;
     }
@@ -61,7 +64,8 @@ public partial class GameSimulation
         if (reason != null) return false;
         if (PlannedSalesHours(id) > 0)
         {
-            reason = "この案件の営業予定を0hに戻してください。";
+            reason = _spent.Keys.Any(k => k.Task.Purpose == TaskPurpose.Sales && k.Task.SourceId == id)
+                ? "今週はすでに営業したので、辞退は来週選べます。" : "この案件の営業予定を0hに戻してください。";
             return false;
         }
         ReplaceDeal(deal.Decline(CurrentWeek));
@@ -74,6 +78,8 @@ public partial class GameSimulation
         reason = OfferBlocker(deal);
         if (reason != null) return false;
         if (!deal.Ready) reason = "提案を完了して週を確定してください。";
+        else if (_spent.Keys.Any(k => k.Task.Purpose == TaskPurpose.Sales))
+            reason = "今週はすでに営業したので、受注は来週選べます。";
         else if (Deals.Any(d => PlannedSalesHours(d.Id) > 0)) reason = "他の案件の営業予定を0hに戻してください。";
         else if (_features.Any(f => f.Id == id)) reason = "同じ機能が登録済みです。";
         return reason == null;

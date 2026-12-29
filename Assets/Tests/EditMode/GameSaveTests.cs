@@ -9,6 +9,32 @@ public class GameSaveTests
     private string _slot;
 
     [Test]
+    public void WorkProgress_VersionThirteen_ConsumesMondayFromSavedPlan()
+    {
+        // #95 の家計簿・1972。登録APIに16h割り当て、火曜9時に保存。
+        const string compressed =
+            "H4sIAAAAAAACCvMI9w3mZWBg4MzILy1OzcjPSdnCDuQyImH2vPyUVN2CdBAbHcDUMIF57FtAXJgYjC8AU8yU0gkSB1sABFxoZrmh" +
+            "8ZmwmM35uLn/cfOC51M2aIBFJbC4iRWqjwWqlxkJw8TYoPyhDpiwh8/T7XMh4aOBI3wYoGHBiBRWLNBwAZnHPUzCB5Z2GViDUhOT" +
+            "S0BCbH5AIa9icAoMyC8uSS9KDS7MAXE53DKLUpMSi1PBoUSqBnC48RYkFpXkpRbpFmTm5Jd4P8/9wQgNVVgMEXKxAAm+AxnWg8T3" +
+            "hmK4K9KL8ksLtp5NkWEi0RUiJLgClE7+MWK6Au5ErLkTuYQQetrf92zK+seN657P3P2yZ5NjgCdcnwaelI9shijcjKetS592zX4+" +
+            "ZffLuYsYCBnDjGaMxItNu5/PXve0YynQpGdzOp6tWfhydtuLFR1MMB0OeIpBZJNY0E0GmgYytmnD4+aVj5ungszv7wc6E25KAA5v" +
+            "orsR3eusaHwdSAiERjxumvRsys6n01re7+l4unHps7VbHjd2P27qfNrWC1Hyfk8n3KYEPIGMz3aQ61hT80qKKnmI1MGanAFMnxw4" +
+            "fIcebkylFTAPonuUlJKADZ+kGx45UDXFlpNYmpecATEImKnKSyBsjsy85MwUoOchvKLU5Pyy1KJKCC8lNTElJzMPUjiwpKQmQVSx" +
+            "l6fmJOfnQoVLUhNzoayizHxIksxLLECJe47UvHSgOalFHK5QBrSYf7Z4HSO8oEZUvixofFa02EIu/JmQ2LhrmYJcpgBfWN2yeRsT" +
+            "mqVMaJYyYbGUHeYZpBqYCa+lycVMzsFQS1+29zGjWcqMZikzFku5kao2kGWchHy6dvPLOMcTDV2il1i2BKWK6H3uf7X37taUfFvv" +
+            "2xNdPTclAwBIw3JXLwkAAA==";
+        WriteFixture(compressed);
+        Assert.IsTrue(GameSave.TryRead(_slot, out var game, out _, out var error), error);
+        Assert.AreEqual(1, game.Clock.Day);
+        Assert.AreEqual(8, game.Employees[0].SpentHours);
+        Assert.AreEqual(8, game.Employees[0].PendingHours);
+        Assert.AreEqual(32, game.Employees[1].AvailableHours);
+        var copy = RoundTrip(game, false);
+        Assert.AreEqual(8, copy.SpentOn(copy.Employees[0], copy.Tasks[0]));
+        Assert.AreEqual(24, copy.Employees[0].AvailableHours);
+    }
+
+    [Test]
     public void WeekClock_VersionTwelve_StartsMondayAndPreservesProductionAndDraft()
     {
         // #94 の家計簿・1972で第2週に収支入力を公開し、入力補助を下書きに保存。

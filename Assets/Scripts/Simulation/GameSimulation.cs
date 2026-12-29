@@ -90,7 +90,7 @@ public partial class GameSimulation
             if (!_allocations.TryGetValue(task, out var hours)) continue;
             foreach (var employee in _employees)
                 if (hours.TryGetValue(employee, out var value))
-                    result.Add(new AllocationSnapshot(employee, task, value));
+                    result.Add(new AllocationSnapshot(employee, task, value, SpentOn(employee, task)));
         }
         return result.AsReadOnly();
     }
@@ -133,10 +133,34 @@ public partial class GameSimulation
         return SetHoursCore(employee, task, hours, out failure);
     }
 
+    /// <summary>これからの予定だけを変更する。0でもすでに使った時間は残す。</summary>
+    public bool TrySetPendingHours(Employee employee, DevelopmentTask task, int hours, out AllocationFailure failure)
+    {
+        failure = ValidateTarget(employee, task, hours);
+        if (failure != AllocationFailure.None) return false;
+        return SetPendingCore(employee, task, hours, out failure);
+    }
+
+    private bool SetPendingCore(Employee employee, DevelopmentTask task, int hours, out AllocationFailure failure)
+    {
+        int spent = SpentOn(employee, task);
+        if (hours < 0 || hours > int.MaxValue - spent)
+        {
+            failure = AllocationFailure.InvalidHours;
+            return false;
+        }
+        return SetHoursCore(employee, task, spent + hours, out failure);
+    }
+
     private bool SetHoursCore(Employee employee, DevelopmentTask task, int hours, out AllocationFailure failure)
     {
         failure = AllocationFailure.None;
         int previous = GetAllocatedHours(employee, task);
+        if (hours < SpentOn(employee, task))
+        {
+            failure = AllocationFailure.InvalidHours;
+            return false;
+        }
         int delta = hours - previous;
         if (task.UsesFixedHours && delta > RemainingFixedHours(task))
         {
@@ -247,6 +271,7 @@ public partial class GameSimulation
         Customers = customers;
         RandomState = random.State;
         _allocations.Clear();
+        _spent.Clear();
         CurrentWeek = nextWeek;
         Clock = default;
         _history.Add(result);

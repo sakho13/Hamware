@@ -52,7 +52,8 @@ public sealed partial class HamwareUI
         var row = Box("task-edit");
         var rate = new ProductivityCalculator().CalculateProgress(selectedEmployee, TaskSkillProfiles.Get(TaskType.Testing), 1);
         row.Add(Text($"{selectedEmployee.Name}　残り {selectedEmployee.AvailableHours}h　／　Testingとつかれを含めて毎時 {N(rate)}点", "assignments"));
-        var hours = new IntegerField { name = "review-hours", value = Game.ReviewHours(selectedEmployee) };
+        int spent = Game.SpentOn(selectedEmployee, TaskPurpose.AiReview, "ai-review");
+        var hours = new IntegerField { name = "review-hours", value = Game.ReviewHours(selectedEmployee) - spent };
         hours.AddToClassList("hours-input");
         row.Add(hours);
         row.Add(Text("h", "unit"));
@@ -65,6 +66,7 @@ public sealed partial class HamwareUI
         row.Add(ActionButton("外す", "cancel-review", () => Assign(0), "quiet"));
         row.SetEnabled(Game.CanReview);
         work.Add(row);
+        if (spent > 0) work.Add(Text($"レビュー済み {spent}h　入力はこれからの分だよ。", "small"));
         work.Add(Text(Game.CanReview ? $"新規分から確認します。週に最大{AiWeek.ReviewLimit}点。余ったレビュー時間もおしごと時間に含まれるよ。" :
             "持ち越しはありません。AIを使う週にレビューの予定を入れられるよ。", "small"));
         scroll.Add(work);

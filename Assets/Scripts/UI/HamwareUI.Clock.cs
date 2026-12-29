@@ -11,10 +11,12 @@ public sealed partial class HamwareUI
     private Button _skip;
     private long _lastClockTicks;
     private int _lastShownMinute;
+    private int _lastWorkHour;
     private static long FrameTicks => (long)Math.Round(Time.unscaledTimeAsDouble * TimeSpan.TicksPerSecond);
 
     private void AddClock(VisualElement footer)
     {
+        _lastWorkHour = Game.Clock.Day * 24 + Game.Clock.Hour;
         var display = Box("week-clock");
         var line = Box("clock-line");
         _timeLabel = Text("", "clock-time");
@@ -43,8 +45,10 @@ public sealed partial class HamwareUI
             var option = ActionButton(speed == 0 ? "停止" : $"{speed}倍", "clock-" + speed, () =>
             {
                 if (speed == 0) PauseClock();
-                else if (Session.TryPlayClock(speed))
+                else
                 {
+                    _discardHourDrafts?.Invoke();
+                    if (!Session.TryPlayClock(speed)) return;
                     _lastClockTicks = FrameTicks;
                     RefreshClock();
                 }
@@ -62,6 +66,12 @@ public sealed partial class HamwareUI
     private void RefreshClock()
     {
         var clock = Game.Clock;
+        int hour = clock.Day * 24 + clock.Hour;
+        if (_lastWorkHour != hour)
+        {
+            _lastWorkHour = hour;
+            RefreshWork();
+        }
         _lastShownMinute = clock.Hour * 60 + clock.Minute + clock.Day * 1440;
         _timeLabel.text = $"{"月火水木金"[clock.Day]}曜 {clock.Hour:00}:{clock.Minute:00}";
         _period.text = clock.IsWeekEnd ? "週末" : clock.IsOvertime ? "残業" :

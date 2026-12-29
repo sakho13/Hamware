@@ -33,7 +33,17 @@ public class Employee
     private readonly WeeklySchedule _standard;
     public WeeklySchedule Schedule { get; private set; }
     public int AssignedHours { get; private set; }
-    public int AvailableHours => Schedule.Capacity - AssignedHours;
+    public int AvailableHours => Schedule.UsableCapacity - AssignedHours;
+    /// <summary>当週に実際に使った時間。休憩・休暇・空き時間を含まない。</summary>
+    public int SpentHours => Math.Min(Schedule.ElapsedRegular, WeeklyAvailableHours - Schedule.LeaveHours)
+        - Schedule.Idle + Schedule.SpentExtra;
+    public int PendingHours => AssignedHours - SpentHours;
+
+    internal void RecordElapsed(int regular, int extraSlots, int spent, int extra)
+    {
+        int idle = Math.Min(regular, WeeklyAvailableHours - Schedule.LeaveHours) - (spent - extra);
+        Schedule = Schedule.At(regular, idle, extraSlots, extra);
+    }
     public int OvertimeHours => Schedule.OvertimeWorked(AssignedHours);
     public int RegularWorkedHours => AssignedHours - OvertimeHours;
 

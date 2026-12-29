@@ -114,14 +114,14 @@ public partial class GameSimulation
         if (candidate.Interviewed) reason = "おはなしはもう終わっているよ。";
         else
         {
-            int previous = PlannedInterviewHours(id, employee);
+            int previous = PlannedInterviewHours(id, employee) - SpentOn(employee, candidate.Interview);
             int max = RecruitmentCandidate.InterviewHours - candidate.InterviewedHours
                 - PlannedInterviewHours(id) + previous;
             if (hours < 0 || hours > max) reason = $"おはなしの時間は0〜{max}hで決めてね。";
             else if (hours - previous > employee.AvailableHours) reason = $"{employee.Name}の残り時間は{employee.AvailableHours}hだよ。";
         }
         if (reason != null) return false;
-        return SetRecruitmentWork(employee, candidate.Interview, hours, out reason);
+        return SetRecruitmentWork(employee, candidate.Interview, hours + SpentOn(employee, candidate.Interview), out reason);
     }
 
     public bool CanHire(Employee employee, string id, out string reason)
@@ -134,7 +134,9 @@ public partial class GameSimulation
         else if (employee.AvailableHours < RecruitmentCandidate.HiringHours)
             reason = $"お迎えの準備には{RecruitmentCandidate.HiringHours}h必要だよ。";
         else if (RemainingHireSlots == 1 && Candidates.Any(c => _allocations.ContainsKey(c.Interview)))
-            reason = "あと1人だけ誘えるよ。先にほかのおはなしの予定を取り消してね。";
+            reason = _spent.Keys.Any(k => k.Task.Purpose == TaskPurpose.Interview)
+                ? "今週はほかの子とおはなししたので、最後のお誘いは来週だよ。"
+                : "あと1人だけ誘えるよ。先にほかのおはなしの予定を取り消してね。";
         return reason == null;
     }
 
@@ -148,6 +150,11 @@ public partial class GameSimulation
     {
         var owner = HiringOwner(id);
         if (owner == null) { reason = "取り消せるお誘いがないよ。"; return false; }
+        if (SpentOn(owner, Candidate(id).Hiring) > 0)
+        {
+            reason = "お迎えの準備が始まったので、取り消せないよ。";
+            return false;
+        }
         return SetRecruitmentWork(owner, Candidate(id).Hiring, 0, out reason);
     }
 

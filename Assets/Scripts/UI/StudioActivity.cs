@@ -20,7 +20,7 @@ internal sealed class StudioActivity
         if (employee.Schedule.LeaveHours > 0 && !Working) return "休暇、楽しみだなあ";
         if (!Working) return "次はなにしよう？";
 
-        // いちばん長く担当するおしごとについて話す。同じ予定なら再描画しても同じセリフ。
+        // 次に進めるおしごとについて話す。同じ予定なら再描画しても同じセリフ。
         var job = Jobs[0];
         if (job.TaskId == game.Change?.TaskId) return "仕様変更、まかせて！";
         return job.Purpose switch
@@ -38,14 +38,14 @@ internal sealed class StudioActivity
             TaskPurpose.Process => $"{job.TaskName}の時間だよ",
             _ when job.TaskName.Contains("API") => "APIの実装、まかせて！",
             _ when job.Type == TaskType.FrontendImplementation => "画面を作るよ！",
-            _ => $"今週は{Jobs.Sum(j => j.Hours)}h、まかせて！"
+            _ => $"今週は{Jobs.Sum(j => j.PendingHours)}h、まかせて！"
         };
     }
 
     private StudioActivity(Employee employee, IEnumerable<AllocationSnapshot> jobs, GameSimulation game)
     {
         Tired = employee.Fatigue >= PrototypePresentation.SleepyFaceThreshold;
-        Jobs = jobs.OrderByDescending(a => a.Hours).ToList();
+        Jobs = jobs.Where(a => a.PendingHours > 0).ToList();
         Repairing = game.Incidents.Active && Jobs.Any(a => a.TaskId == game.Incidents.TaskId);
         Reaction = Say(game, employee);
     }

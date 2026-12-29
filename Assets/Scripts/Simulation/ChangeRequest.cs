@@ -136,7 +136,7 @@ public partial class GameSimulation
         else if (decision == ChangeDecision.Reduce)
         {
             if (Change.ReducedWeek != 0) reason = "すでに縮小済みです。";
-            else if (Change.Progress >= ChangeRequest.OptionalHours) reason = "実装が24h相当以上進んだため縮小できません。";
+            else if (Change.Progress + ProgressThisWeek(_tasks.Single(t => t.Id == Change.TaskId)) >= ChangeRequest.OptionalHours) reason = "実装が24h相当以上進んだため縮小できません。";
             else if (!Process.CanReduce) reason = Process.Method == DevelopmentProcess.Waterfall
                 ? "工程待ち　縮小は設計工程で判断します。" : "工程待ち　次のスプリント計画で縮小できます。";
             else reason = null;

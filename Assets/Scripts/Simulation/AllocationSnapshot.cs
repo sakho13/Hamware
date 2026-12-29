@@ -17,7 +17,10 @@ public sealed class AllocationSnapshot
     public TaskType Type { get; }
     public int Hours { get; }
 
-    internal AllocationSnapshot(Employee employee, DevelopmentTask task, int hours)
+    public int SpentHours { get; }
+    public int PendingHours => Hours - SpentHours;
+
+    internal AllocationSnapshot(Employee employee, DevelopmentTask task, int hours, int spent = 0)
     {
         EmployeeId = employee.Id;
         EmployeeName = employee.Name;
@@ -26,5 +29,6 @@ public sealed class AllocationSnapshot
         Purpose = task.Purpose;
         Type = task.Type;
         Hours = hours;
+        SpentHours = spent;
     }
 }
