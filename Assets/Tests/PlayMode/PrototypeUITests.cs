@@ -592,6 +592,45 @@ public class PrototypeUITests
         target.SendEvent(up);
     }
 
+    private static void AssertGaze(Transform bay, Transform target)
+    {
+        var eyes = bay.Find("Hamster/Stride/Face/Eyes");
+        Assert.Less(Vector3.Angle(-eyes.forward, target.position - eyes.position), 2f,
+            bay.name + " の視線が " + target.name + " に向く");
+    }
+
+    [UnityTest]
+    public IEnumerator Studio_ChatAndMonitorGazeRemainIndependentOfCamera(
+        [ValueSource(nameof(MotionButtons))] string mode)
+    {
+        Click("menu");
+        Click(mode);
+        yield return null;
+        var office = GameObject.Find("Hamware Studio").transform;
+        var left = office.Find("Bay 0");
+        var right = office.Find("Bay 1");
+        var seed = Game.RandomState;
+        AssertGaze(left, right.Find("Hamster/Stride/Face/Eyes"));
+        AssertGaze(right, left.Find("Hamster/Stride/Face/Eyes"));
+        if (mode == "motion") yield return Capture("gaze-chat.png", 1280, 720);
+        Drag(_ui.Root.Q("desk-0"), 1, new Vector2(125, 0));
+        yield return null;
+        AssertGaze(left, right.Find("Hamster/Stride/Face/Eyes"));
+        AssertGaze(right, left.Find("Hamster/Stride/Face/Eyes"));
+
+        Allocate(Game.Employees[0], Game.Tasks[0], 8);
+        if (mode != "motion") yield return new WaitForSeconds(.4f);
+        AssertGaze(left, left.Find("Workstation/Console"));
+        AssertGaze(right, right.Find("Workstation/Console"));
+        Allocate(Game.Employees[1], Game.Tasks[1], 8);
+        Click("close-planner");
+        yield return null;
+        AssertGaze(left, left.Find("Workstation/Console"));
+        AssertGaze(right, right.Find("Workstation/Console"));
+        if (mode == "motion") yield return Capture("gaze-work.png", 1280, 720);
+        Assert.AreEqual(seed, Game.RandomState);
+    }
+
     [UnityTest]
     public IEnumerator Camera_RotatePanZoomResetAndPickWithMotionOff()
     {
