@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v18の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v19の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 18;
+    private const int Version = 19;
     internal const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -216,8 +216,15 @@ internal static class CampaignJournal
             int count = version >= 17 ? input.ReadByte() : 0;
             Require(count <= 4);
             for (int j = 0; j < count; j++)
-                Require(game.RestoreFinding((FindingKind)input.ReadByte(), input.ReadInt64(),
-                    new Guid(input.ReadBytes(16)), (FindingChoice)input.ReadByte()));
+            {
+                var kind = (FindingKind)input.ReadByte();
+                long position = input.ReadInt64();
+                var reporter = new Guid(input.ReadBytes(16));
+                var choice = (FindingChoice)input.ReadByte();
+                // 旧版の判断を構成変更や負債で再解釈しない。新規の報告は週初の状態から再計算する。
+                bool legacyChart = kind == FindingKind.MissingMonth && (version < 19 || input.ReadBoolean());
+                Require(game.RestoreFinding(kind, position, reporter, choice, legacyChart));
+            }
             if (i == orders) break;
             var purpose = version >= 4 ? (TaskPurpose)input.ReadByte() : TaskPurpose.Improvement;
             switch (purpose)
@@ -398,6 +405,8 @@ internal static class CampaignJournal
                         output.Write(report.Time.Position);
                         output.Write(report.ReporterId.ToByteArray());
                         output.Write((byte)report.Choice);
+                        if (version >= 19 && report.Kind == FindingKind.MissingMonth)
+                            output.Write(report.Chart == null);
                     }
                 }
                 if (i == orders.Count) break;

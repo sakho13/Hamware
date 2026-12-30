@@ -30,7 +30,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [営業・提携契約](Assets/Docs/Domains/Sales.md) | [#28](https://github.com/sakho13/Hamware/issues/28) |
 | [見積もり・仕様変更・納期](Assets/Docs/Domains/ChangeRequest.md) | [#27](https://github.com/sakho13/Hamware/issues/27) |
 
-保存形式v18はv1〜v17も読み込める。昼休みをまたぐ営業の外出状態も復元する。過去に通過した判断はやり直さず、未決定の報告は同じ時刻に開く。旧版でCSV取込APIにすでに8人時以上使っていた場合は、過去の判断を追加せずに続けられる。v14以前の公開時刻は不明のまま残す。v13は保存時の予定から使った時間を復元する。再開時は保存した時刻で停止し、v12以前は月曜9時から始める。v11から下書きを引き継ぎ、v10以前では空から始める。v11以前に公開した機能の版は不明のまま残す。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[保存仕様](Assets/Docs/Domains/GameSave.md)を参照。
+保存形式v19はv1〜v18も読み込める。旧版で発生済みの月別グラフの報告は、選択肢と必要量を維持する。昼休みをまたぐ営業の外出状態も復元する。過去に通過した判断はやり直さず、未決定の報告は同じ時刻に開く。旧版でCSV取込APIにすでに8人時以上使っていた場合は、過去の判断を追加せずに続けられる。v14以前の公開時刻は不明のまま残す。v13は保存時の予定から使った時間を復元する。再開時は保存した時刻で停止し、v12以前は月曜9時から始める。v11から下書きを引き継ぎ、v10以前では空から始める。v11以前に公開した機能の版は不明のまま残す。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[保存仕様](Assets/Docs/Domains/GameSave.md)を参照。
 
 ## 3Dオフィスと週の成果
 
@@ -39,6 +39,8 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 [週内時計 #59](https://github.com/sakho13/Hamware/issues/59)　通常の週は1倍で約2分半。時計を止めてもカメラやハムちゃんのしぐさは動く。
 
 [週内の進捗 #60](https://github.com/sakho13/Hamware/issues/60)　「今週のおしごと」から「おしごと順」を開くと、なかまごとの実行順と使った時間が分かる。実働1時間ごとに進み、停止してこれからの分だけを振り替えられる。月曜に8h働いたら火曜朝に動かせるのは通常32h。成長・疲労・完了効果は週末に一度だけ反映する。
+
+[技術による判断の違い #66](https://github.com/sakho13/Hamware/issues/66)　月別グラフの問題は技術構成で変わる。報告したなかまのDB経験が40h以上なら調査で修正範囲を絞れる。技術的負債が50以上だと関連箇所にも修正が必要になる。公開前にはAIレビューの持ち越しを確認できる。[条件と工数](Assets/Docs/Domains/DevelopmentProcess.md)・[試し方](Assets/Docs/PrototypeUI.md)
 
 [工程ごとの判断 #65](https://github.com/sakho13/Hamware/issues/65)　月別グラフのAPI仕様差、権限チェックの長い関数、収支入力の二重計上、入力補助の日付コピーに対応する。追加作業と範囲縮小などの影響を比べて選び、カンバン・公開候補・ふりかえりで追える。[発生条件と対応](Assets/Docs/Domains/DevelopmentProcess.md)と[試遊手順](Assets/Docs/PrototypeUI.md)を参照。
 

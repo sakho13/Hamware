@@ -2435,6 +2435,77 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Finding_FirebaseAndDebt_InvestigateAndReadWeeklyReason()
+    {
+        Click("restart");
+        Click("switch-inherited");
+        Click("technology");
+        Click("choose-firebase");
+        for (int week = 0; week < 5 && (!Game.Tasks[0].IsCompleted || !Game.Tasks[1].IsCompleted); week++)
+        {
+            for (int i = 0; i < 2; i++)
+                if (!Game.Tasks[i].IsCompleted) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+            AdvanceAndContinue();
+        }
+        for (int week = 0; week < 5 && !Game.Tasks[2].IsCompleted; week++)
+        {
+            foreach (var e in Game.Employees) Allocate(e, Game.Tasks[2], 40);
+            AdvanceAndContinue();
+        }
+        Allocate(Game.Employees[1], Game.Tasks[3], 20);
+        Click("advance");
+        var context = _ui.Root.Q<Label>("chart-context").text;
+        StringAssert.Contains("Firebase", context);
+        StringAssert.Contains("＋4h", context);
+        yield return Capture("tech-firebase.png", 1280, 720);
+        Click("finding-investigate");
+        Assert.AreEqual(10, Game.Tasks.Last().RequiredProgressHours);
+        Click("advance");
+        Click("confirm-week");
+        yield return Capture("tech-week.png", 1280, 720);
+        Click("report-details");
+        var labels = _ui.Root.Query<Label>().ToList();
+        Assert.IsTrue(labels.Any(l => l.text == context));
+        Assert.IsTrue(labels.Any(l => l.text.Contains("調査込みで追加10h")));
+        Click("continue");
+    }
+
+    [UnityTest]
+    public IEnumerator Release_AiReviewPrompt_DirectAndBooked_NeverPublishesByItself()
+    {
+        Click("ai");
+        Click("ai-plan-2");
+        Click("close-ai");
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        var pending = Game.PendingReview;
+        Assert.Greater(pending, 0);
+        var random = Game.RandomState;
+        Click("release-entry");
+        StringAssert.Contains("AIレビュー未確認", _ui.Root.Q<Label>("release-review").text);
+        yield return Capture("tech-ai.png", 1280, 720);
+        Click("publish-review");
+        Assert.IsNotNull(_ui.Root.Q("apply-review"));
+        Assert.IsEmpty(Game.Releases);
+        Click("close-ai");
+        Assert.IsTrue(_ui.Session.TryToggleCandidate("entry"));
+        Assert.IsTrue(_ui.Session.TryBookRelease(Game.CurrentWeek, 0, 10, Game.NextFeatureVersion, out _));
+        Click("advance");
+        StringAssert.Contains("予約日時", _ui.Root.Q<Label>("release-review").text);
+        Assert.AreEqual(random, Game.RandomState);
+        Assert.IsEmpty(Game.Releases);
+        yield return Capture("tech-booking.png", 1280, 720);
+        Click("booking-publish");
+        Assert.AreEqual(1, Game.Releases.Count);
+        Assert.AreEqual(pending, Game.PendingReview);
+        Click("advance");
+        Click("confirm-week");
+        Click("report-details");
+        Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text.Contains("公開時　AIレビュー未確認")));
+        Click("continue");
+    }
+
+    [UnityTest]
     public IEnumerator Finding_ChartReloadAndTraceFix()
     {
         for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
@@ -2447,6 +2518,8 @@ public class PrototypeUITests
         Allocate(Game.Employees[1], Game.Tasks[3], 20);
         Click("advance");
         Assert.AreEqual(FindingKind.MissingMonth, Game.PendingFinding.Kind);
+        StringAssert.Contains("PostgreSQL", _ui.Root.Q<Label>("chart-context").text);
+        Assert.IsNotNull(_ui.Root.Q("finding-investigate"));
         yield return Capture("finding-chart.png", 1280, 720);
         Click("finding-save");
         Click("finding-limit");
@@ -2678,6 +2751,7 @@ public class PrototypeUITests
     {
         Click(button);
         Assert.IsNotNull(_ui.Root.Q("publish-confirm"));
+        if (Game.PendingReview == 0) Assert.IsNull(_ui.Root.Q("release-review"));
         Click("publish-now");
     }
 

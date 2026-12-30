@@ -71,7 +71,7 @@ public sealed class WeeklyRecap
             string summary = FindingText.Summary(finding);
             if (finding.DebtChange > 0) return summary + "　技術的負債＋2";
             if (finding.RequiredTasks.Count > 0) return summary + "　" + FindingText.Progress(finding, report);
-            return summary + "　" + FindingText.For(finding.Kind).Cost;
+            return summary + "　" + FindingText.For(finding).Cost;
         }
         if (report.CsvEvent != null) return CsvOutcome(report);
         if (report.Incidents.Started) return $"{report.Incidents.Source}が発生したよ。";

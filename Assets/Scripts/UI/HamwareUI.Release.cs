@@ -226,12 +226,15 @@ public sealed partial class HamwareUI
             list.Add(ReleaseSummary(Game.Features.Single(f => f.Id == id)));
         }
         bool ready = ids.Length > 0 && ids.All(id => Game.CanRelease(id, out _));
+        AddReleaseReview(panel, false);
         var status = Text(ready ? "公開すると取り消せません。顧客の反応はふりかえりで確認できます。" :
             "条件を満たしていない機能があります。全件の公開を保留します。", ready ? "small" : "warning");
         panel.Add(status);
         var footer = Box("draft-footer");
         panel.Add(footer);
         footer.Add(ActionButton("戻る", "publish-back", cancel, "quiet"));
+        if (Game.PendingReview > 0)
+            footer.Add(ActionButton("AIレビューへ", "publish-review", () => ShowAi(), "quiet"));
         var publish = ActionButton($"今すぐ公開　{ids.Length}件", "publish-now", () =>
         {
             if (!Session.TryReleaseTogether(ids, target, out var reason))
