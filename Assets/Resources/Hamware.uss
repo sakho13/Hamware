@@ -485,6 +485,10 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .recap-action:hover { background-color: #ffdf9e; }
 .recap-status { flex-grow: 1; flex-basis: 0; margin: 0 15px; color: #56695e; font-size: 15px; }
 
+.chart-conditions {
+    background-color: #dceee1; color: #1c4c3d; border-radius: 10px; padding: 9px 14px;
+    font-size: 16px; -unity-font-style: bold; white-space: normal;
+}
 .csv-window { width: 1040px; max-width: 96%; }
 .csv-intro, .csv-option { flex-direction: row; align-items: center; }
 .csv-intro { padding: 12px 20px; margin-bottom: 10px; border-radius: 16px; background-color: rgb(252, 237, 196); }

@@ -168,6 +168,7 @@ public sealed partial class HamwareUI
         foreach (string id in booking.FeatureIds)
             list.Add(ReleaseSummary(Game.Features.Single(f => f.Id == id)));
         bool ready = Game.CanPublishBooking(booking, out string reason);
+        AddReleaseReview(panel, true);
         var status = Text(ready ? "この内容で公開しますか？" : "公開を保留中　" + reason, ready ? "small" : "warning");
         status.name = "booking-status";
         panel.Add(status);

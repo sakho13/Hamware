@@ -4,7 +4,7 @@ using System.Linq;
 
 // 保存済みの値を変えない。
 public enum FindingKind : byte { MissingMonth = 1, LongFunction, DoubleEntry, CopiedDate }
-public enum FindingChoice : byte { Pending, Fix, Compromise }
+public enum FindingChoice : byte { Pending, Fix, Compromise, Investigate }
 
 /// <summary>発見した時点の報告。回答後は新しい記録に差し替え、古いボタンを無効にする。</summary>
 public sealed class DevelopmentFinding
@@ -14,6 +14,8 @@ public sealed class DevelopmentFinding
     public WeekClock Time { get; }
     public Guid ReporterId { get; }
     public Guid SourceTaskId { get; }
+    /// <summary>v18以前に発生した報告と、月別グラフ以外の報告では未設定。</summary>
+    public ChartFinding Chart { get; }
     public FindingChoice Choice { get; }
     public IReadOnlyList<Guid> RequiredTasks { get; }
     internal int OrderIndex { get; }
@@ -30,7 +32,8 @@ public sealed class DevelopmentFinding
     };
 
     internal DevelopmentFinding(FindingKind kind, int week, WeekClock time, Guid reporter, Guid source,
-        int orderIndex, FindingChoice choice = FindingChoice.Pending, IEnumerable<Guid> tasks = null)
+        int orderIndex, FindingChoice choice = FindingChoice.Pending, IEnumerable<Guid> tasks = null,
+        ChartFinding chart = null)
     {
         Kind = kind;
         Week = week;
@@ -39,6 +42,7 @@ public sealed class DevelopmentFinding
         SourceTaskId = source;
         OrderIndex = orderIndex;
         Choice = choice;
+        Chart = chart;
         RequiredTasks = (tasks ?? Array.Empty<Guid>()).ToList().AsReadOnly();
     }
 }
@@ -116,10 +120,16 @@ public partial class GameSimulation
             LegacyPassed |= 1 << (int)FindingKind.CopiedDate;
     }
 
-    private void Report(FindingKind kind, WeekClock time, Guid reporter, Guid source)
+    private void Report(FindingKind kind, WeekClock time, Guid reporter, Guid source, bool legacyChart = false)
     {
+        ChartFinding chart = null;
+        if (kind == FindingKind.MissingMonth && !legacyChart)
+        {
+            var employee = _employees.Single(e => e.Id == reporter);
+            chart = new ChartFinding(Stack, employee.TechnologyHours(Stack.Database), Product.TechnicalDebt);
+        }
         _findings.Add(new DevelopmentFinding(kind, CurrentWeek, time, reporter, source,
-            _improvements.Count(order => order.Week == CurrentWeek)));
+            _improvements.Count(order => order.Week == CurrentWeek), chart: chart));
     }
 
     private bool NeedsDateCheck(IEnumerable<string> ids) => !ReadingLegacy && Definition != null && !Definition.IsBusiness &&
@@ -141,12 +151,14 @@ public partial class GameSimulation
     /// <summary>手動で割り当てる必須作業と公開便益を一度だけ確定する。負債は週末に合算する。</summary>
     public bool TryResolveFinding(DevelopmentFinding report, FindingChoice choice)
     {
-        if (report == null || report != PendingFinding ||
-            (choice != FindingChoice.Fix && choice != FindingChoice.Compromise)) return false;
+        if (report == null || report != PendingFinding) return false;
+        bool investigate = choice == FindingChoice.Investigate;
+        if (investigate ? report.Chart?.CanInvestigate != true :
+            choice != FindingChoice.Fix && choice != FindingChoice.Compromise) return false;
         int index = _features.FindIndex(f => f.Id == report.FeatureId);
         var feature = _features[index];
         int benefit = feature.Benefit;
-        bool fix = choice == FindingChoice.Fix;
+        bool fix = choice == FindingChoice.Fix || investigate;
         var tasks = new List<DevelopmentTask>();
         void Add(string name, int hours, TaskType type)
         {
@@ -155,8 +167,11 @@ public partial class GameSimulation
         switch (report.Kind)
         {
             case FindingKind.MissingMonth:
-                if (fix) Add("取引のない月をゼロ補完", 8, TaskType.FrontendImplementation);
-                else benefit = 6;
+                var chart = report.Chart;
+                if (!fix) benefit = 6;
+                else if (chart == null) Add("取引のない月をゼロ補完", 8, TaskType.FrontendImplementation);
+                else Add(chart.TaskName(investigate), investigate ? chart.InvestigationHours : chart.FixHours,
+                    investigate || chart.StaleTotals ? TaskType.Database : TaskType.FrontendImplementation);
                 break;
             case FindingKind.LongFunction:
                 if (fix) Add("権限チェックの関数を分割", 12, TaskType.BackendImplementation);
@@ -180,11 +195,11 @@ public partial class GameSimulation
         var ids = tasks.Select(t => t.Id).ToArray();
         _features[index] = new Feature(feature.Id, feature.Name, benefit, feature.TaskIds.Concat(ids));
         _findings[_findings.Count - 1] = new DevelopmentFinding(report.Kind, report.Week, report.Time,
-            report.ReporterId, report.SourceTaskId, report.OrderIndex, choice, ids);
+            report.ReporterId, report.SourceTaskId, report.OrderIndex, choice, ids, report.Chart);
         return true;
     }
 
-    internal bool RestoreFinding(FindingKind kind, long position, Guid reporter, FindingChoice choice)
+    internal bool RestoreFinding(FindingKind kind, long position, Guid reporter, FindingChoice choice, bool legacyChart)
     {
         if (!Enum.IsDefined(typeof(FindingKind), kind) || !IsNew(kind) || DecisionPending ||
             !_employees.Any(e => e.Id == reporter) || position < 0 || position > WeekClock.End) return false;
@@ -202,7 +217,7 @@ public partial class GameSimulation
             if (source == null || kind != expected || time.Hour < 10 || time.Hour == 13 ||
                 WeekClock.At(time.Day, time.Hour).Position != position) return false;
         }
-        Report(kind, time, reporter, source.Id);
+        Report(kind, time, reporter, source.Id, legacyChart);
         return choice == FindingChoice.Pending || TryResolveFinding(PendingFinding, choice);
     }
 

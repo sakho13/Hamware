@@ -17,7 +17,7 @@ public sealed partial class HamwareUI
         int index = Game.Employees.ToList().FindIndex(e => e.Id == item.ReporterId);
         var employee = Game.Employees[index];
         var feature = Game.Features.Single(f => f.Id == item.FeatureId);
-        var copy = FindingText.For(item.Kind);
+        var copy = FindingText.For(item);
         var card = Modal($"{feature.Name}　｜　{copy.Stage}での発見");
         card.name = "finding";
         card.AddToClassList("csv-window");
@@ -34,11 +34,19 @@ public sealed partial class HamwareUI
         speech.Add(Text($"現在の公開便益 {feature.Benefit}　・　追加のおしごとの担当と時間は自分で決めてね。", "muted"));
         line.Add(speech);
         list.Add(line);
+        if (item.Chart != null)
+        {
+            var context = Text(FindingText.Conditions(item.Chart), "chart-conditions");
+            context.name = "chart-context";
+            list.Add(context);
+        }
 
         void Option(FindingChoice choice, string label, string detail)
         {
             var row = Box("csv-option");
-            var button = ActionButton(label, choice == FindingChoice.Fix ? "finding-fix" : "finding-limit",
+            string key = choice == FindingChoice.Investigate ? "finding-investigate" :
+                choice == FindingChoice.Fix ? "finding-fix" : "finding-limit";
+            var button = ActionButton(label, key,
                 () => ResolveFinding(item, choice, index), "primary");
             row.Add(button);
             var body = Box("csv-copy");
@@ -47,6 +55,8 @@ public sealed partial class HamwareUI
             list.Add(row);
         }
         Option(FindingChoice.Fix, copy.Fix, copy.FixCost);
+        if (item.Chart?.CanInvestigate == true)
+            Option(FindingChoice.Investigate, copy.Investigation, copy.InvestigationCost);
         Option(FindingChoice.Compromise, copy.Alternative, copy.Cost);
         list.Add(Text(copy.Timing, "tip"));
         if (Game.Booking?.FeatureIds.Contains(feature.Id) == true)
@@ -82,9 +92,10 @@ public sealed partial class HamwareUI
         {
             var name = report.Employees.First(e => e.EmployeeId == item.ReporterId).Name;
             scroll.Add(Text($"W{item.Week}　{"月火水木金"[item.Time.Day]}曜 {item.Time.Hour:00}:{item.Time.Minute:00}　{name} の報告", "section-title"));
-            var copy = FindingText.For(item.Kind);
+            var copy = FindingText.For(item);
             scroll.Add(Text(FindingText.Summary(item), "report-metrics"));
-            scroll.Add(Text(item.Choice == FindingChoice.Fix ? copy.FixCost : copy.Cost, "small"));
+            if (item.Chart != null) scroll.Add(Text(FindingText.Conditions(item.Chart), "small"));
+            scroll.Add(Text(copy.Impact(item.Choice), "small"));
             if (item.RequiredTasks.Count > 0) scroll.Add(Text(FindingText.Progress(item, report), "small"));
         }
     }
@@ -92,6 +103,8 @@ public sealed partial class HamwareUI
 
 internal sealed class FindingText
 {
+    public string Investigation { get; }
+    public string InvestigationCost { get; }
     public string Stage { get; }
     public string Cause { get; }
     public string Speech { get; }
@@ -102,7 +115,7 @@ internal sealed class FindingText
     public string Timing { get; }
 
     private FindingText(string stage, string cause, string speech, string fix, string fixCost,
-        string alternative, string cost, string timing)
+        string alternative, string cost, string timing, string investigation = null, string investigationCost = null)
     {
         Stage = stage;
         Cause = cause;
@@ -112,9 +125,40 @@ internal sealed class FindingText
         Alternative = alternative;
         Cost = cost;
         Timing = timing;
+        Investigation = investigation;
+        InvestigationCost = investigationCost;
     }
 
-    public static FindingText For(FindingKind kind) => kind switch
+    public static string Conditions(ChartFinding chart)
+    {
+        string database = PrototypePresentation.TechnologyName(chart.Stack.Database);
+        string practice = chart.CanInvestigate ? "絞り込み調査が可能" : $"絞り込み調査は{TechnologyPractice.StepHours}hから";
+        string scope = chart.ExtraHours > 0 ? $"関連箇所も修正 ＋{chart.ExtraHours}h相当" : "通常の修正範囲";
+        return $"{chart.Stack.Name}　｜　{database}経験 {chart.PracticeHours}h・{practice}　｜　技術的負債 {chart.Debt:0.##}・{scope}";
+    }
+
+    private static FindingText Monthly(ChartFinding chart)
+    {
+        bool stale = chart.StaleTotals;
+        return new FindingText("実装", stale ? "月次集計が古い" : "取引のない月がAPIにない",
+            stale ? "金額を直したのに、グラフが前の合計のままだよ！" : "取引のない月が返ってこないよ。グラフに穴があいちゃう！",
+            stale ? "集計を更新する" : "ゼロで補う",
+            $"追加{chart.FixHours}h相当。{(stale ? "修正後に合計を更新するよ。" : "毎月の金額を並べられるよ。")}公開便益8",
+            stale ? "確定月だけ表示" : "その月を省く",
+            "追加なし。" + (stale ? "更新中の月は表示しないよ。" : "月ごとの比較が難しくなるよ。") + "公開便益 8 → 6",
+            "調査・修正を選ぶと、追加のおしごとも終わってから公開できるよ。",
+            stale ? "更新履歴を調べて修正" : "集計SQLを調べて修正",
+            $"調査込みで追加{chart.InvestigationHours}h相当。経験を活かして修正箇所を絞り込むよ。公開便益8");
+    }
+
+    public string Impact(FindingChoice choice) => choice switch
+    {
+        FindingChoice.Fix => FixCost,
+        FindingChoice.Investigate => InvestigationCost,
+        _ => Cost
+    };
+
+    public static FindingText For(DevelopmentFinding item) => item.Chart != null ? Monthly(item.Chart) : item.Kind switch
     {
         FindingKind.MissingMonth => new FindingText("実装", "取引のない月がAPIにない",
             "取引のない月が返ってこないよ。グラフに穴があいちゃう！",
@@ -136,13 +180,20 @@ internal sealed class FindingText
             "直して延期する", "追加8h相当。日付を今日に更新してから公開。公開便益5",
             "日付を除外する", "追加なし。日付は自分で入力。公開便益 5 → 4",
             "公開はいったん保留です。日付を除外する場合も、変更した内容と版を確認してから公開してね。"),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        _ => throw new ArgumentOutOfRangeException(nameof(item))
     };
 
     public static string Summary(DevelopmentFinding item)
     {
-        var text = For(item.Kind);
-        return text.Cause + "　→　" + (item.Choice == FindingChoice.Fix ? text.Fix : text.Alternative);
+        var text = For(item);
+        string action = item.Choice switch
+        {
+            FindingChoice.Fix => text.Fix,
+            FindingChoice.Investigate => text.Investigation,
+            FindingChoice.Compromise => text.Alternative,
+            _ => "未決定"
+        };
+        return text.Cause + "　→　" + action;
     }
 
     public static string Progress(DevelopmentFinding item, WeekResult report)

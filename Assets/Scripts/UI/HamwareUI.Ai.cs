@@ -92,6 +92,19 @@ public sealed partial class HamwareUI
             $"\n翌週の予算 {ai.CreditsAfter}　 ·　公開後の障害確率に ＋{N(ai.NextExtraRisk * 100m)}ポイント（翌週から）";
     }
 
+    private static string ReviewRisk(decimal pending) =>
+        $"AIレビュー未確認 {N(pending)}点（製品全体）　／　今週の障害抽選時に ＋{N(AiWeek.ExtraRisk(pending) * 100m)}ポイント";
+
+    private void AddReleaseReview(VisualElement panel, bool booking)
+    {
+        if (Game.PendingReview == 0) return;
+        string action = booking ? "先に確認するなら、予約日時を変更してね。" : "先に確認するなら「AIレビューへ」を選んでね。";
+        var notice = Text(ReviewRisk(Game.PendingReview) + "\nレビューの効果は翌週から。" + action, "ai-summary");
+        notice.name = "release-review";
+        notice.AddToClassList("ai-caution");
+        panel.Add(notice);
+    }
+
     private static void DrawAiReport(VisualElement scroll, WeekResult report)
     {
         var ai = report.Ai;
@@ -100,6 +113,8 @@ public sealed partial class HamwareUI
         var title = Text($"AI方針　{ai.Plan.Name}　／　実装 ×{N(ai.Plan.Speed)}　／　予算 {ai.CreditsBefore} から {ai.Plan.Cost} 使用", "section-title");
         title.name = "ai-result";
         scroll.Add(title);
+        if (report.Releases.Count > 0 && ai.PendingBefore > 0)
+            scroll.Add(Text("公開時　" + ReviewRisk(ai.PendingBefore), "warning"));
         var review = report.Tasks.FirstOrDefault(t => t.Purpose == TaskPurpose.AiReview);
         string people = review == null ? "予定なし" :
             string.Join(" ／ ", review.Contributions.Select(c => $"{c.EmployeeName} {c.WorkedHours}h"));
