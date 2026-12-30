@@ -118,7 +118,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         footer.Add(history);
         page.Add(footer);
         if (Session.IsShowingReport) ShowReport(true);
-        else if (Game.CsvPending) ShowCsvDiscovery();
+        else if (Game.DecisionPending) ShowDecision();
         else if (Game.BookingDue) ShowBookingDue();
         else if (_afterBooking != null)
         {
@@ -382,7 +382,7 @@ public sealed partial class HamwareUI : MonoBehaviour
 
     private void ConfirmWeek()
     {
-        if (Session.IsShowingReport || Game.CsvPending) return;
+        if (Session.IsShowingReport || Game.DecisionPending) return;
         var card = Modal($"第{Game.CurrentWeek}週　金曜 18:00　この予定でいい？");
         var details = new ScrollView();
         details.style.flexShrink = 1;
@@ -424,6 +424,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         scroll.Add(Text($"おしごと時間 {report.WorkedHours}h    →    進んだ量 {N(report.AppliedProgress)}h相当", "report-summary"));
         AddScheduleReport(scroll, report);
         DrawCsvReport(scroll, report);
+        DrawFindingReport(scroll, report);
         DrawProcessReport(scroll, report);
         DrawAiReport(scroll, report);
         DrawSalesReport(scroll, report);
@@ -458,7 +459,8 @@ public sealed partial class HamwareUI : MonoBehaviour
             scroll.Add(Text($"{(task.CompletedThisWeek ? "[完了] " : "")}{task.Name}  ·  {N(task.ProgressBefore)} → {N(task.ProgressAfter)} / {total} h相当", "report-line"));
             foreach (var c in task.Contributions)
             {
-                if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring || task.Purpose == TaskPurpose.Process)
+                if (task.Purpose == TaskPurpose.Migration || task.Purpose == TaskPurpose.Monitoring || task.Purpose == TaskPurpose.Process ||
+                    task.Purpose == TaskPurpose.Finding && task.SourceId == "entry")
                 {
                     scroll.Add(Text($"  {c.EmployeeName}   おしごと {c.WorkedHours}h", "small"));
                     continue;

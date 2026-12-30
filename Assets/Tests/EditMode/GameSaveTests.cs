@@ -117,6 +117,7 @@ public class GameSaveTests
             for (int i = 0; i < 8 && !task.IsCompleted; i++)
             {
                 Assert.IsTrue(copy.TryAllocateHours(copy.Employees[0], task, 40));
+                TestDecisions.ChooseSmallScope(copy);
                 copy.AdvanceWeek();
             }
         }
@@ -145,6 +146,7 @@ public class GameSaveTests
             game.AdvanceWeek();
         }
         var seed = game.RandomState;
+        TestDecisions.ExcludeDate(game);
         var first = new Version(1, 0, 0);
         Assert.IsNull(game.NextMajorVersion);
         Assert.IsFalse(game.TryReleaseTogether(ids, new Version(2, 0, 0), out _));
@@ -342,7 +344,7 @@ public class GameSaveTests
         foreach (var game in new[] { g, control })
         {
             Assert.IsTrue(game.TryAllocateHours(game.Employees[3], game.Tasks[0], 17));
-            CsvTestPlay.ChooseUtf8(game);
+            TestDecisions.ChooseSmallScope(game);
             game.AdvanceWeek();
         }
         g = RoundTrip(g, true);
@@ -396,7 +398,7 @@ public class GameSaveTests
         g = RoundTrip(g, false);
         Assert.IsTrue(g.TryAllocateHours(g.Employees[0], g.Tasks[0], 40));
         Assert.IsTrue(g.TryAllocateHours(g.Employees[1], g.Tasks[1], 40));
-        CsvTestPlay.ChooseUtf8(g);
+        TestDecisions.ChooseSmallScope(g);
         g.AdvanceWeek();
         Assert.IsTrue(g.TryAddImprovement(TaskType.Testing, out _));
         Assert.IsTrue(g.TryMigrate("node-pg", out _));
@@ -500,7 +502,7 @@ public class GameSaveTests
 
         for (int i = 0; i < 3; ++i)
         {
-            CsvTestPlay.ChooseUtf8(restored);
+            TestDecisions.ChooseSmallScope(restored);
             restored.AdvanceWeek();
             var copy = RoundTrip(restored, true);
             Assert.AreEqual(restored.CurrentWeek - 1, copy.LastWeekResult.Week);
@@ -617,7 +619,7 @@ public class GameSaveTests
         // v7はAIプランIDを1バイト追加。
         // v8は変更開始週の直後に開発方式を1バイト追加。
         // v10は割当件数の直前に在籍順の残業枠・休暇を各1バイト追加。
-        int schedule = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4 + 2; // v16: 旧CSV互換・今週の報告
+        int schedule = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4 + 2 + 2; // v16の2バイトとv17の通過種別・報告数
         int pair = schedule + 2 * game.Employees.Count + 4;
         int draft = pair + pairBytes * 2;
         int clock = draft + 5 + data[draft + 4];

@@ -175,6 +175,8 @@ public sealed partial class HamwareUI
             string deadline = Game.Change?.FeatureId == feature.Id ? DeadlineLine(Game.Change, Game.CurrentWeek) : "納期なし";
             card.Add(Text($"{deadline}　／　公開便益 ＋{Game.ReleaseBenefit(feature)}", "muted"));
         }
+        var finding = Game.Findings.FirstOrDefault(f => f.FeatureId == feature.Id);
+        if (finding != null) card.Add(Text(FindingText.Summary(finding), "small"));
         card.Add(Text(ready ? "必須作業完了・公開可能" : reason, ready ? "draft-ready" : "warning"));
         return card;
     }
@@ -183,6 +185,12 @@ public sealed partial class HamwareUI
     private void ConfirmRelease(string[] ids, Action cancel, Action published)
     {
         if (Session.IsShowingReport) return;
+        if (Session.TryInspectRelease(ids))
+        {
+            _recheckRelease = () => ConfirmRelease(ids, cancel, published);
+            ShowDecision();
+            return;
+        }
         var panel = Modal($"第{Game.CurrentWeek}週　公開内容の確認");
         panel.name = "publish-confirm";
         panel.AddToClassList("publish-window");

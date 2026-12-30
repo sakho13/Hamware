@@ -27,7 +27,7 @@ public class ProductCatalogTests
         Assert.IsFalse(first.TryAllocateHours(second.Employees[0], first.Tasks[0], 1));
 
         Assert.IsTrue(first.TryAllocateHours(first.Employees[0], first.Tasks[0], 40));
-        CsvTestPlay.ChooseUtf8(first);
+        TestDecisions.ChooseSmallScope(first);
         first.AdvanceWeek();
         Assert.IsTrue(first.Tasks[0].IsCompleted);
         Assert.Greater(first.Employees[0].Fatigue, 0m);
@@ -106,7 +106,7 @@ public class ProductCatalogTests
         Assert.IsTrue(game.TryAllocateHours(game.Employees[1], game.Tasks[1], 40));
         Assert.IsFalse(game.TryRelease(feature.Id, out var reason));
         StringAssert.Contains(game.Tasks[0].Name, reason);
-        CsvTestPlay.ChooseUtf8(game);
+        TestDecisions.ChooseSmallScope(game);
         Assert.IsEmpty(game.AdvanceWeek().Releases);
         var debt = game.Product.TechnicalDebt;
         var quality = game.Product.Quality;

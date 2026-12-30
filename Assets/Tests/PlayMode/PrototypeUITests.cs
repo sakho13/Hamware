@@ -118,6 +118,9 @@ public class PrototypeUITests
         Click("draft-toggle-" + Game.Change.FeatureId);
         yield return Capture("draft-update.png", 1280, 720);
         Click("draft-check");
+        Assert.AreEqual(FindingKind.CopiedDate, Game.PendingFinding.Kind);
+        yield return Capture("finding-date.png", 1280, 720);
+        Click("finding-limit");
         StringAssert.Contains("v1.1.0", _ui.Root.Q<Label>("version-preview").text);
         Click("version-major");
         StringAssert.Contains("v2.0.0", _ui.Root.Q<Label>("version-preview").text);
@@ -246,6 +249,11 @@ public class PrototypeUITests
         Click("work-tab");
         Allocate(Game.Employees[1], Game.ProcessSteps.Single(), 8);
         yield return Capture("waterfall-test.png", 1280, 720);
+        Click("advance");
+        Assert.AreEqual(FindingKind.DoubleEntry, Game.PendingFinding.Kind);
+        yield return Capture("finding-verification.png", 1280, 720);
+        Click("finding-limit");
+        Allocate(Game.Employees[1], Game.Tasks.Last(), 4);
         AdvanceAndContinue();
         Publish("release-entry");
         Click("work-tab");
@@ -2018,7 +2026,10 @@ public class PrototypeUITests
                     week == 2 ? Game.Tasks.First(t => t.Type == TaskType.Architecture) :
                     Game.Tasks.FirstOrDefault(t => !t.IsCompleted && Game.GetBlockers(t).Count == 0);
                 if (task != null && !task.IsCompleted)
+                {
                     foreach (var employee in Game.Employees) Allocate(employee, task, 40);
+                    ChooseMissingMonthIfDrawing(task);
+                }
             }
             if (week == 6)
             {
@@ -2058,6 +2069,7 @@ public class PrototypeUITests
         {
             var task = Game.Tasks.First(t => !t.IsCompleted);
             foreach (var employee in Game.Employees) Allocate(employee, task, 40);
+            ChooseMissingMonthIfDrawing(task);
             AdvanceAndContinue();
         }
         Assert.IsTrue(Game.Tasks.All(t => t.IsCompleted));
@@ -2076,6 +2088,81 @@ public class PrototypeUITests
         Assert.AreEqual(1, Game.CurrentWeek);
         Assert.IsEmpty(Game.History);
         yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator Finding_ChartReloadAndTraceFix()
+    {
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 40);
+        AdvanceAndContinue();
+        for (int week = 0; week < 4 && !Game.Tasks[2].IsCompleted; week++)
+        {
+            foreach (var e in Game.Employees) Allocate(e, Game.Tasks[2], 40);
+            AdvanceAndContinue();
+        }
+        Allocate(Game.Employees[1], Game.Tasks[3], 20);
+        Click("advance");
+        Assert.AreEqual(FindingKind.MissingMonth, Game.PendingFinding.Kind);
+        yield return Capture("finding-chart.png", 1280, 720);
+        Click("finding-save");
+        Click("finding-limit");
+        Assert.AreEqual(6, Game.Features.Single(f => f.Id == "chart").Benefit);
+        Click("load");
+        Click("confirm-load");
+        Assert.IsNotNull(_ui.Root.Q("finding"));
+        Assert.AreEqual(0, _ui.Session.ClockSpeed);
+        Click("finding-fix");
+        Assert.AreEqual(20, Game.AllocatedHours);
+        var fix = Game.Tasks.Last();
+        Assert.AreEqual(TaskPurpose.Finding, fix.Purpose);
+        Allocate(Game.Employees[1], fix, 12);
+        Click("board-open");
+        Assert.IsTrue(_ui.Root.Q("ticket-" + fix.Id).Query<Label>().ToList().Any(l => l.text.Contains("ゼロで補う")));
+        yield return Capture("finding-board.png", 1280, 720);
+        Click("board-draft");
+        Click("draft-toggle-chart");
+        Assert.IsNotNull(_ui.Root.Q("draft-task-" + fix.Id));
+        yield return Capture("finding-draft.png", 1280, 720);
+        Click("draft-back");
+        Click("board-close");
+        Click("advance");
+        Click("confirm-week");
+        Assert.AreEqual(FindingChoice.Fix, Game.LastWeekResult.Findings.Single().Choice);
+        yield return Capture("finding-week.png", 1280, 720);
+        Click("report-details");
+        Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text?.Contains("取引のない月をゼロ補完 完了") == true));
+        Click("continue");
+    }
+
+    [UnityTest]
+    public IEnumerator Finding_ScrumReview_AcceptDebtOnce()
+    {
+        Click("restart");
+        Click("method-Scrum");
+        Click("switch-business");
+        foreach (int index in new[] { 0, 2, 3 })
+        {
+            Allocate(Game.Employees[0], Game.ProcessSteps.Single(), 4);
+            AdvanceAndContinue();
+            foreach (var e in Game.Employees) Allocate(e, Game.Tasks[index], 40);
+            if (index == 0)
+            {
+                Click("advance");
+                Click("csv-utf8");
+            }
+            AdvanceAndContinue();
+            Assert.IsTrue(Game.Tasks[index].IsCompleted);
+            foreach (var step in Game.ProcessSteps) Allocate(Game.Employees[0], step, step.RequiredProgressHours);
+            if (index == 3) break;
+            AdvanceAndContinue();
+        }
+        Click("advance");
+        Assert.AreEqual(FindingKind.LongFunction, Game.PendingFinding.Kind);
+        yield return Capture("finding-review.png", 1280, 720);
+        Click("finding-limit");
+        AdvanceAndContinue();
+        Assert.AreEqual(2, Game.LastWeekResult.Product.RequestedTechnicalDebtChange);
+        Assert.IsTrue(Game.CanRelease("roles", out _));
     }
 
     [UnityTest]
@@ -2224,6 +2311,15 @@ public class PrototypeUITests
         Click("employee-" + employee.Id);
         _ui.Root.Q<IntegerField>("hours-" + task.Id).value = hours;
         Click("apply-" + task.Id);
+    }
+
+    private void ChooseMissingMonthIfDrawing(DevelopmentTask task)
+    {
+        if (task != Game.Tasks[3] || Game.Findings.Any(f => f.Kind == FindingKind.MissingMonth)) return;
+        Click("advance");
+        Assert.AreEqual(FindingKind.MissingMonth, Game.PendingFinding.Kind);
+        Click("finding-limit");
+        Assert.IsNull(Game.PendingFinding);
     }
 
     private void AdvanceAndContinue()

@@ -24,6 +24,7 @@ public class DevelopmentProcessTests
         Assert.IsNotEmpty(pending);
         foreach (var t in pending)
             Assert.IsTrue(game.TryAllocateHours(game.Employees[0], t, game.RemainingFixedHours(t)));
+        TestDecisions.ChooseSmallScope(game);
         return game.AdvanceWeek();
     }
 
@@ -32,7 +33,7 @@ public class DevelopmentProcessTests
         var g = Create(process, product);
         FinishSteps(g);
         for (int i = 0; i < 2; ++i) Assert.IsTrue(g.TryAllocateHours(g.Employees[i], g.Tasks[i], 40));
-        CsvTestPlay.ChooseUtf8(g);
+        TestDecisions.ChooseSmallScope(g);
         g.AdvanceWeek();
         Assert.IsTrue(g.Tasks[0].IsCompleted && g.Tasks[1].IsCompleted);
         Assert.IsFalse(g.TryRelease(g.Features[0].Id, out var reason));
@@ -136,6 +137,7 @@ public class DevelopmentProcessTests
         g.AdvanceWeek();
         Assert.AreEqual(ProcessPhase.Verification, g.Process.Phase);
         Assert.IsTrue(g.TryAllocateHours(g.Employees[1], g.ProcessSteps.Single(), 7));
+        TestDecisions.ChooseSmallScope(g);
         g.AdvanceWeek();
         Assert.IsFalse(g.CanRelease("entry", out _));
         var copy = Reload(g);

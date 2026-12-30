@@ -178,6 +178,9 @@ public class ReleaseBookingTests
         StringAssert.Contains("工程待ち", reason);
         Assert.IsTrue(game.TryBookRelease(game.CurrentWeek + 1, 0, 9, game.NextFeatureVersion, out _));
         AssignSteps();
+        TestDecisions.ChooseSmallScope(game);
+        if (process == DevelopmentProcess.Waterfall)
+            Assert.IsTrue(game.TryBookRelease(game.CurrentWeek + 1, 0, 9, game.NextFeatureVersion, out _));
         game.AdvanceWeek();
         game = Copy(game, true);
         Assert.IsTrue(game.TryPublishBooking(game.Booking, out reason), reason);

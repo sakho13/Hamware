@@ -187,6 +187,8 @@ public sealed partial class HamwareUI
                 ShowReleaseNote(ticket.Publication, () => ShowBoard(view));
             }, "ticket-link"));
         }
+        var finding = Game.Findings.FirstOrDefault(f => f.FeatureId == ticket.FeatureId);
+        if (finding != null) card.Add(Text(FindingText.Summary(finding), "small"));
         var plan = Box("ticket-plan");
         plan.Add(Text(ticket.Remaining, "ticket-remaining"));
         foreach (var id in ticket.Owners)

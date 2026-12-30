@@ -30,9 +30,9 @@ public class CampaignTests
                     resumed.GetAllocations().Select(a => (a.EmployeeId, a.TaskId, a.Hours)));
             }
 
-            CsvTestPlay.ChooseUtf8(baseline);
+            TestDecisions.ChooseSmallScope(baseline);
             baseline.AdvanceWeek();
-            CsvTestPlay.ChooseUtf8(resumed);
+            TestDecisions.ChooseSmallScope(resumed);
             resumed.AdvanceWeek();
             if (week == 12) resumed = RoundTrip(resumed, true);
             AssertSameOutcome(baseline, resumed);
@@ -107,7 +107,7 @@ public class CampaignTests
             if ((week - 1) % 50 < 40) Plan(game, Policy.Operations);
             Assert.AreEqual(game.TotalWeeklyHours, game.AvailableHours + game.AllocatedHours);
             int assigned = game.AllocatedHours;
-            CsvTestPlay.ChooseUtf8(game);
+            TestDecisions.ChooseSmallScope(game);
             var result = game.AdvanceWeek();
             Assert.AreEqual(assigned, result.WorkedHours);
             Assert.AreEqual(week, game.History.Count);
@@ -154,7 +154,7 @@ public class CampaignTests
             for (int week = 1; week <= 24; ++week)
             {
                 Plan(game, policy);
-                CsvTestPlay.ChooseUtf8(game);
+                TestDecisions.ChooseSmallScope(game);
                 game.AdvanceWeek();
             }
 
@@ -175,12 +175,15 @@ public class CampaignTests
     private static void Plan(GameSimulation game, Policy policy)
     {
         int week = game.CurrentWeek;
-        foreach (var feature in game.Features)
+        foreach (var feature in game.Features.ToList())
         {
             if (policy == Policy.Operations && game.Releases.Count > 0 &&
                 !game.Tasks.Any(t => t.Type == TaskType.Testing && t.IsCompleted)) break;
             if (game.CanRelease(feature.Id, out _))
+            {
+                if (feature.Id == "ux") TestDecisions.ExcludeDate(game);
                 Assert.IsTrue(game.TryRelease(feature.Id, out var error), error);
+            }
         }
         if (policy == Policy.Quality && (week - 1) % 4 == 0)
             AddIfNeeded(game, TaskType.Testing);

@@ -64,38 +64,6 @@ public partial class GameSimulation
     private bool CsvPlanned => _csvApi != null && !LegacyCsv && CsvEvent == null &&
         CsvHours(true) >= CsvDiscovery.Threshold;
 
-    // CSV取込APIは業務サービスの登録順の先頭。今の残り予定で閾値をまたぐ実働枠を探す。
-    // 予測中は時間を消費しない。同じ枠に複数人がいた場合は名簿順に数える。
-    private long CsvStop(long limit, out Employee reporter)
-    {
-        reporter = null;
-        if (CsvPending) return Clock.Position;
-        if (!CsvPlanned) return long.MaxValue;
-        int remaining = CsvDiscovery.Threshold - CsvHours(false);
-        for (int day = Clock.Day; day <= 4; day++)
-        {
-            for (int hour = 10; hour <= (day == 4 ? 18 : 20); hour++)
-            {
-                if (hour == 13) continue;
-                var end = WeekClock.At(day, hour);
-                if (end.Position <= Clock.Position) continue;
-                if (end.Position > limit) return long.MaxValue;
-                var start = WeekClock.At(day, hour - 1);
-                foreach (var e in _employees)
-                {
-                    int pending = GetAllocatedHours(e, _csvApi) - SpentOn(e, _csvApi);
-                    if (pending <= 0) continue;
-                    int before = start.Position < Clock.Position ? 0 : AvailableSlots(e, start);
-                    if (before >= pending || AvailableSlots(e, end) == before) continue;
-                    if (--remaining > 0) continue;
-                    reporter = e;
-                    return end.Position;
-                }
-            }
-        }
-        return long.MaxValue;
-    }
-
     /// <summary>現在の報告に対する最初の選択だけを反映する。追加チケットに時間は割り当てない。</summary>
     public bool TryResolveCsv(CsvDiscovery report, CsvChoice choice)
     {

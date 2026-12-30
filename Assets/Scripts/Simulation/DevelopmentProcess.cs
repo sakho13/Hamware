@@ -99,7 +99,8 @@ public partial class GameSimulation
     public string ProcessBlocker(DevelopmentTask task)
     {
         if (Process.IsFree || task == null || task.IsCompleted) return null;
-        bool featureWork = task.Purpose == TaskPurpose.Standard && task.Type != TaskType.Planning;
+        bool featureWork = task.Purpose == TaskPurpose.Standard && task.Type != TaskType.Planning ||
+            task.Purpose == TaskPurpose.Finding && task.SourceId != "entry";
         bool contractWork = task.Purpose == TaskPurpose.Contract && Contract?.ReleasedWeek == 0;
         if (!featureWork && !contractWork) return null;
         if (!Process.CanBuild) return Process.Method == DevelopmentProcess.Scrum
@@ -117,6 +118,9 @@ public partial class GameSimulation
         var complete = new HashSet<Guid>(_tasks.Where(t => t.IsCompleted).Select(t => t.Id));
         complete.UnionWith(work.TaskResults.Where(t => t.CompletedThisWeek).Select(t => t.TaskId));
         if (!current.StepIds.All(complete.Contains)) return current;
+        // 受入検証の手戻りは同じ工程で解消する。完了済みの検証8hは繰り返さない。
+        if (current.Phase == ProcessPhase.Verification && _findings.Any(f =>
+            f.Kind == FindingKind.DoubleEntry && !f.RequiredTasks.All(complete.Contains))) return current;
 
         var ready = _features.Where(f => !current.Approved.Contains(f.Id) && f.TaskIds.All(complete.Contains))
             .Select(f => f.Id).ToList();

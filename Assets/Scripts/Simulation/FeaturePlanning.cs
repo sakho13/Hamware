@@ -182,7 +182,7 @@ public partial class GameSimulation
     /// <summary>確認した版が現在の候補から外れていたら、機能も版も確定しない。</summary>
     public bool TryReleaseTogether(IEnumerable<string> ids, Version version, out string reason)
     {
-        if (CsvPending)
+        if (DecisionPending)
         {
             reason = "先に開発中の報告を確認してください。";
             return false;
@@ -208,6 +208,12 @@ public partial class GameSimulation
         if (targets == null || targets.Count == 0 || targets.Distinct().Count() != targets.Count)
         {
             reason = "公開する機能を重複しないように選んでください。";
+            return false;
+        }
+
+        if (NeedsDateCheck(targets))
+        {
+            reason = "入力補助の公開前に、日付の扱いを確認してください。";
             return false;
         }
 

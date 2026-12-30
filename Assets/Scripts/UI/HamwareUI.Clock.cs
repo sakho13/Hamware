@@ -85,7 +85,7 @@ public sealed partial class HamwareUI
         foreach (var option in _speeds)
         {
             int speed = (int)option.userData;
-            option.SetEnabled(speed == 0 || !clock.IsWeekEnd && !Game.BookingDue && !Game.CsvPending);
+            option.SetEnabled(speed == 0 || !clock.IsWeekEnd && !Game.BookingDue && !Game.DecisionPending);
             option.EnableInClassList("clock-active", speed == Session.ClockSpeed);
         }
         var next = Game.NextStop;
