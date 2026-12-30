@@ -420,6 +420,9 @@ public class PrototypeUITests
         PassMinutes(180);
         Assert.AreEqual("昼休み・もぐもぐ", StaffText(4));
         yield return Capture("day-five.png", 1280, 720);
+        PassMinutes(345);
+        Assert.AreEqual(.84375f, CheckWallClock(17, 45).w, .001f);
+        yield return Capture("light-five.png", 1280, 720);
         Click("load");
         Click("confirm-load");
         Click("hamster-4");
@@ -602,6 +605,92 @@ public class PrototypeUITests
         var eyes = bay.Find("Hamster/Stride/Face/Eyes");
         Assert.Less(Vector3.Angle(-eyes.forward, target.position - eyes.position), 2f,
             bay.name + " の視線が " + target.name + " に向く");
+    }
+
+    private static Vector4 CheckWallClock(int hour, int minute)
+    {
+        var room = GameObject.Find("Hamware Studio").transform;
+        var shortHand = room.Find("Hour hand");
+        var longHand = room.Find("Minute hand");
+        Assert.Less(Quaternion.Angle(shortHand.localRotation,
+            Quaternion.Euler(0, 0, -(hour % 12 * 30 + minute * .5f))), .1f);
+        Assert.Less(Quaternion.Angle(longHand.localRotation,
+            Quaternion.Euler(0, 0, -minute * 6)), .1f);
+        var material = room.Find("Studio").GetComponent<MeshRenderer>().sharedMaterial;
+        Assert.AreSame(material, longHand.GetComponent<MeshRenderer>().sharedMaterial);
+        return material.GetVector("_Daylight");
+    }
+
+    [UnityTest]
+    public IEnumerator Studio_DaylightTracksClockAndLoad_WithMotionOff()
+    {
+        Click("menu");
+        Click("motion");
+        var seed = Game.RandomState;
+        Assert.IsTrue(_ui.Session.TrySetSchedule(Game.Employees[0], 2, 0, out _));
+        Allocate(Game.Employees[0], Game.Tasks[0], 42);
+        Allocate(Game.Employees[1], Game.Tasks[1], 40);
+        Click("close-planner");
+        var morning = CheckWallClock(9, 0);
+        yield return Capture("light-morning.png", 1280, 720);
+        PassMinutes(180);
+        Assert.Greater(CheckWallClock(12, 0).y, morning.y);
+        yield return Capture("light-noon.png", 1280, 720);
+        PassMinutes(300);
+        Assert.AreEqual(1, CheckWallClock(17, 0).z);
+        yield return Capture("light-west.png", 1280, 720);
+        PassMinutes(30);
+        var dusk = CheckWallClock(17, 30);
+        Click("save");
+        PassMinutes(75);
+        Assert.AreEqual(1, CheckWallClock(18, 45).w);
+        yield return Capture("light-night.png", 1280, 720);
+        Assert.AreEqual(8, Game.Employees[0].SpentHours);
+        Click("load");
+        Click("confirm-load");
+        Assert.AreEqual(0, _ui.Session.ClockSpeed);
+        yield return null;
+        Assert.AreEqual(dusk, CheckWallClock(17, 30));
+        yield return Capture("light-dusk.png", 1280, 720);
+        Assert.AreEqual(seed, Game.RandomState);
+        PassMinutes(150);
+        Assert.AreEqual(morning, CheckWallClock(9, 0));
+        Assert.AreEqual(1, Game.Clock.Day);
+        Click("advance");
+        Click("close-modal");
+        Assert.AreEqual(1, CheckWallClock(18, 0).w);
+        Assert.AreEqual(42, Game.Employees[0].SpentHours);
+    }
+
+    [UnityTest]
+    public IEnumerator Studio_DaylightFollowsMinuteChanges_DuringLunchAndOvertime()
+    {
+        Assert.IsTrue(_ui.Session.TrySetSchedule(Game.Employees[0], 2, 0, out _));
+        Allocate(Game.Employees[0], Game.Tasks[0], 42);
+        Allocate(Game.Employees[1], Game.Tasks[1], 40);
+        Click("close-planner");
+        var directory = System.Environment.GetEnvironmentVariable("HAMWARE_DAYLIGHT_FRAMES");
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+            yield return AtSeat(0);
+            yield return AtSeat(1);
+            yield return CaptureOfficeFrames(directory, "light", 216, i =>
+            {
+                if (i > 0) PassMinutes(3);
+                CheckWallClock(Game.Clock.Hour, Game.Clock.Minute);
+            });
+        }
+        else
+        {
+            PassMinutes(180);
+            CheckWallClock(12, 0);
+            PassMinutes(15);
+            CheckWallClock(12, 15);
+            PassMinutes(450);
+        }
+        Assert.AreEqual(1, CheckWallClock(19, 45).w);
+        Assert.AreEqual(9, Game.Employees[0].SpentHours);
     }
 
     private void PassMinutes(int minutes)

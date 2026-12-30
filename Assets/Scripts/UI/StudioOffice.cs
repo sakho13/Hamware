@@ -17,6 +17,9 @@ internal sealed partial class StudioOffice : MonoBehaviour
     public StudioCamera Viewpoint { get; private set; }
     public void Home() => Viewpoint.Home(visible);
     public void Focus(int index) => Viewpoint.Focus(seats[index].Root);
+    private Transform _hourHand, _minuteHand;
+    private int _shownMinute = -1;
+    private static readonly int DaylightId = Shader.PropertyToID("_Daylight");
     private Transform warning;
     private readonly List<Transform> icons = new();
     public RenderTexture Image { get; private set; }
@@ -72,6 +75,29 @@ internal sealed partial class StudioOffice : MonoBehaviour
         Room();
     }
 
+    public void ShowTime(WeekClock clock)
+    {
+        int minute = clock.Hour * 60 + clock.Minute;
+        if (minute == _shownMinute) return;
+        _shownMinute = minute;
+        var light = new StudioDaylight(clock);
+        _hourHand.localRotation = Quaternion.Euler(0, 0, -light.HourDegrees);
+        _minuteHand.localRotation = Quaternion.Euler(0, 0, -light.MinuteDegrees);
+        clay.SetVector(DaylightId, new Vector4(light.Day, light.Elevation, light.Sunset, light.Night));
+        Color day = Color.Lerp(new Color32(175, 213, 192, 255), new Color32(143, 203, 199, 255), light.Day);
+        var sky = Color.Lerp(day, new Color32(248, 165, 119, 255), light.Sunset);
+        lens.backgroundColor = Color.Lerp(sky, new Color32(41, 53, 87, 255), light.Night);
+    }
+
+    private Transform ClockHand(string label, float length, float width, float z, int color)
+    {
+        var shape = new StudioMesh();
+        shape.Box(0, length * .5f, 0, width, length, .04f, color);
+        var hand = Part(shape, label);
+        hand.localPosition = new Vector3(3.46f, 2.29f, z);
+        return hand;
+    }
+
     private void Room()
     {
         var room = new StudioMesh();
@@ -100,10 +126,12 @@ internal sealed partial class StudioOffice : MonoBehaviour
         room.Box(7.06f, 1.68f, 4.05f, .2f, 3.36f, .3f, Wood);
         // 大きな出窓と外の木々。
         room.Box(-3.7f, 2, 3.86f, 5.7f, 2.3f, .19f, Wood);
+        room.Finish = StudioMesh.Surface.Sky;
         room.Box(-3.7f, 2, 3.74f, 5.43f, 2.08f, .09f, 0x9ce1f0);
-        room.Oval(-5.48f, 2.52f, 3.66f, .69f, .69f, .07f, 0xfff6bf);
+        room.Finish = StudioMesh.Surface.Trees;
         for (int i = 0; i < 8; i++)
             room.Oval(-5.96f + i * .65f, 1.45f, 3.63f - .018f * i, .89f, .95f + i % 3 * .18f, .11f, i % 2 == 0 ? 0x88be6f : 0x56a580);
+        room.Finish = StudioMesh.Surface.Clay;
         for (int i = -1; i <= 1; i += 2) room.Box(-3.7f + i * .91f, 2, 3.49f, .10f, 2.15f, .14f, Cream);
         room.Box(-3.7f, 2.48f, 3.48f, 5.47f, .105f, .13f, Cream);
         room.Box(-3.7f, .94f, 3.57f, 5.83f, .17f, .82f, 0xf9ca84);
@@ -121,8 +149,15 @@ internal sealed partial class StudioOffice : MonoBehaviour
         }
         room.Oval(3.46f, 2.29f, 3.77f, 1.38f, 1.38f, .28f, 0x37645b);
         room.Oval(3.46f, 2.29f, 3.59f, 1.14f, 1.14f, .12f, Cream);
-        room.Box(3.46f, 2.47f, 3.49f, .07f, .41f, .06f, Ink);
-        room.Box(3.59f, 2.22f, 3.49f, .34f, .08f, .06f, Ink, .01f, 0, -28);
+        for (int i = 0; i < 12; i++)
+        {
+            float angle = i * Mathf.PI / 6;
+            float dot = i % 3 == 0 ? .092f : .048f;
+            room.Oval(3.46f + .48f * Mathf.Sin(angle), 2.29f + .48f * Mathf.Cos(angle), 3.52f, dot, dot, .034f, Ink);
+        }
+        _hourHand = ClockHand("Hour hand", .32f, .104f, 3.49f, Ink);
+        _minuteHand = ClockHand("Minute hand", .46f, .066f, 3.44f, 0xb64b2f);
+        room.Oval(3.46f, 2.29f, 3.395f, .13f, .13f, .065f, 0x37645b);
         // 本棚と休憩用のコーヒースタンド
         room.Box(5.6f, 1.05f, 3.46f, 2.58f, 2.10f, .78f, 0xa76439);
         int[] books = { 0x458c83, 0xfdb84e, 0xe97554, 0xffe9b9, 0x6ea6b7 };
@@ -176,7 +211,7 @@ internal sealed partial class StudioOffice : MonoBehaviour
             icon.Box(x, .65f + .07f * i, -2.41f, .15f, .24f + .14f * i, .05f, 0x48a17f);
             icons.Add(Part(icon, "Published"));
         }
-        var alert = new StudioMesh();
+        var alert = new StudioMesh { Finish = StudioMesh.Surface.Signal };
         alert.Oval(0, 1.16f, -2.5f, .91f, .91f, .12f, 0xe44c32);
         alert.Box(0, 1.27f, -2.58f, .12f, .39f, .06f, Cream);
         alert.Oval(0, .95f, -2.58f, .13f, .13f, .07f, Cream);
@@ -228,7 +263,9 @@ internal sealed partial class StudioOffice : MonoBehaviour
             floor.Box(-6.9f, .14f, z, .12f, .28f, 5.6f, Wood);
             floor.Box(-7.04f, 1.39f, -9.72f, .31f, 2.78f, .2f, Wood);
             floor.Box(-6.86f, 1.77f, -6.23f, .17f, 1.28f, 2.78f, Wood);
+            floor.Finish = StudioMesh.Surface.Sky;
             floor.Box(-6.75f, 1.77f, -6.23f, .09f, 1.08f, 2.6f, 0xaadeea);
+            floor.Finish = StudioMesh.Surface.Clay;
             floor.Box(-6.68f, 1.77f, -6.23f, .14f, 1.08f, .11f, Cream);
             floor.Box(-6.74f, 1.19f, -6.23f, .48f, .12f, 2.84f, Cream);
             floor.Box(-6.27f, .52f, -6.36f, 1.14f, 1.04f, 2.12f, 0x44897d);
@@ -321,7 +358,7 @@ internal sealed partial class StudioOffice : MonoBehaviour
         seat.Monitor.localPosition = new Vector3(monitor, 2.04f, -1.51f);
         Vector3 toSeat = seat.Home - (table.localPosition + seat.Monitor.localPosition * table.localScale.x);
         seat.Monitor.localRotation = Quaternion.LookRotation(-Vector3.ProjectOnPlane(toSeat, Vector3.up));
-        var alert = new StudioMesh();
+        var alert = new StudioMesh { Finish = StudioMesh.Surface.Signal };
         alert.Box(0, 0, -.17f, 1.28f, .9f, .05f, 0xda493b);
         alert.Box(0, .13f, -.22f, .12f, .38f, .05f, Cream);
         alert.Oval(0, -.22f, -.22f, .13f, .13f, .08f, Cream);
@@ -329,13 +366,21 @@ internal sealed partial class StudioOffice : MonoBehaviour
         alert.Box(0, .56f, 0, .52f, .10f, .17f, 0xff4837);
         alert.Oval(0, .66f, 0, .17f, .20f, .17f, 0xffad49);
         seat.Alert = Part(alert, "Recovery", seat.Monitor);
+        // カップの奥に机ごとの読書灯を置く。選択ランプと警告灯は終日同じ色。
+        float stand = 1.48f * side;
+        desk.Oval(stand, 1.32f, -1.73f, .39f, .11f, .38f, 0x24615b);
+        desk.Box(stand, 1.71f, -1.73f, .074f, .79f, .074f, 0xbd8142);
+        desk.Oval(stand, 2.15f, -1.73f, .56f, .35f, .49f, 0x28746c);
+        desk.Finish = StudioMesh.Surface.Light;
+        desk.Oval(stand, 2.06f, -1.73f, .61f, .22f, .53f, 0xf3d59e);
+        desk.Finish = StudioMesh.Surface.Clay;
         float mug = 1.25f * side;
         desk.Oval(mug, 1.28f, -1.12f, .67f, .03f, .58f, 0xd9945c);
         desk.Box(mug, 1.49f, -1.12f, .43f, .44f, .43f, Cream, .115f);
         desk.Oval(mug, 1.71f, -1.12f, .31f, .02f, .31f, 0x69392a);
         desk.Oval(mug + .22f * side, 1.52f, -1.12f, .22f, .23f, .13f, Cream);
         desk.Box(0, 1.07f, -1.97f, .83f, .24f, .09f, 0x935533);
-        var lamp = new StudioMesh();
+        var lamp = new StudioMesh { Finish = StudioMesh.Surface.Signal };
         lamp.Box(0, 1.08f, -2.035f, .68f, .13f, .05f, 0xa4ffbc);
         seat.Lamp = Part(lamp, "Selected", table);
         Part(desk, "Desk", table);
