@@ -106,6 +106,7 @@ public sealed partial class HamwareUI
         _selected = 0;
         _view = OfficeView.Overview;
         _celebrate = false;
+        _afterBooking = null;
         _scroll = Vector2.zero;
         _message = message;
         Render();

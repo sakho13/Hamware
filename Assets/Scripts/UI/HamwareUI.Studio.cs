@@ -218,12 +218,7 @@ public sealed partial class HamwareUI
             caption.Add(DeadlineButton("追加要望", change.DueWeek, "deadline", ShowChange));
         var deal = Game.Contract;
         if (deal != null && deal.ReleasedWeek == 0)
-            caption.Add(DeadlineButton("契約", deal.DueWeek, "contract-deadline", () =>
-            {
-                if (deal.CoreProgress < deal.CoreHours) FocusTask(deal.CoreId);
-                else if (!deal.UxDone && deal.ReducedWeek == 0) FocusTask(deal.UxId);
-                else ShowSales();
-            }));
+            caption.Add(DeadlineButton("契約", deal.DueWeek, "contract-deadline", FocusContract));
         scene.Add(caption);
         scene.Add(CameraTools());
         if (_view == OfficeView.Overview)
@@ -238,6 +233,14 @@ public sealed partial class HamwareUI
     {
         string when = due < Game.CurrentWeek ? "期限超過" : due == Game.CurrentWeek ? "今週まで" : $"W{due}まで";
         return ActionButton($"{label}  {when}  ›", id, open, due <= Game.CurrentWeek ? "incident-link" : "product-link");
+    }
+
+    private void FocusContract()
+    {
+        var deal = Game.Contract;
+        if (deal.CoreProgress < deal.CoreHours) FocusTask(deal.CoreId);
+        else if (!deal.UxDone && deal.ReducedWeek == 0) FocusTask(deal.UxId);
+        else ShowSales();
     }
 
     private void ShowChange()
@@ -377,59 +380,5 @@ public sealed partial class HamwareUI
         modal.Add(ActionButton("リリース履歴", "product-history", () => ShowReleaseHistory(ShowProduct), "quiet"));
         modal.Add(ActionButton("公開・運用を見る", "go-service", () => SwitchView(OfficeView.Service), "primary"));
         modal.Add(ActionButton("戻る", "close-modal", CloseModal, "quiet"));
-    }
-
-    private void DrawHighlights(ScrollView view, WeekResult report, bool firstView)
-    {
-        var tile = Box("recap");
-        tile.name = "highlights";
-        var complete = report.Tasks.Where(t => t.CompletedThisWeek).ToList();
-        var previous = report.Week > 1 ? Game.History[report.Week - 2].Customers.Count : 0;
-        int delta = report.Customers.Count - previous;
-        tile.Add(Text($"完了  {complete.Count}件     公開  {report.Releases.Count}件     " +
-            (Game.Definition.IsBusiness ? "法人顧客" : "利用者") + $"  {delta:+0;-0;0}", "recap-title"));
-        foreach (var release in PrototypePresentation.NoteHeads(report.Releases))
-        {
-            string names = string.Join("、", NoteEntries(release).Select(r => r.Name));
-            tile.Add(ActionButton($"公開！　{PrototypePresentation.VersionLabel(release)}　{PublishedTime(release)}　{names}　›",
-                "report-note-" + release.FeatureId, () => ShowReleaseNote(release, () => ShowReport(Session.IsShowingReport)),
-                "draft-task"));
-        }
-        if (complete.Count > 0) tile.Add(Text(string.Join("、", complete.Select(t => PrototypePresentation.WorkName(t.Name))) + " が完了！", "recap-copy"));
-        foreach (var e in report.Employees)
-            foreach (var growth in e.Growth.Where(g => g.LeveledUp))
-                tile.Add(Text($"{e.Name}   {growth.Type} が Lv{growth.LevelAfter} に成長！", "recap-copy"));
-        if (report.Incidents.Started) tile.Add(Text("本番障害   " + report.Incidents.Source + "   来週から復旧に取りかかれるよ。", "warning"));
-        if (report.Incidents.Recovered) tile.Add(Text("復旧完了！   " + report.Incidents.Source, "recap-copy"));
-        var hires = report.Hires.ToList();
-        if (hires.Count > 0)
-        {
-            var names = hires.Select(h => Game.Candidates.Single(c => c.Id == h.SourceId).Name);
-            tile.Add(Text($"第{report.Week + 1}週から{string.Join("・", names)}がなかま入り！  開発室が{report.Employees.Count + hires.Count}席に広がったよ", "recap-copy"));
-        }
-        bool notify = firstView && Game.Milestones.LastNotificationWeek == report.Week;
-        foreach (var m in Game.Milestones.Entries.Where(m => m.Week == report.Week))
-        {
-            var stamp = Box("award-stamp");
-            stamp.name = (notify ? "unlock-" : "record-") + m.Id;
-            stamp.Add(new StudioMedal(m));
-            var detail = Box("award-body");
-            detail.Add(Text((notify ? "実績達成！   " : "この週の実績   ") + m.Name, "stamp"));
-            detail.Add(Text(PrototypePresentation.AwardEvidence(m), "stamp-evidence"));
-            stamp.Add(detail);
-            tile.Add(stamp);
-        }
-        view.Add(tile);
-        if (!firstView || _studio.Motion == StudioMotion.Off) return;
-        float duration = _studio.Motion == StudioMotion.Short ? .12f : .38f;
-        float start = Time.unscaledTime;
-        IVisualElementScheduledItem item = null;
-        item = tile.schedule.Execute(() =>
-        {
-            float t = Mathf.Clamp01((Time.unscaledTime - start) / duration);
-            tile.style.opacity = .91f + .09f * t;
-            tile.style.translate = new Translate(0, 12 * (1 - t) * (1 - t));
-            if (t >= 1) item.Pause();
-        }).Every(16);
     }
 }
