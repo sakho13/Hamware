@@ -225,6 +225,8 @@ public partial class GameSimulation
     /// <exception cref="System.InvalidOperationException">計算から確定の間に状態が変更された場合。確定前に失敗する。</exception>
     public WeekResult AdvanceWeek()
     {
+        if (CsvPending || CsvPlanned)
+            throw new System.InvalidOperationException("先に開発中の報告を確認してください。");
         if (Booking?.Week == CurrentWeek || DeadlinePending)
             throw new System.InvalidOperationException("先に今週の公開予約と期限を確認してください。");
         int nextWeek = checked(CurrentWeek + 1);
@@ -250,7 +252,8 @@ public partial class GameSimulation
         bool nextMonitoring = Monitoring || prepared.TaskResults.Any(t => t.Purpose == TaskPurpose.Monitoring && t.CompletedThisWeek);
         var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
-            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, change, deals, prepared.Ai, Process, process, feedback);
+            activeStack, activeStack == null ? null : nextStack, Monitoring, nextMonitoring, change, deals, prepared.Ai, Process, process, feedback,
+            CsvEvent?.Week == CurrentWeek ? CsvEvent : null);
 
         var milestones = Milestones.After(result);
 
@@ -272,6 +275,7 @@ public partial class GameSimulation
         Incidents = incidents;
         Customers = customers;
         RandomState = random.State;
+        if (_csvApi != null && _csvPastHours < CsvDiscovery.Threshold) _csvPastHours = CsvHours(true);
         _allocations.Clear();
         _spent.Clear();
         CurrentWeek = nextWeek;

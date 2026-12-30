@@ -118,6 +118,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         footer.Add(history);
         page.Add(footer);
         if (Session.IsShowingReport) ShowReport(true);
+        else if (Game.CsvPending) ShowCsvDiscovery();
         else if (Game.BookingDue) ShowBookingDue();
         else if (_afterBooking != null)
         {
@@ -381,7 +382,7 @@ public sealed partial class HamwareUI : MonoBehaviour
 
     private void ConfirmWeek()
     {
-        if (Session.IsShowingReport) return;
+        if (Session.IsShowingReport || Game.CsvPending) return;
         var card = Modal($"第{Game.CurrentWeek}週　金曜 18:00　この予定でいい？");
         var details = new ScrollView();
         details.style.flexShrink = 1;
@@ -422,6 +423,7 @@ public sealed partial class HamwareUI : MonoBehaviour
         DrawDetailHighlights(scroll, report);
         scroll.Add(Text($"おしごと時間 {report.WorkedHours}h    →    進んだ量 {N(report.AppliedProgress)}h相当", "report-summary"));
         AddScheduleReport(scroll, report);
+        DrawCsvReport(scroll, report);
         DrawProcessReport(scroll, report);
         DrawAiReport(scroll, report);
         DrawSalesReport(scroll, report);

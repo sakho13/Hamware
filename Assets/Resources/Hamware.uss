@@ -482,3 +482,13 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .recap-reason { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .recap-action:hover { background-color: #ffdf9e; }
 .recap-status { flex-grow: 1; flex-basis: 0; margin: 0 15px; color: #56695e; font-size: 15px; }
+
+.csv-window { width: 1040px; max-width: 96%; }
+.csv-intro, .csv-option { flex-direction: row; align-items: center; }
+.csv-intro { padding: 12px 20px; margin-bottom: 10px; border-radius: 16px; background-color: rgb(252, 237, 196); }
+.csv-alert { position: absolute; right: -14px; top: -5px; width: 36px; height: 36px; border-radius: 18px; background-color: rgb(173, 70, 31); color: white; font-size: 26px; -unity-font-style: bold; -unity-text-align: middle-center; }
+.csv-speech { flex-grow: 1; flex-basis: 0; margin-left: 36px; }
+.csv-option { padding: 14px; margin-top: 8px; background-color: rgb(237, 244, 235); border-radius: 12px; }
+.csv-option .primary { width: 228px; }
+.csv-copy { flex-grow: 1; flex-basis: 0; margin-left: 22px; }
+.csv-impact { -unity-font-style: bold; font-size: 18px; }

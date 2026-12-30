@@ -6,6 +6,24 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void Development_PausesAndRequiresChoiceBeforeWeekEnd()
+    {
+        var game = ProductCatalog.Create("business", 1972);
+        var session = new PrototypeSession(game);
+        Assert.IsTrue(session.TrySetHours(game.Employees[0], game.Tasks[0], 20, out _));
+        Assert.IsTrue(session.TryPlayClock(10));
+        Assert.AreEqual(ClockStop.Development, session.TickClock(TimeSpan.FromSeconds(8)));
+        Assert.AreEqual(0, session.ClockSpeed);
+        Assert.IsFalse(session.TryPlayClock(1));
+        Assert.IsFalse(session.TryAdvanceWeek());
+        Assert.IsTrue(session.TryResolveCsv(game.CsvEvent, CsvChoice.Detect));
+        Assert.AreEqual(0, session.ClockSpeed);
+        Assert.AreEqual(ClockStop.WeekEnd, session.SkipClock());
+        Assert.IsTrue(session.TryAdvanceWeek());
+        StringAssert.Contains("持ち越し", new WeeklyRecap(game.LastWeekResult, CustomerState.Empty).Event);
+    }
+
+    [Test]
     public void ReleaseBooking_NextMonday_WaitsForReportAndPublishesOnlyOnce()
     {
         var session = new PrototypeSession(ProductCatalog.Create("household", 1972));

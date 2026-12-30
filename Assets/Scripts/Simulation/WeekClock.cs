@@ -1,6 +1,7 @@
 using System;
+using System.Linq;
 
-public enum ClockStop { None, Deadline, WeekEnd, Release }
+public enum ClockStop { None, Deadline, WeekEnd, Release, Development }
 
 /// <summary>月曜9時から金曜18時まで。時間枠だけを表し、割当・作業進捗には触れない。</summary>
 public readonly struct WeekClock
@@ -82,8 +83,10 @@ public partial class GameSimulation
     private bool _deferredDeadline;
     public bool DeadlinePending => _deferredDeadline && (ChangeDueThisWeek || ContractDueThisWeek);
 
-    /// <summary>同時刻では公開予約、未解決の期限、週末の順に確認する。</summary>
-    public ClockStop NextStop
+    /// <summary>同時刻では開発中の報告、公開予約、未解決の期限、週末の順に確認する。</summary>
+    public ClockStop NextStop => NextDecision(out _, out _);
+
+    private ClockStop ScheduledStop
     {
         get
         {
@@ -95,25 +98,47 @@ public partial class GameSimulation
         }
     }
 
+    private ClockStop NextDecision(out long limit, out Employee reporter)
+    {
+        var stop = ScheduledStop;
+        limit = stop == ClockStop.Release ? Booking.Time.Position :
+            stop == ClockStop.Deadline ? WeekClock.Friday : WeekClock.End;
+        long discovery = CsvStop(limit, out reporter);
+        if (discovery > limit) return stop;
+        limit = discovery;
+        return ClockStop.Development;
+    }
+
     /// <summary>実時間と倍率（1・3・10）から次の判断まで進む。超過分を持ち越さず、週は確定しない。</summary>
     public ClockStop AdvanceClock(TimeSpan elapsed, int speed) => MoveClock(WeekClock.ToUnits(elapsed, speed));
 
     /// <summary>倍速と同じ規則で次の判断または週末まで進む。</summary>
     public ClockStop SkipToNextStop() => MoveClock(WeekClock.End);
 
+    private int RemainingOvertime
+    {
+        get
+        {
+            int hours = 0;
+            foreach (var employee in _employees)
+                hours = Math.Max(hours, employee.OvertimeHours - employee.Schedule.SpentExtra);
+            return hours;
+        }
+    }
+
+    public bool IsAfterWork => Clock.IsOvertime && (Clock.Hour == 20 || RemainingOvertime == 0);
+
     private ClockStop MoveClock(long units)
     {
-        int overtime = 0;
-        foreach (var employee in _employees)
-            overtime = Math.Max(overtime, employee.OvertimeHours - employee.Schedule.SpentExtra);
-        var stop = NextStop;
-        long limit = stop == ClockStop.Release ? Booking.Time.Position :
-            stop == ClockStop.Deadline ? WeekClock.Friday : WeekClock.End;
-        var next = Clock.Advance(units, Clock.ExtraSlots + overtime, limit);
+        var stop = NextDecision(out long limit, out var reporter);
+        var next = Clock.Advance(units, Clock.ExtraSlots + RemainingOvertime, limit);
         ConsumeUntil(next);
         Clock = next;
         if (Clock.Position != limit) return ClockStop.None;
-        _deferredDeadline = stop == ClockStop.Release && limit == WeekClock.Friday;
+        if (reporter != null)
+            CsvEvent = new CsvDiscovery(CurrentWeek, Clock, reporter.Id, _csvApi.Id,
+                _improvements.Count(order => order.Week == CurrentWeek));
+        _deferredDeadline = (stop == ClockStop.Development || stop == ClockStop.Release) && limit == WeekClock.Friday;
         return stop;
     }
 

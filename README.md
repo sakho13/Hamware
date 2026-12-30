@@ -30,7 +30,7 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 | [営業・提携契約](Assets/Docs/Domains/Sales.md) | [#28](https://github.com/sakho13/Hamware/issues/28) |
 | [見積もり・仕様変更・納期](Assets/Docs/Domains/ChangeRequest.md) | [#27](https://github.com/sakho13/Hamware/issues/27) |
 
-保存形式v15はv1〜v14も読み込める。v14以前の公開時刻は不明のまま残す。v13は保存時の予定から使った時間を復元する。再開時は保存した時刻で停止し、v12以前は月曜9時から始める。v11から下書きを引き継ぎ、v10以前では空から始める。v11以前に公開した機能の版は不明のまま残す。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[保存仕様](Assets/Docs/Domains/GameSave.md)を参照。
+保存形式v16はv1〜v15も読み込める。旧版でCSV取込APIにすでに8人時以上使っていた場合は、過去の判断を追加せずに続けられる。v14以前の公開時刻は不明のまま残す。v13は保存時の予定から使った時間を復元する。再開時は保存した時刻で停止し、v12以前は月曜9時から始める。v11から下書きを引き継ぎ、v10以前では空から始める。v11以前に公開した機能の版は不明のまま残す。現在週の上限は10,000、データ本体の上限は32 MiB。ロード時に同じ規則で全履歴を再構成するため、将来の係数・シナリオ変更時は保存版の互換性を確認する。詳細は[画面操作](Assets/Docs/PrototypeUI.md)と[保存仕様](Assets/Docs/Domains/GameSave.md)を参照。
 
 ## 3Dオフィスと週の成果
 
@@ -39,6 +39,8 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 [週内時計 #59](https://github.com/sakho13/Hamware/issues/59)　通常の週は1倍で約2分半。時計を止めてもカメラやハムちゃんのしぐさは動く。
 
 [週内の進捗 #60](https://github.com/sakho13/Hamware/issues/60)　「今週のおしごと」から「おしごと順」を開くと、なかまごとの実行順と使った時間が分かる。実働1時間ごとに進み、停止してこれからの分だけを振り替えられる。月曜に8h働いたら火曜朝に動かせるのは通常32h。成長・疲労・完了効果は週末に一度だけ反映する。
+
+[開発中の報告 #64](https://github.com/sakho13/Hamware/issues/64)　業務サービスでCSV取込APIに累計8人時使うと、ハムちゃんが文字コードの混在を報告する。「次の判断へ」でも同じ時刻に止まる。UTF-8限定、ライブラリ導入、自動判別の自作から選ぶ。追加作業の担当と時間は自分で決める。[選択ごとの影響](Assets/Docs/Domains/ProductCatalog.md)は週報でも確認できる。
 
 [週のふりかえり #54](https://github.com/sakho13/Hamware/issues/54)　今週の成果・できごと・来週の注意をまとめて確認する。注意を選ぶと翌週の復旧作業、追加要望、契約、なかまの休暇設定に移る。「詳細を見る」で全員の内訳や実績を確認できる。「先週のふりかえり」は閲覧専用。詳しくは[画面操作](Assets/Docs/PrototypeUI.md)を参照。
 

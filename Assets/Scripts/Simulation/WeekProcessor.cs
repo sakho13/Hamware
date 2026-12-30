@@ -68,9 +68,11 @@ internal sealed class WeekProcessor
             var progress = task.PrepareProgress(calculated);
             changes.Add(progress);
             bool applyEffects = progress.Result.CompletedThisWeek && task.AppliesProductEffects;
+            var support = task as CsvSupportTask;
+            decimal debt = support?.DebtChange ?? task.RequiredProgressHours * productProfile.TechnicalDebtChangePerProgressHour;
+            decimal quality = support?.QualityChange ?? task.RequiredProgressHours * productProfile.QualityChangePerProgressHour;
             taskResults.Add(new TaskWeekResult(task, contributions, calculated, progress.Result,
-                applyEffects ? task.RequiredProgressHours * productProfile.TechnicalDebtChangePerProgressHour : 0m,
-                applyEffects ? task.RequiredProgressHours * productProfile.QualityChangePerProgressHour : 0m));
+                applyEffects ? debt : 0m, applyEffects ? quality : 0m));
         }
 
         var ai = new AiWeek(plan ?? AiPlan.Off, credits, pending, taskResults);

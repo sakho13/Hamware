@@ -86,6 +86,7 @@ public class RecruitmentTests
         Assert.AreEqual(80, g.TotalWeeklyHours);
         Assert.AreEqual(39, g.AvailableHours);
         Assert.AreEqual(2, g.Employees.Count);
+        CsvTestPlay.ChooseUtf8(g);
         var report = g.AdvanceWeek();
         Assert.AreEqual(2, report.Employees.Count);
         Assert.AreEqual(41, report.WorkedHours);

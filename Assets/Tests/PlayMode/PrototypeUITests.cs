@@ -2079,6 +2079,79 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Csv_SavePending_ReloadAssignAndReport()
+    {
+        Click("restart");
+        Click("switch-business");
+        Allocate(Game.Employees[0], Game.Tasks[0], 20);
+        Allocate(Game.Employees[1], Game.Tasks[1], 40);
+        Click("advance");
+        Assert.IsTrue(Game.CsvPending);
+        Assert.IsNotNull(_ui.Root.Q("csv-discovery"));
+        yield return Capture("csv-stop.png", 1280, 720);
+        Click("csv-save");
+        Click("csv-save");
+        Click("close-modal");
+        Click("csv-utf8");
+        Assert.AreEqual(1, Game.Features[0].Benefit);
+        Click("load");
+        Click("confirm-load");
+        Assert.IsTrue(Game.CsvPending);
+        Assert.AreEqual(0, _ui.Session.ClockSpeed);
+        Assert.IsNotNull(_ui.Root.Q<Button>("csv-detect"));
+        Click("csv-library");
+        var task = Game.Tasks.Single(t => t.Id == Game.CsvEvent.ExtraTaskId);
+        Assert.IsNotNull(_ui.Root.Q("row-" + task.Id));
+        Assert.AreEqual(60, Game.AllocatedHours);
+        Assert.AreEqual("終業", _ui.Root.Q<Label>("clock-period").text);
+        yield return Capture("csv-work.png", 1280, 720);
+        Allocate(Game.Employees[0], task, 12);
+        Click("board-open");
+        Assert.IsNotNull(_ui.Root.Q("ticket-" + task.Id));
+        yield return Capture("csv-board.png", 1280, 720);
+        Click("board-close");
+        Click("advance");
+        Click("confirm-week");
+        Assert.AreEqual(CsvChoice.Library, Game.LastWeekResult.CsvEvent.Choice);
+        Assert.AreEqual(2, Game.LastWeekResult.Tasks.Single(t => t.TaskId == task.Id).TechnicalDebtChange);
+        Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text?.Contains("導入が完了") == true));
+        yield return Capture("csv-report.png", 1280, 720);
+        Click("report-details");
+        Assert.IsTrue(_ui.Root.Query<Label>().ToList().Any(l => l.text?.Contains("文字コードの混在") == true));
+        Click("continue");
+        Click("load-auto");
+        Click("confirm-load");
+        Click("continue");
+        Assert.IsFalse(Game.CsvPending);
+        Assert.AreEqual(1, Game.Tasks.Count(t => t is CsvSupportTask));
+    }
+
+    [UnityTest]
+    public IEnumerator Csv_SameTimeAsBooking_HoldsChangedScope()
+    {
+        Click("restart");
+        Click("switch-business");
+        Allocate(Game.Employees[0], Game.Tasks[0], 8);
+        Click("board-open");
+        Click("board-draft");
+        Click("draft-toggle-csv");
+        Click("draft-calendar");
+        Click("calendar-day-0");
+        Click("calendar-hour-18");
+        Click("calendar-save");
+        Click("advance");
+        Assert.IsNull(_ui.Root.Q("booking-due"));
+        Assert.IsTrue(Game.BookingDue);
+        Click("csv-detect");
+        Assert.IsFalse(_ui.Root.Q<Button>("booking-publish").enabledSelf);
+        StringAssert.Contains("公開対象", _ui.Root.Q<Label>("booking-status").text);
+        yield return Capture("csv-held.png", 1280, 720);
+        Click("booking-cancel");
+        Assert.AreEqual(8, Game.AllocatedHours);
+        Assert.IsEmpty(Game.Releases);
+    }
+
+    [UnityTest]
     public IEnumerator Business_OperateThroughWeek26_WithBothSaveSlots()
     {
         Click("restart");
@@ -2111,6 +2184,11 @@ public class PrototypeUITests
                 Assert.AreEqual("business", Game.Definition.Id);
                 Assert.AreEqual(80, Game.AllocatedHours);
                 Assert.AreEqual(3, Game.CurrentWeek);
+            }
+            if (week == 1)
+            {
+                Click("advance");
+                Click("csv-utf8");
             }
             AdvanceAndContinue();
             if (week == 12)

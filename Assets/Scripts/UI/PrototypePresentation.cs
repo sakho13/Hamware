@@ -92,8 +92,20 @@ public static class PrototypePresentation
         return string.Join(" ＋ ", parts) + (capped > 0m ? $"（上限超過 {capped:0.##} XP）" : "");
     }
 
+    public static string CsvResult(CsvChoice choice)
+    {
+        switch (choice)
+        {
+            case CsvChoice.Utf8Only: return "CSVはUTF-8限定　追加なし・公開便益 2 → 1";
+            case CsvChoice.Library: return "CSVライブラリ導入　追加8h相当・完了時に技術的負債＋2・公開便益2";
+            case CsvChoice.Detect: return "CSV自動判別を自作　追加16h相当・完了時に品質＋2・公開便益2";
+            default: return "";
+        }
+    }
+
     public static string Kind(DevelopmentTask task)
     {
+        if (task is CsvSupportTask) return "CSV追加作業";
         switch (task.Purpose)
         {
             case TaskPurpose.Process: return "工程作業";
@@ -108,6 +120,7 @@ public static class PrototypePresentation
 
     public static string Effect(DevelopmentTask task, CustomerState customers)
     {
+        if (task is CsvSupportTask csv) return CsvResult(csv.Choice);
         switch (task.Purpose)
         {
             case TaskPurpose.Process:
