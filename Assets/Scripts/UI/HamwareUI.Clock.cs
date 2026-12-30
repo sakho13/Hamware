@@ -67,6 +67,7 @@ public sealed partial class HamwareUI
     {
         var clock = Game.Clock;
         _studio.ClockSpeed = Session.ClockSpeed;
+        _studio.ShowTime(clock);
         int hour = clock.Day * 24 + clock.Hour;
         if (_lastWorkHour != hour)
         {
