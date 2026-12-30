@@ -46,6 +46,7 @@ public partial class GameSimulation
     private void ConsumeUntil(WeekClock next)
     {
         int slots = next.ExtraSlots - Clock.ExtraSlots;
+        if (!next.IsLunch || next.RegularSlots != Clock.RegularSlots) MorningSales = 0;
         if (next.RegularSlots == Clock.RegularSlots && slots == 0) return;
         foreach (var employee in _employees)
         {
@@ -56,11 +57,15 @@ public partial class GameSimulation
             // AllWork と同じ登録順で未消費分を処理。経過済みの空きには後から割り当てない。
             if (available > 0 && employee.PendingHours > 0)
             {
+                int beforeLunch = next.IsLunch ? AvailableSlots(employee, WeekClock.At(next.Day, 11)) : -1;
                 foreach (var task in AllWork)
                 {
                     int used = SpentOn(employee, task);
                     int hours = Math.Min(available, GetAllocatedHours(employee, task) - used);
                     if (hours == 0) continue;
+                    if (beforeLunch >= 0 && beforeLunch < hours && task.Purpose == TaskPurpose.Sales)
+                        MorningSales |= (byte)(1 << _employees.IndexOf(employee));
+                    beforeLunch -= hours;
                     _spent[(employee, task)] = used + hours;
                     spent += hours;
                     available -= hours;

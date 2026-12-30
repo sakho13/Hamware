@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>計画画面の撮影専用セット。状態の読み取りと演出のみを扱う。</summary>
-internal sealed class StudioOffice : MonoBehaviour
+internal sealed partial class StudioOffice : MonoBehaviour
 {
     private const int Ink = 0x432f30, Cream = 0xffefcf, Wood = 0xd18a50;
     private readonly List<Mesh> meshes = new();
@@ -13,6 +13,7 @@ internal sealed class StudioOffice : MonoBehaviour
     private Material clay;
     private Camera lens;
     private GameSimulation boundGame;
+    private int _day, _hour;
     public StudioCamera Viewpoint { get; private set; }
     public void Home() => Viewpoint.Home(visible);
     public void Focus(int index) => Viewpoint.Focus(seats[index].Root);
@@ -20,13 +21,18 @@ internal sealed class StudioOffice : MonoBehaviour
     private readonly List<Transform> icons = new();
     public RenderTexture Image { get; private set; }
     public StudioMotion Motion { get; set; }
+    public int ClockSpeed { get; set; }
     private bool Still => Motion == StudioMotion.Off;
 
     private sealed class Seat
     {
         public Transform Head, Eyes, Paws, Lamp, Alert, Rest, Monitor;
         public bool Working, Tired, Walking, Returning, Snap;
-        public bool CanChat => !Working && !Tired && !Walking && Distance <= 0;
+        public Transform Seed, Cheeks, Dream;
+        public Vector3[] Route;
+        public float Travel, PathLength, StartWait, Lead;
+        public bool Absent, Lunch, Snack, Leaving;
+        public bool CanChat => !Absent && !Lunch && !Working && !Tired && !Walking && Distance <= 0;
         public Transform Bay, Root, Body, Marker, BreakItem;
         public readonly Transform[] Feet = new Transform[2];
         public VisualElement DeskHit, PetHit;
@@ -175,6 +181,7 @@ internal sealed class StudioOffice : MonoBehaviour
         alert.Box(0, 1.27f, -2.58f, .12f, .39f, .06f, Cream);
         alert.Oval(0, .95f, -2.58f, .13f, .13f, .07f, Cream);
         warning = Part(alert, "Service down");
+        Entrance(room);
         Part(room, "Studio");
     }
 
@@ -425,6 +432,12 @@ internal sealed class StudioOffice : MonoBehaviour
         var rest = new StudioMesh();
         for (int i = 0; i < 3; i++) rest.Oval(.87f * side + .13f * side * i, 2.98f + i * .25f, -.05f, .11f + i * .044f, .11f + i * .044f, .12f, 0xe2ffff);
         seat.Rest = Part(rest, "Sleeping", seat.Body);
+        LunchProps(seat);
+        seat.StartWait = 2.2f + index * 1.65f;
+        seat.Route = Route(seat, index);
+        for (int k = 1; k < seat.Route.Length; k++)
+            seat.PathLength += Vector3.Distance(seat.Route[k - 1], seat.Route[k]);
+        seat.Lead = index == 0 ? 1.6f : index == 1 ? 0 : index * 1.6f;
         return seat;
     }
 
@@ -433,7 +446,14 @@ internal sealed class StudioOffice : MonoBehaviour
         warning.gameObject.SetActive(game.Incidents.Active);
         for (int i = 0; i < icons.Count; i++) icons[i].gameObject.SetActive(i < game.Releases.Count);
         Resize(game.Employees.Count);
-        if (boundGame != game)
+        int day = game.CurrentWeek * 5 + game.Clock.Day;
+        bool reset = boundGame != game;
+        bool morning = (reset || day != _day) && game.Clock.Hour == 9;
+        bool overnight = !reset && morning && day == _day + 1 && _hour >= 17;
+        bool hourChanged = day != _day || game.Clock.Hour != _hour;
+        _day = day;
+        _hour = game.Clock.Hour;
+        if (reset)
         {
             boundGame = game;
             Home();
@@ -445,20 +465,17 @@ internal sealed class StudioOffice : MonoBehaviour
             var employee = game.Employees[i];
             int candidate = game.Candidates.ToList().FindIndex(c => c.EmployeeId == employee.Id);
             int variant = candidate < 0 ? i : candidate + 2;
-            if (seat.Variant != variant)
+            bool joining = seat.Variant != variant;
+            if (joining)
             {
                 if (seat.Variant >= 0) seat.Coats[seat.Variant].gameObject.SetActive(false);
                 seat.Coats[variant].gameObject.SetActive(true);
                 seat.Variant = variant;
-                seat.Root.localPosition = seat.Home;
-                seat.Wait = 2.2f + i * 1.65f;
-                seat.Snap = true;
-                seat.Distance = seat.Stride = 0;
-                seat.Returning = seat.Walking = false;
             }
             seat.Working = activities[i].Working;
-            seat.Tired = activities[i].Tired;
-            seat.Rest.gameObject.SetActive(seat.Tired);
+            BindDay(seat, activities[i], reset || joining, morning, overnight, hourChanged);
+            seat.Tired = activities[i].Tired && !seat.Lunch && !seat.Absent;
+            seat.Rest.gameObject.SetActive(seat.Tired || (seat.Lunch && !seat.Snack));
             seat.Marker.gameObject.SetActive(i == selected);
             seat.Lamp.gameObject.SetActive(i == selected);
             seat.Alert.gameObject.SetActive(activities[i].Repairing);
@@ -477,7 +494,9 @@ internal sealed class StudioOffice : MonoBehaviour
         {
             var seat = seats[i];
             Place(scale, seat.DeskHit, seat.Bay.localPosition + seat.Home + new Vector3(0, 1.02f, -1.65f), 2.16f);
-            Place(scale, seat.PetHit, seat.Bay.localPosition + seat.Root.localPosition + Vector3.up * 1.14f, 1.65f);
+            if (seat.Root.gameObject.activeSelf)
+                Place(scale, seat.PetHit, seat.Bay.localPosition + seat.Root.localPosition + Vector3.up * 1.14f, 1.65f);
+            else seat.PetHit.style.display = DisplayStyle.None;
         }
     }
 
@@ -509,6 +528,7 @@ internal sealed class StudioOffice : MonoBehaviour
     {
         seats[i].DeskHit = desk;
         seats[i].PetHit = pet;
+        if (!seats[i].Root.gameObject.activeSelf) pet.style.display = DisplayStyle.None;
     }
 
     // 各席の奥の通路を通って休憩し、同じ経路で戻る。ゲーム内の週や乱数からは独立。
@@ -551,43 +571,34 @@ internal sealed class StudioOffice : MonoBehaviour
 
     private void Pose(float dt)
     {
-        for (int i = 0; i < visible; i++)
-        {
-            var s = seats[i];
-            if (Motion != StudioMotion.Full)
-            {
-                s.Root.localPosition = s.Home;
-                s.Walking = s.Returning = false;
-                s.Distance = s.Stride = 0;
-                s.Wait = 2.2f + i * 1.65f;
-            }
-            else if (dt > 0) Walk(s, dt);
-        }
+        for (int i = 0; i < visible; i++) Move(seats[i], dt);
 
         // 全員の移動後に判定し、離席した相手を片方だけが見続けないようにする。
         for (int i = 0; i < visible; i++)
         {
             var s = seats[i];
+            if (!s.Root.gameObject.activeSelf) continue;
             int neighbor = i % 2 == 0 ? i + 1 : i - 1;
             bool chat = s.CanChat && neighbor < visible && seats[neighbor].CanChat;
             float t = Still ? 0 : Time.time + i * 1.57f;
             float step = s.Walking ? Mathf.Sin(s.Stride) : 0;
-            bool typing = s.Working && !s.Tired && s.Distance <= 0;
+            bool typing = s.Working && !s.Walking && !s.Tired && s.Distance <= 0;
             bool onBreak = !s.Working && !s.Tired && s.Returning && s.Wait > 0;
             if (s.BreakItem.gameObject.activeSelf != onBreak) s.BreakItem.gameObject.SetActive(onBreak);
             // 顔の正面はローカル -Z。雑談中は相手へ体ごと向き、作業中は手をキーボードに置く。
             var rotation = chat ? Quaternion.LookRotation(-s.Root.InverseTransformPoint(seats[neighbor].Root.position))
-                : Quaternion.Euler(0, s.Walking || onBreak ? s.Facing : 0, 0);
+                : Quaternion.Euler(0, s.Walking || onBreak ? s.Facing : s.Snack ? (i % 2 == 0 ? -38 : 38) : 0, 0);
             bool snap = Still || s.Snap;
             s.Snap = false;
             s.Body.localRotation = snap ? rotation : Quaternion.RotateTowards(s.Body.localRotation, rotation, 420 * dt);
             s.Body.localPosition = Vector3.up * (.075f * Mathf.Abs(step));
             s.Feet[0].localPosition = new Vector3(-.46f, .17f + .22f * Mathf.Max(0, step), -.23f - step * .26f);
             s.Feet[1].localPosition = new Vector3(.46f, .17f + .22f * Mathf.Max(0, -step), -.23f + step * .26f);
-            bool asleep = s.Tired && !s.Walking;
+            bool asleep = (s.Tired || (s.Lunch && !s.Snack)) && !s.Walking;
             s.Head.localPosition = new Vector3(0, (asleep ? 1.98f : 2.35f) + .04f * Mathf.Sin(3 * t), asleep ? -.56f : -.05f);
             Quaternion gaze;
-            if (asleep) gaze = Quaternion.Euler(-16, 0, 12);
+            if (asleep) gaze = s.Lunch ? Quaternion.Euler(-29, 14, 16) : Quaternion.Euler(-16, 0, 12);
+            else if (s.Snack && !s.Walking) gaze = Quaternion.Euler(-12 + 2 * Mathf.Sin(t * 13), 0, 0);
             else if (onBreak) gaze = Quaternion.Euler(-32, 0, 0);
             else if (s.Walking || chat) gaze = Quaternion.identity;
             else
@@ -598,10 +609,11 @@ internal sealed class StudioOffice : MonoBehaviour
             }
             if (!asleep) gaze *= Quaternion.Euler(0, 0, 4 * step + 2 * Mathf.Sin(t * 2));
             s.Head.localRotation = snap ? gaze : Quaternion.RotateTowards(s.Head.localRotation, gaze, 320 * dt);
-            s.Eyes.localScale = new Vector3(1, s.Tired || (!Still && t % 3.9f < .11f) ? .17f : 1, 1);
+            s.Eyes.localScale = new Vector3(1, asleep || (!Still && t % 3.9f < .11f) ? .15f : 1, asleep ? .36f : 1);
             s.Paws.localPosition = new Vector3(0, typing || asleep ? 2.05f : 1.02f, typing || asleep ? -1.69f : onBreak ? -1.12f : -.82f);
             s.Paws.localRotation = Quaternion.Euler(0, 0, typing ? Mathf.Sin(t * 16) * 10 : step * 12);
-            s.Marker.localPosition = Vector3.up * (2.37f + .06f * Mathf.Sin(t * 3));
+            LunchPose(s, t);
+            s.Marker.localPosition = Vector3.up * ((s.Lunch ? 2.56f : 2.37f) + .06f * Mathf.Sin(t * 3));
         }
     }
 

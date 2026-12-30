@@ -417,6 +417,11 @@ public class PrototypeUITests
         Click("load");
         Click("confirm-load");
         yield return AssertOffice(5);
+        PassMinutes(180);
+        Assert.AreEqual("昼休み・もぐもぐ", StaffText(4));
+        yield return Capture("day-five.png", 1280, 720);
+        Click("load");
+        Click("confirm-load");
         Click("hamster-4");
         StringAssert.Contains(Game.Employees[4].Name, _ui.Root.Q<Label>("allocation-title").text);
         StringAssert.Contains("満員", _ui.Root.Q<Button>("recruit").text);
@@ -599,6 +604,196 @@ public class PrototypeUITests
             bay.name + " の視線が " + target.name + " に向く");
     }
 
+    private void PassMinutes(int minutes)
+    {
+        Click("clock-10");
+        var ticks = (minutes * System.TimeSpan.TicksPerSecond + 179) / 180;
+        Assert.AreEqual(10, _ui.Session.ClockSpeed);
+        Assert.AreEqual(ClockStop.None, _ui.Session.TickClock(System.TimeSpan.FromTicks(ticks)));
+        Click("clock-0");
+    }
+
+    private static Transform Pet(int index) =>
+        GameObject.Find("Hamware Studio").transform.Find($"Bay {index}/Hamster");
+
+    private string StaffText(int index, string css = "staff-state") =>
+        _ui.Root.Q("employee-" + Game.Employees[index].Id).Q<Label>(className: css).text;
+
+    private static IEnumerator AtSeat(int index)
+    {
+        var pet = Pet(index);
+        var desk = pet.parent.Find("Workstation");
+        float until = Time.realtimeSinceStartup + 5;
+        while (Time.realtimeSinceStartup < until &&
+            (!pet.gameObject.activeSelf || Mathf.Abs(pet.position.x - desk.position.x) > .01f ||
+            Mathf.Abs(pet.position.z - desk.position.z - .30f) > .01f)) yield return null;
+        Assert.IsTrue(pet.gameObject.activeSelf);
+        Assert.AreEqual(desk.position.x, pet.position.x, .01f);
+        Assert.AreEqual(desk.position.z + .30f, pet.position.z, .01f);
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator Studio_LunchWhilePaused_ShowsSeedAndNapAndResumes(
+        [ValueSource(nameof(MotionButtons))] string mode)
+    {
+        Click("menu");
+        Click(mode);
+        var random = Game.RandomState;
+        for (int i = 0; i < 2; i++) Allocate(Game.Employees[i], Game.Tasks[i], 8);
+        Click("close-planner");
+        PassMinutes(180);
+        Assert.IsTrue(Game.Clock.IsLunch);
+        Assert.AreEqual(0, _ui.Session.ClockSpeed);
+        Assert.AreEqual("昼休み・もぐもぐ", StaffText(0));
+        Assert.AreEqual("昼休み・お昼寝", StaffText(1));
+        var seed = Pet(0).Find("Stride/Sunflower seed");
+        var cheeks = Pet(0).Find("Stride/Face/Cheek pouches");
+        var nap = Pet(1).Find("Stride/Nap");
+        Assert.IsTrue(seed.gameObject.activeInHierarchy && cheeks.gameObject.activeInHierarchy);
+        Assert.IsTrue(nap.gameObject.activeInHierarchy);
+        Assert.Less(Pet(1).Find("Stride/Face/Eyes").localScale.y, .2f);
+        var scale = cheeks.localScale;
+        var dream = nap.localPosition;
+        float change = 0, breath = 0;
+        for (int frame = 0; frame < 15; frame++)
+        {
+            yield return null;
+            change = Mathf.Max(change, Vector3.Distance(scale, cheeks.localScale));
+            breath = Mathf.Max(breath, Vector3.Distance(dream, nap.localPosition));
+        }
+        Assert.AreEqual(mode != "motion", change > .0001f);
+        Assert.AreEqual(mode != "motion", breath > .0001f);
+        if (mode == "motion-full")
+        {
+            yield return Capture("day-lunch.png", 1280, 720);
+            yield return CaptureDay("lunch", 60);
+            Click("employee-" + Game.Employees[0].Id);
+            Click("close-planner");
+            Click("camera-focus");
+            Click("camera-in");
+            Click("camera-in");
+            yield return Capture("day-seed.png", 1280, 720);
+            yield return CaptureDay("seed", 84);
+            Click("employee-" + Game.Employees[1].Id);
+            Click("close-planner");
+            yield return Capture("day-nap.png", 1280, 720);
+            yield return CaptureDay("nap", 84);
+            Click("camera-home");
+        }
+        Assert.AreEqual(12, Game.Clock.Hour);
+        PassMinutes(60);
+        yield return new WaitForSeconds(.4f);
+        Assert.IsFalse(seed.gameObject.activeSelf || cheeks.gameObject.activeSelf || nap.gameObject.activeSelf);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.AreEqual(3, Game.Employees[i].SpentHours);
+            Assert.AreEqual(5, Game.Employees[i].PendingHours);
+            AssertGaze(Pet(i).parent, Pet(i).parent.Find("Workstation/Console"));
+        }
+        Assert.AreEqual(random, Game.RandomState);
+    }
+
+    [UnityTest]
+    public IEnumerator Studio_SalesAfterCode_ReturnsFromOutingAcrossLunch(
+        [ValueSource(nameof(MotionButtons))] string mode)
+    {
+        Click("menu");
+        Click(mode);
+        if (mode == "motion-full")
+        {
+            Assert.Greater(Pet(0).localPosition.z, .3f);
+            yield return Capture("day-arrival.png", 1280, 720);
+            yield return AtSeat(0);
+        }
+        var id = Game.Deals[0].Id;
+        Allocate(Game.Employees[0], Game.Tasks[0], 1);
+        Click("close-planner");
+        Click("sales");
+        _ui.Root.Q<IntegerField>("sales-hours-" + id).value = 4;
+        Click("pitch-" + id);
+        Click("close-sales");
+        Assert.IsFalse(StaffText(0).Contains("おでかけ"));
+        PassMinutes(60);
+        Assert.AreEqual("おでかけ中", StaffText(0));
+        StringAssert.Contains("15:00", StaffText(0, "staff-hours"));
+        if (mode == "motion-full") yield return CaptureDay("out", 54);
+        float until = Time.realtimeSinceStartup + 4;
+        while (Pet(0).gameObject.activeSelf && Time.realtimeSinceStartup < until) yield return null;
+        Assert.IsFalse(Pet(0).gameObject.activeSelf);
+        Assert.IsTrue(Pet(1).gameObject.activeSelf);
+        Assert.AreEqual(DisplayStyle.None, _ui.Root.Q("hamster-0").style.display.value);
+        if (mode == "motion-full") yield return Capture("day-sales.png", 1280, 720);
+        Click("employee-" + Game.Employees[0].Id);
+        Assert.IsNotNull(_ui.Root.Q("allocation-title"));
+        Click("close-planner");
+        PassMinutes(120);
+        Click("save");
+        PassMinutes(180);
+        Click("load");
+        Click("confirm-load");
+        Assert.IsTrue(Game.Clock.IsLunch);
+        Assert.IsFalse(Pet(0).gameObject.activeSelf);
+        Assert.IsTrue(Pet(1).Find("Stride/Sunflower seed").gameObject.activeInHierarchy);
+        Assert.AreEqual("おでかけ中・昼休み", StaffText(0));
+        Assert.AreEqual(3, Game.Employees[0].SpentHours);
+        if (mode == "motion-full") yield return Capture("day-away-lunch.png", 1280, 720);
+        PassMinutes(180);
+        Assert.AreEqual(15, Game.Clock.Hour);
+        StringAssert.Contains("ただいま", _ui.Root.Q<Label>("status").text);
+        StringAssert.Contains("営業済 4h", StaffText(0, "staff-hours"));
+        if (mode == "motion-full") yield return CaptureDay("back", 54);
+        yield return AtSeat(0);
+        Assert.AreEqual(DisplayStyle.Flex, _ui.Root.Q("hamster-0").style.display.value);
+        if (mode == "motion-full") yield return Capture("day-return.png", 1280, 720);
+    }
+
+    [UnityTest]
+    public IEnumerator Studio_FastClock_ShowsEvenOneHourOutside()
+    {
+        Allocate(Game.Employees[0], Game.Tasks[0], 1);
+        Click("close-planner");
+        Click("sales");
+        var id = Game.Deals[0].Id;
+        _ui.Root.Q<IntegerField>("sales-hours-" + id).value = 1;
+        Click("pitch-" + id);
+        Click("close-sales");
+        Click("clock-10");
+        _ui.Session.TickClock(System.TimeSpan.FromSeconds(.34));
+        Click("clock-10");
+        Assert.AreEqual(10, Game.Clock.Hour);
+        Assert.IsFalse(Pet(0).gameObject.activeSelf);
+        _ui.Session.TickClock(System.TimeSpan.FromSeconds(.34));
+        Click("clock-10");
+        Assert.AreEqual(11, Game.Clock.Hour);
+        Assert.IsTrue(Pet(0).gameObject.activeSelf);
+        Click("clock-0");
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator Studio_LeaveAndOvertime_OnlyTheWorkerStays()
+    {
+        Click("menu");
+        Click("motion");
+        Assert.IsTrue(_ui.Session.TrySetSchedule(Game.Employees[0], 2, 0, out _));
+        Assert.IsTrue(_ui.Session.TrySetSchedule(Game.Employees[1], 0, 40, out _));
+        Allocate(Game.Employees[0], Game.Tasks[0], 42);
+        Click("close-planner");
+        Assert.IsFalse(Pet(1).gameObject.activeSelf);
+        StringAssert.Contains("休暇中", StaffText(1));
+        PassMinutes(540);
+        StringAssert.Contains("残業中", StaffText(0));
+        Assert.IsTrue(Pet(0).gameObject.activeSelf);
+        yield return Capture("day-overtime.png", 1280, 720);
+        Click("advance");
+        Click("close-modal");
+        Assert.IsFalse(Pet(0).gameObject.activeSelf);
+        StringAssert.Contains("退社済み", StaffText(0));
+        Assert.AreEqual(42, Game.Employees[0].SpentHours);
+        Assert.AreEqual(0, Game.Employees[1].SpentHours);
+    }
+
     [UnityTest]
     public IEnumerator Studio_ChatAndMonitorGazeRemainIndependentOfCamera(
         [ValueSource(nameof(MotionButtons))] string mode)
@@ -606,6 +801,9 @@ public class PrototypeUITests
         Click("menu");
         Click(mode);
         yield return null;
+        yield return AtSeat(0);
+        yield return AtSeat(1);
+        if (mode == "motion-full") yield return new WaitForSeconds(.4f);
         var office = GameObject.Find("Hamware Studio").transform;
         var left = office.Find("Bay 0");
         var right = office.Find("Bay 1");
@@ -791,6 +989,8 @@ public class PrototypeUITests
         var seed = Game.RandomState;
         yield return null;
         yield return null;
+        yield return AtSeat(0);
+        yield return null;
         var hit = _ui.Root.Q("hamster-0");
         var start = hit.worldBound.center;
         Assert.Greater(hit.worldBound.width, 20);
@@ -838,16 +1038,32 @@ public class PrototypeUITests
         Click("apply-" + Game.Tasks[0].Id);
         Click("menu");
         Click("motion-full");
+        yield return CaptureOfficeFrames(directory, "walk", 240, i =>
+        {
+            if (i == 110) Allocate(Game.Employees[0], Game.Tasks[0], 31);
+            if (i == 166) Allocate(Game.Employees[1], Game.Tasks[1], 30);
+        });
+    }
+
+    private IEnumerator CaptureDay(string name, int count)
+    {
+        var directory = System.Environment.GetEnvironmentVariable("HAMWARE_DAY_FRAMES");
+        if (string.IsNullOrEmpty(directory)) yield break;
+        Directory.CreateDirectory(directory);
+        yield return CaptureOfficeFrames(directory, name, count);
+    }
+
+    private IEnumerator CaptureOfficeFrames(string directory, string name, int count, System.Action<int> beforeFrame = null)
+    {
         var target = (RenderTexture)_ui.Root.Q<Image>("studio-view").image;
         var previous = Time.captureDeltaTime;
         var frame = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
         try
         {
             Time.captureFramerate = 24;
-            for (int i = 0; i < 240; i++)
+            for (int i = 0; i < count; i++)
             {
-                if (i == 110) Allocate(Game.Employees[0], Game.Tasks[0], 31);
-                if (i == 166) Allocate(Game.Employees[1], Game.Tasks[1], 30);
+                beforeFrame?.Invoke(i);
                 yield return null;
                 var active = RenderTexture.active;
                 try
@@ -856,7 +1072,7 @@ public class PrototypeUITests
                     frame.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0);
                 }
                 finally { RenderTexture.active = active; }
-                File.WriteAllBytes(Path.Combine(directory, $"walk-{i:D3}.png"), frame.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(directory, $"{name}-{i:D3}.png"), frame.EncodeToPNG());
             }
         }
         finally
