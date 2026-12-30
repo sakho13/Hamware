@@ -252,6 +252,7 @@ public sealed partial class HamwareUI
 
     private VisualElement DrawTeam(StudioActivity[] activities)
     {
+        _roster = activities;
         var team = Box("team-dock");
         var line = Box("team-heading");
         var selected = activities[_selected];
@@ -280,13 +281,19 @@ public sealed partial class HamwareUI
             var jobs = activity.Jobs;
             btn.Add(Text(e.Name + "   空き " + e.AvailableHours + "h", "staff-name"));
             var plan = e.Schedule;
-            var status = plan.LeaveHours == plan.RegularHours ? "休暇中" : activity.Label;
-            btn.Add(Text($"{status}  つかれ {N(e.Fatigue)}", "staff-state"));
+            var status = activity.Away || activity.Lunch ? activity.Label : $"{activity.Label}  つかれ {N(e.Fatigue)}";
+            var state = Text(status, "staff-state");
+            if (activity.Away) state.AddToClassList("out-of-office");
+            else if (activity.Lunch) state.AddToClassList("lunch-time");
+            btn.Add(state);
             string timing = plan.LeaveHours > 0 ? $"通常{e.RegularWorkedHours}h　休暇{plan.LeaveHours}h"
                 : plan.OvertimeLimit > 0 ? $"通常{e.RegularWorkedHours}h　残業{e.OvertimeHours}/{plan.OvertimeLimit}h"
                 : $"通常 {e.RegularWorkedHours}/{plan.RegularHours}h";
             if (Game.Clock.RegularMinutes >= 60)
                 timing = $"済 {e.SpentHours}h　予定 {e.PendingHours}h";
+            if (activity.Away) timing = activity.ReturnTime;
+            else if (activity.SalesHours > 0 && !activity.Absent)
+                timing = $"営業済 {activity.SalesHours}h　予定 {e.PendingHours}h";
             var time = Text(timing, "staff-hours");
             if (!plan.IsStandard) time.AddToClassList(plan.LeaveHours > 0 ? "on-leave" : "on-extra");
             btn.Add(time);
@@ -297,10 +304,20 @@ public sealed partial class HamwareUI
             track.Add(fill);
             btn.Add(track);
             btn.tooltip = plan.Capacity == 0 ? "今週は休暇だよ" : jobs.Count > 0 ? string.Join("\n", jobs.Select(a => $"{PrototypePresentation.WorkName(a.TaskName)}  {a.Hours}h")) : "あいた時間はおやすみだよ";
+            if (activity.SalesHours > 0)
+                btn.tooltip += "\n" + SalesSummary(e);
             row.Add(btn);
         }
         team.Add(row);
         return team;
+    }
+
+    private string SalesSummary(Employee employee)
+    {
+        var lines = Game.Deals.Where(d => Game.SpentOn(employee, TaskPurpose.Sales, d.Id) > 0)
+            .Select(d => $"{d.Client}　本人 {Game.SpentOn(employee, TaskPurpose.Sales, d.Id)}h　" +
+                $"チーム {N(d.Progress + Game.SalesProgressThisWeek(d.Id))}/{d.SalesHours}h相当");
+        return string.Join("　／　", lines);
     }
 
     private void FocusTask(Guid id)

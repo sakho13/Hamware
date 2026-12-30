@@ -3,10 +3,20 @@ using UnityEngine.UIElements;
 
 public sealed partial class HamwareUI
 {
+    private StudioActivity[] _roster;
+
     // カメラと時計の操作を維持し、時間枠の境界だけで名簿と予定を更新する。
     private void RefreshWork()
     {
         var activities = StudioActivity.From(Game);
+        var returns = Game.Employees.Where((e, i) => _roster[i].Away && !activities[i].Absent && activities[i].SalesHours > 0)
+            .Select(e => $"{e.Name}「ただいま！」 {SalesSummary(e)}").ToList();
+        if (returns.Count > 0)
+        {
+            var status = Root.Q<Label>("status");
+            status.text = string.Join("　", returns);
+            status.tooltip = status.text;
+        }
         _studio.Bind(Game, _selected, activities);
         var team = Root.Q(className: "team-dock");
         var page = team.parent;

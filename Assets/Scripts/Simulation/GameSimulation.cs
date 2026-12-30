@@ -281,6 +281,7 @@ public partial class GameSimulation
         _allocations.Clear();
         _spent.Clear();
         CurrentWeek = nextWeek;
+        MorningSales = 0;
         Clock = default;
         _deferredDeadline = false;
         _history.Add(result);

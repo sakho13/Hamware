@@ -215,6 +215,8 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .staff.repairing .capacity-fill { background-color: #bf5434; }
 .staff.sleepy .capacity-fill { background-color: #9466af; }
 .staff.sleepy .staff-state { font-size: 14px; }
+.staff .staff-state.out-of-office { color: #28658b; -unity-font-style: bold; }
+.staff .staff-state.lunch-time { color: #8c521f; -unity-font-style: bold; }
 .awards { width: 1120px; max-width: 95%; }
 .awards .modal-title { margin-bottom: 10px; color: #205543; }
 .album-progress, .award-row, .award-header, .award-stamp { flex-direction: row; align-items: center; flex-shrink: 0; }

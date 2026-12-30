@@ -4,6 +4,10 @@ using UnityEngine;
 /// <summary>木製の家具と多面体を頂点色付きでまとめる。動く部位ごとに一つのメッシュ。</summary>
 internal sealed class StudioMesh
 {
+    // 不透明メッシュの頂点色Aに、StudioClayが色を切り替える部位を記録する。
+    public enum Surface : byte { Clay, Sky, Trees, Light, Signal }
+    public Surface Finish { get; set; }
+
     private readonly List<Vector3> vertices = new();
     private readonly List<Vector3> normals = new();
     private readonly List<Color32> colors = new();
@@ -68,6 +72,7 @@ internal sealed class StudioMesh
     private void Triangle(Vector3 a, Vector3 b, Vector3 c, Color32 color)
     {
         Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
+        color.a = (byte)Finish;
         vertices.Add(a);
         vertices.Add(b);
         vertices.Add(c);
