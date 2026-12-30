@@ -116,7 +116,8 @@ public partial class GameSimulation
     private PreparedWeek PrepareWork(TechnologyStack stack) =>
         _weekProcessor.Prepare(_allocations, Product, AllWork.ToList(), _employees,
             awardExperience: CurrentWeek >= GrowthStartWeek, stack: stack,
-            plan: CurrentAi, credits: AiCredits, pending: PendingReview);
+            plan: CurrentAi, credits: AiCredits, pending: PendingReview,
+            decisionDebt: _findings.Where(f => f.Week == CurrentWeek).Sum(f => f.DebtChange));
 
     // 未調査の追加要望の実工数を完了上限から逆算できないようにする。
     public AiWeek PreviewAi() => Change != null && !Change.Known && _allocations.Keys.Any(t => t.Id == Change.TaskId)

@@ -108,6 +108,7 @@ public static class PrototypePresentation
         if (task is CsvSupportTask) return "CSV追加作業";
         switch (task.Purpose)
         {
+            case TaskPurpose.Finding: return task.Type == TaskType.Testing ? "再検証" : "追加対応";
             case TaskPurpose.Process: return "工程作業";
             case TaskPurpose.Migration: return "構成移行";
             case TaskPurpose.Monitoring: return "監視導入";
@@ -121,6 +122,7 @@ public static class PrototypePresentation
     public static string Effect(DevelopmentTask task, CustomerState customers)
     {
         if (task is CsvSupportTask csv) return CsvResult(csv.Choice);
+        if (task.Purpose == TaskPurpose.Finding) return "報告から追加された必須のおしごと。終わるまで公開を保留します。";
         switch (task.Purpose)
         {
             case TaskPurpose.Process:

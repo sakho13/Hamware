@@ -10,7 +10,7 @@ public class ChangeRequestTests
     {
         var g = ProductCatalog.Create(id, seed);
         for (int i = 0; i < 2; i++) Assert.IsTrue(g.TryAllocateHours(g.Employees[i], g.Tasks[i], 40));
-        CsvTestPlay.ChooseUtf8(g);
+        TestDecisions.ChooseSmallScope(g);
         g.AdvanceWeek();
         Assert.IsTrue(g.TryRelease(g.Features[0].Id, out _));
         Assert.IsNull(g.Change);

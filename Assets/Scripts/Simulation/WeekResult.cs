@@ -27,6 +27,7 @@ public sealed class WeekResult
     public ProcessState NextProcess { get; }
     public string Feedback { get; }
     public CsvDiscovery CsvEvent { get; }
+    public IReadOnlyList<DevelopmentFinding> Findings { get; }
     public AiWeek Ai { get; }
     public ChangeRequest Change { get; }
 
@@ -34,7 +35,8 @@ public sealed class WeekResult
         IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
         IEnumerable<Release> releases, IncidentState incidents, CustomerState customers,
         TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring, ChangeRequest change,
-        IReadOnlyList<SalesDeal> deals, AiWeek ai, ProcessState process, ProcessState nextProcess, string feedback, CsvDiscovery csvEvent = null)
+        IReadOnlyList<SalesDeal> deals, AiWeek ai, ProcessState process, ProcessState nextProcess, string feedback, CsvDiscovery csvEvent = null,
+        IEnumerable<DevelopmentFinding> findings = null)
     {
         Releases = releases.ToList().AsReadOnly();
         Incidents = incidents;
@@ -50,6 +52,7 @@ public sealed class WeekResult
         NextProcess = nextProcess;
         Feedback = feedback;
         CsvEvent = csvEvent;
+        Findings = (findings ?? System.Array.Empty<DevelopmentFinding>()).ToList().AsReadOnly();
         Week = week;
         Employees = employees.ToList().AsReadOnly();
         Tasks = tasks.ToList().AsReadOnly();

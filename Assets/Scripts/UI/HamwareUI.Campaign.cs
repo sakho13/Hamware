@@ -107,6 +107,7 @@ public sealed partial class HamwareUI
         _view = OfficeView.Overview;
         _celebrate = false;
         _afterBooking = null;
+        _recheckRelease = null;
         _scroll = Vector2.zero;
         _message = message;
         Render();
@@ -146,7 +147,7 @@ public sealed partial class HamwareUI
             _message = Session.TrySave(ManualPath, out var error)
                 ? $"第{Game.CurrentWeek}週の予定を手動保存したよ。"
                 : error;
-            if (Game.CsvPending) ShowCsvDiscovery(_message);
+            if (Game.DecisionPending) ShowDecision(_message);
             else Render();
         }
         if (!File.Exists(ManualPath)) { Save(); return; }
@@ -154,7 +155,7 @@ public sealed partial class HamwareUI
         card.Add(ActionButton("上書きする", "confirm-save", Save, "primary"));
         card.Add(ActionButton("戻る", "close-modal", () =>
         {
-            if (Game.CsvPending) ShowCsvDiscovery();
+            if (Game.DecisionPending) ShowDecision();
             else CloseModal();
         }, "quiet"));
     }

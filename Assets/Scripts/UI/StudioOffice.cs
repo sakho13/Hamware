@@ -25,7 +25,8 @@ internal sealed class StudioOffice : MonoBehaviour
     private sealed class Seat
     {
         public Transform Head, Eyes, Paws, Lamp, Alert, Rest, Monitor;
-        public bool Working, Tired, Walking, Returning;
+        public bool Working, Tired, Walking, Returning, Snap;
+        public bool CanChat => !Working && !Tired && !Walking && Distance <= 0;
         public Transform Bay, Root, Body, Marker, BreakItem;
         public readonly Transform[] Feet = new Transform[2];
         public VisualElement DeskHit, PetHit;
@@ -450,7 +451,8 @@ internal sealed class StudioOffice : MonoBehaviour
                 seat.Coats[variant].gameObject.SetActive(true);
                 seat.Variant = variant;
                 seat.Root.localPosition = seat.Home;
-                seat.Wait = .6f + i * 1.65f;
+                seat.Wait = 2.2f + i * 1.65f;
+                seat.Snap = true;
                 seat.Distance = seat.Stride = 0;
                 seat.Returning = seat.Walking = false;
             }
@@ -557,23 +559,45 @@ internal sealed class StudioOffice : MonoBehaviour
                 s.Root.localPosition = s.Home;
                 s.Walking = s.Returning = false;
                 s.Distance = s.Stride = 0;
-                s.Wait = .6f + i * 1.65f;
+                s.Wait = 2.2f + i * 1.65f;
             }
             else if (dt > 0) Walk(s, dt);
+        }
+
+        // 全員の移動後に判定し、離席した相手を片方だけが見続けないようにする。
+        for (int i = 0; i < visible; i++)
+        {
+            var s = seats[i];
+            int neighbor = i % 2 == 0 ? i + 1 : i - 1;
+            bool chat = s.CanChat && neighbor < visible && seats[neighbor].CanChat;
             float t = Still ? 0 : Time.time + i * 1.57f;
             float step = s.Walking ? Mathf.Sin(s.Stride) : 0;
             bool typing = s.Working && !s.Tired && s.Distance <= 0;
             bool onBreak = !s.Working && !s.Tired && s.Returning && s.Wait > 0;
             if (s.BreakItem.gameObject.activeSelf != onBreak) s.BreakItem.gameObject.SetActive(onBreak);
-            float facing = s.Walking ? s.Facing : typing ? (i % 2 == 0 ? 17 : -17) : -24;
-            var rotation = Quaternion.Euler(0, facing, 0);
-            s.Body.localRotation = Still ? rotation : Quaternion.RotateTowards(s.Body.localRotation, rotation, 560 * dt);
+            // 顔の正面はローカル -Z。雑談中は相手へ体ごと向き、作業中は手をキーボードに置く。
+            var rotation = chat ? Quaternion.LookRotation(-s.Root.InverseTransformPoint(seats[neighbor].Root.position))
+                : Quaternion.Euler(0, s.Walking || onBreak ? s.Facing : 0, 0);
+            bool snap = Still || s.Snap;
+            s.Snap = false;
+            s.Body.localRotation = snap ? rotation : Quaternion.RotateTowards(s.Body.localRotation, rotation, 420 * dt);
             s.Body.localPosition = Vector3.up * (.075f * Mathf.Abs(step));
             s.Feet[0].localPosition = new Vector3(-.46f, .17f + .22f * Mathf.Max(0, step), -.23f - step * .26f);
             s.Feet[1].localPosition = new Vector3(.46f, .17f + .22f * Mathf.Max(0, -step), -.23f + step * .26f);
             bool asleep = s.Tired && !s.Walking;
             s.Head.localPosition = new Vector3(0, (asleep ? 1.98f : 2.35f) + .04f * Mathf.Sin(3 * t), asleep ? -.56f : -.05f);
-            s.Head.localRotation = Quaternion.Euler(asleep ? -16 : typing ? 4 : 21, typing ? (i % 2 == 0 ? 17 : -17) : 0, asleep ? 12 : 4 * step + 2 * Mathf.Sin(t * 2));
+            Quaternion gaze;
+            if (asleep) gaze = Quaternion.Euler(-16, 0, 12);
+            else if (onBreak) gaze = Quaternion.Euler(-32, 0, 0);
+            else if (s.Walking || chat) gaze = Quaternion.identity;
+            else
+            {
+                // 着席時の体の正面を基準にして、振り向く途中に首を逆方向にひねらない。
+                var eyes = Vector3.Scale(s.Head.localPosition + s.Eyes.localPosition, s.Body.localScale);
+                gaze = Quaternion.LookRotation(eyes - s.Root.InverseTransformPoint(s.Monitor.position));
+            }
+            if (!asleep) gaze *= Quaternion.Euler(0, 0, 4 * step + 2 * Mathf.Sin(t * 2));
+            s.Head.localRotation = snap ? gaze : Quaternion.RotateTowards(s.Head.localRotation, gaze, 320 * dt);
             s.Eyes.localScale = new Vector3(1, s.Tired || (!Still && t % 3.9f < .11f) ? .17f : 1, 1);
             s.Paws.localPosition = new Vector3(0, typing || asleep ? 2.05f : 1.02f, typing || asleep ? -1.69f : onBreak ? -1.12f : -.82f);
             s.Paws.localRotation = Quaternion.Euler(0, 0, typing ? Mathf.Sin(t * 16) * 10 : step * 12);

@@ -73,7 +73,7 @@ public sealed partial class HamwareUI
         ProcessPhase.Review => "レビューと振り返りを両方終えると、完成した機能を翌週から公開できます。",
         ProcessPhase.Design => "要件定義と設計を終えると、翌週から実装できます。仕様を縮小するなら設計中に決めましょう。",
         ProcessPhase.Implementation => "未検証の機能を1件以上完成させると、翌週から検証に進めます。",
-        ProcessPhase.Verification => "受入検証を終えると、完成した機能を翌週から公開できます。",
+        ProcessPhase.Verification => "受入検証と必須の手戻りを終えると、完成した機能を翌週から公開できます。",
         _ => ""
     };
 

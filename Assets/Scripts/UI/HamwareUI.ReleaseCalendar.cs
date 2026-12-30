@@ -154,6 +154,11 @@ public sealed partial class HamwareUI
     {
         var booking = Game.Booking;
         if (!Game.BookingDue || Session.IsShowingReport) return;
+        if (Game.DecisionPending || Game.CanPublishBooking(booking, out _) && Session.TryInspectRelease(booking.FeatureIds))
+        {
+            ShowDecision();
+            return;
+        }
         var panel = Modal("公開予約の時刻だよ");
         panel.name = "booking-due";
         panel.AddToClassList("publish-window");

@@ -39,7 +39,7 @@ internal sealed class WeekProcessor
     internal PreparedWeek Prepare(IReadOnlyDictionary<DevelopmentTask, Dictionary<Employee, int>> allocations,
         ProductState product, IReadOnlyList<DevelopmentTask> taskOrder = null, IReadOnlyList<Employee> employees = null,
         bool awardExperience = true, TechnologyStack stack = null,
-        AiPlan plan = null, int credits = AiWeek.MaxCredits, decimal pending = 0m)
+        AiPlan plan = null, int credits = AiWeek.MaxCredits, decimal pending = 0m, int decisionDebt = 0)
     {
         if (allocations == null) throw new ArgumentNullException(nameof(allocations));
         if (product == null) throw new ArgumentNullException(nameof(product));
@@ -76,7 +76,7 @@ internal sealed class WeekProcessor
         }
 
         var ai = new AiWeek(plan ?? AiPlan.Off, credits, pending, taskResults);
-        var productChange = product.PrepareChanges(taskResults.Sum(t => t.TechnicalDebtChange),
+        var productChange = product.PrepareChanges(decisionDebt + taskResults.Sum(t => t.TechnicalDebtChange),
             taskResults.Sum(t => t.QualityChange) + ai.QualityChange);
         changes.Add(productChange);
         if (employees != null)

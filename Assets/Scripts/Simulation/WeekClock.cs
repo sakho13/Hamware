@@ -84,7 +84,7 @@ public partial class GameSimulation
     public bool DeadlinePending => _deferredDeadline && (ChangeDueThisWeek || ContractDueThisWeek);
 
     /// <summary>同時刻では開発中の報告、公開予約、未解決の期限、週末の順に確認する。</summary>
-    public ClockStop NextStop => NextDecision(out _, out _);
+    public ClockStop NextStop => NextDecision(out _, out _, out _);
 
     private ClockStop ScheduledStop
     {
@@ -98,12 +98,68 @@ public partial class GameSimulation
         }
     }
 
-    private ClockStop NextDecision(out long limit, out Employee reporter)
+    // 実際の消費と同じ登録順で、対象の前に残っている予定だけを差し引く。
+    private long WorkStop(DevelopmentTask task, int remaining, long limit, out Employee reporter)
     {
+        reporter = null;
+        if (task == null || TeamHours(task, true) < remaining) return long.MaxValue;
+        remaining -= TeamHours(task, false);
+        var ranges = new (Employee Employee, int Start, int End)[_employees.Count];
+        int count = 0;
+        foreach (var e in _employees)
+        {
+            int hours = GetAllocatedHours(e, task) - SpentOn(e, task);
+            if (hours <= 0) continue;
+            int start = 0;
+            foreach (var prior in _tasks)
+            {
+                if (prior == task) break;
+                start += GetAllocatedHours(e, prior) - SpentOn(e, prior);
+            }
+            ranges[count++] = (e, start, start + hours);
+        }
+
+        // 同じ実働枠に複数人がいたときは名簿順で報告者を決める。
+        for (int day = Clock.Day; day <= 4; day++)
+        {
+            for (int hour = 10; hour <= (day == 4 ? 18 : 20); hour++)
+            {
+                if (hour == 13) continue;
+                var end = WeekClock.At(day, hour);
+                if (end.Position <= Clock.Position) continue;
+                if (end.Position > limit) return long.MaxValue;
+                var start = WeekClock.At(day, hour - 1);
+                for (int i = 0; i < count; ++i)
+                {
+                    var range = ranges[i];
+                    int before = start.Position < Clock.Position ? 0 : AvailableSlots(range.Employee, start);
+                    if (before < range.Start || before >= range.End || AvailableSlots(range.Employee, end) == before)
+                        continue;
+                    if (--remaining > 0) continue;
+                    reporter = range.Employee;
+                    return end.Position;
+                }
+            }
+        }
+        return long.MaxValue;
+    }
+
+    private ClockStop NextDecision(out long limit, out Employee reporter, out FindingKind kind)
+    {
+        reporter = null;
+        kind = default;
+        if (DecisionPending)
+        {
+            limit = Clock.Position;
+            return ClockStop.Development;
+        }
         var stop = ScheduledStop;
         limit = stop == ClockStop.Release ? Booking.Time.Position :
             stop == ClockStop.Deadline ? WeekClock.Friday : WeekClock.End;
-        long discovery = CsvStop(limit, out reporter);
+        // CSV実装と権限のスプリントレビューは別の工程。家計簿の実装と検証も同時には走らない。
+        int hours = CsvDiscovery.Threshold - _csvPastHours;
+        var task = CsvPlanned ? _csvApi : Trigger(out kind, out hours);
+        long discovery = WorkStop(task, hours, limit, out reporter);
         if (discovery > limit) return stop;
         limit = discovery;
         return ClockStop.Development;
@@ -130,15 +186,22 @@ public partial class GameSimulation
 
     private ClockStop MoveClock(long units)
     {
-        var stop = NextDecision(out long limit, out var reporter);
+        var stop = NextDecision(out long limit, out var reporter, out var kind);
         var next = Clock.Advance(units, Clock.ExtraSlots + RemainingOvertime, limit);
         ConsumeUntil(next);
         Clock = next;
         if (Clock.Position != limit) return ClockStop.None;
-        if (reporter != null)
+        if (reporter != null && kind != default)
+        {
+            var source = Trigger(out _, out _);
+            Report(kind, Clock, reporter.Id, source.Id);
+        }
+        else if (reporter != null)
             CsvEvent = new CsvDiscovery(CurrentWeek, Clock, reporter.Id, _csvApi.Id,
                 _improvements.Count(order => order.Week == CurrentWeek));
         _deferredDeadline = (stop == ClockStop.Development || stop == ClockStop.Release) && limit == WeekClock.Friday;
+        if (stop == ClockStop.Release && CanPublishBooking(Booking, out _) &&
+            TryInspectRelease(Booking.FeatureIds)) return ClockStop.Development;
         return stop;
     }
 

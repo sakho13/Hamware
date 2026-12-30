@@ -69,6 +69,12 @@ public class TicketBoardTests
         Assert.IsTrue(Find(g, t).AwaitingApproval);
         foreach (var step in g.ProcessSteps)
             Assert.IsTrue(g.TrySetAllocatedHours(g.Employees[0], step, g.RemainingFixedHours(step)));
+        if (method == DevelopmentProcess.Waterfall)
+        {
+            Assert.AreEqual(ClockStop.Development, g.SkipToNextStop());
+            Assert.IsTrue(g.TryResolveFinding(g.PendingFinding, FindingChoice.Compromise));
+            Assert.IsTrue(g.TryAllocateHours(g.Employees[0], g.Tasks.Last(), 4));
+        }
         g.AdvanceWeek();
         Assert.AreEqual("公開可能", Find(g, t).ReleaseStatus);
         Assert.AreEqual(0, g.Releases.Count);

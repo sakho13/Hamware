@@ -67,6 +67,7 @@ public class MilestoneAlbumTests
         var quality = game.Product.Quality;
         var debt = game.Product.TechnicalDebt;
         var random = game.RandomState;
+        TestDecisions.ExcludeDate(game);
         int benefit = game.Change.ReleaseBenefit(week);
         Assert.IsTrue(game.TryReleaseTogether(game.ReleaseDraft, out _));
         Assert.IsFalse(game.TryReleaseTogether(ids, out _));

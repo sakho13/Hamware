@@ -4,16 +4,6 @@ using System.IO.Compression;
 using System.Linq;
 using NUnit.Framework;
 
-internal static class CsvTestPlay
-{
-    public static void ChooseUtf8(GameSimulation game)
-    {
-        if (game.NextStop != ClockStop.Development) return;
-        Assert.AreEqual(ClockStop.Development, game.SkipToNextStop());
-        Assert.IsTrue(game.TryResolveCsv(game.CsvEvent, CsvChoice.Utf8Only));
-    }
-}
-
 public sealed class CsvDiscoveryTests
 {
     private static GameSimulation Reopen(GameSimulation game) =>

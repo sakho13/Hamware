@@ -65,6 +65,14 @@ public sealed class WeeklyRecap
 
     private static string MainEvent(WeekResult report)
     {
+        var finding = report.Findings.FirstOrDefault(f => f.Week == report.Week);
+        if (finding != null)
+        {
+            string summary = FindingText.Summary(finding);
+            if (finding.DebtChange > 0) return summary + "　技術的負債＋2";
+            if (finding.RequiredTasks.Count > 0) return summary + "　" + FindingText.Progress(finding, report);
+            return summary + "　" + FindingText.For(finding.Kind).Cost;
+        }
         if (report.CsvEvent != null) return CsvOutcome(report);
         if (report.Incidents.Started) return $"{report.Incidents.Source}が発生したよ。";
         if (report.Incidents.Recovered) return $"{report.Incidents.Source} の復旧が完了したよ。";
