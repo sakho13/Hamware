@@ -182,6 +182,11 @@ public partial class GameSimulation
     /// <summary>確認した版が現在の候補から外れていたら、機能も版も確定しない。</summary>
     public bool TryReleaseTogether(IEnumerable<string> ids, Version version, out string reason)
     {
+        if (CsvPending)
+        {
+            reason = "先に開発中の報告を確認してください。";
+            return false;
+        }
         if (!IsNextVersion(ProductionVersion, version))
         {
             reason = "本番の版が変わりました。公開内容をもう一度確認してください。";

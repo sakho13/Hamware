@@ -10,6 +10,13 @@ public sealed class CustomerRulesTests
         game.DrawOverride = () => 0.2m; // 障害なし・FAQ未整備なら問い合わせあり
         for (int i = 0; i < 2; i++)
             Assert.IsTrue(game.TryAllocateHours(game.Employees[i], game.Tasks[i], 40));
+        if (product == "business")
+        {
+            Assert.IsTrue(game.TrySetSchedule(game.Employees[0], 8, 0, out _));
+            Assert.AreEqual(ClockStop.Development, game.SkipToNextStop());
+            Assert.IsTrue(game.TryResolveCsv(game.CsvEvent, CsvChoice.Library));
+            Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Tasks.Last(), 8));
+        }
         game.AdvanceWeek();
         Assert.IsTrue(game.Tasks[0].IsCompleted && game.Tasks[1].IsCompleted);
         Assert.AreEqual(0, game.Customers.Count);

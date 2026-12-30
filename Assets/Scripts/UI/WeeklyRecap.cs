@@ -51,8 +51,21 @@ public sealed class WeeklyRecap
             $"{PrototypePresentation.WorkName(top.Name)} が {top.AppliedProgress:0.###}h相当進んだよ";
     }
 
+    internal static string CsvOutcome(WeekResult report)
+    {
+        var item = report.CsvEvent;
+        if (item.Choice == CsvChoice.Utf8Only) return PrototypePresentation.CsvResult(item.Choice);
+        var work = report.Tasks.FirstOrDefault(t => t.TaskId == item.ExtraTaskId);
+        string action = item.Choice == CsvChoice.Library ? "CSVライブラリ導入" : "CSV自動判別の自作";
+        if (work?.CompletedThisWeek != true)
+            return $"{action}を選択。追加作業は来週に持ち越し・公開便益2";
+        string effect = work.TechnicalDebtChange > 0 ? $"技術的負債＋{work.TechnicalDebtChange}" : $"品質＋{work.QualityChange}";
+        return $"{action}が完了！　{effect}・公開便益2";
+    }
+
     private static string MainEvent(WeekResult report)
     {
+        if (report.CsvEvent != null) return CsvOutcome(report);
         if (report.Incidents.Started) return $"{report.Incidents.Source}が発生したよ。";
         if (report.Incidents.Recovered) return $"{report.Incidents.Source} の復旧が完了したよ。";
         if (report.Hires.Any()) return $"来週から新しいなかまが{report.Hires.Count()}人増えるよ！";

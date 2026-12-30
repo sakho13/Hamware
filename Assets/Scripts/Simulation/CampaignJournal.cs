@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v15の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v16の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 15;
+    private const int Version = 16;
     internal const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -75,11 +75,13 @@ internal static class CampaignJournal
         Require(changeStart >= technologyStart);
         var method = version >= 8 ? (DevelopmentProcess)input.ReadByte() : DevelopmentProcess.Free;
         Require(Enum.IsDefined(typeof(DevelopmentProcess), method));
+        bool legacyCsv = version < 16 || input.ReadBoolean();
         // 第1週の未割当状態は、手動保存後にも初期構成を選び直せる。
         if (prefix != null && prefix.Game.InitialStack != initial) prefix = null;
         if (prefix == null)
         {
             prefix = new Prefix(ProductCatalog.Create(id, seed, method));
+            prefix.Game.LegacyCsv = legacyCsv;
             prefix.Game.SetGrowthStartForReplay(growthStart);
             prefix.Game.SetTechnologyForReplay(technologyStart, initial);
             prefix.Game.SetChangeStartForReplay(changeStart);
@@ -88,6 +90,7 @@ internal static class CampaignJournal
         {
             Require(prefix.Game.GrowthStartWeek == growthStart && prefix.Game.TechnologyStartWeek == technologyStart);
             Require(prefix.Game.ChangeStartWeek == changeStart && prefix.Game.Process.Method == method);
+            Require(prefix.Game.LegacyCsv == legacyCsv);
             stream.Position = prefix.Offset;
         }
 
@@ -101,6 +104,7 @@ internal static class CampaignJournal
                 foreach (var employee in game.Employees)
                     Require(game.RestoreElapsed(employee, end, employee.AssignedHours, input.ReadByte()));
             }
+            if (version >= 16) Require(game.ValidCsvRecord(true));
             game.AdvanceWeek();
         }
         prefix.Offset = stream.Position;
@@ -141,6 +145,9 @@ internal static class CampaignJournal
                 r.PublishedAt.Value.Position <= game.Clock.Position));
             if (input.ReadBoolean()) ReadBooking(input, game);
         }
+        // 旧版ですでに8人時以上進んだAPIに、新しい公開条件を遡って課さない。
+        if (version < 16) game.LegacyCsv = game.ReachedLegacyCsv;
+        else Require(game.ValidCsvRecord(false) && (!legacyCsv || game.ReachedLegacyCsv));
         Require(!reportOpen || NoPlanningActions(game));
         // 操作列も再生成するので、重複・余剰データ・非正規表現も拒否する。
         if (!data.SequenceEqual(Encode(game, reportOpen, version)))
@@ -187,8 +194,13 @@ internal static class CampaignJournal
         if (hadContract) ApplyAmendments(game, sales);
         ReadReleases(input, game, version);
         int orders = ReadCount(input, version >= 6 ? 5 : version >= 4 ? 4 : 2);
-        for (int i = 0; i < orders; ++i)
+        // 追加作業のIDは他の起票との前後関係で決まる。発生時の順序で差し込む。
+        int discovery = version >= 16 && input.ReadBoolean() ? ReadCount(input, orders) : -1;
+        for (int i = 0; i <= orders; ++i)
         {
+            if (i == discovery)
+                Require(game.RestoreCsv(input.ReadInt64(), new Guid(input.ReadBytes(16)), i, (CsvChoice)input.ReadByte()));
+            if (i == orders) break;
             var purpose = version >= 4 ? (TaskPurpose)input.ReadByte() : TaskPurpose.Improvement;
             switch (purpose)
             {
@@ -327,6 +339,7 @@ internal static class CampaignJournal
 
         if (version >= 5) output.Write(game.ChangeStartWeek);
         if (version >= 8) output.Write((byte)game.Process.Method);
+        if (version >= 16) output.Write(game.LegacyCsv);
         var releases = game.Releases.ToLookup(r => r.Week);
         var improvements = game.WorkOrders.ToLookup(i => i.Week);
         for (int week = 1; week <= game.CurrentWeek; ++week)
@@ -341,9 +354,21 @@ internal static class CampaignJournal
             if (version >= 7)
                 output.Write((week == game.CurrentWeek ? game.CurrentAi : game.History[week - 1].Ai.Plan).Id);
             WriteReleases(output, releases[week], version);
-            output.Write(improvements[week].Count());
-            foreach (var order in improvements[week])
+            var orders = improvements[week].ToList();
+            output.Write(orders.Count);
+            var discovery = version >= 16 && game.CsvEvent?.Week == week ? game.CsvEvent : null;
+            if (version >= 16) output.Write(discovery != null);
+            if (discovery != null) output.Write(discovery.OrderIndex);
+            for (int i = 0; i <= orders.Count; ++i)
             {
+                if (discovery?.OrderIndex == i)
+                {
+                    output.Write(discovery.Time.Position);
+                    output.Write(discovery.ReporterId.ToByteArray());
+                    output.Write((byte)discovery.Choice);
+                }
+                if (i == orders.Count) break;
+                var order = orders[i];
                 if (version >= 4) output.Write((byte)order.Purpose);
                 if (order.Purpose == TaskPurpose.Improvement) output.Write((int)order.Type);
                 else WriteId(output, order.SourceId);

@@ -12,7 +12,7 @@ public sealed class PrototypeSession
 
     public bool TryPlayClock(int speed)
     {
-        if (IsShowingReport || Simulation.BookingDue || Simulation.Clock.IsWeekEnd || (speed != 1 && speed != 3 && speed != 10)) return false;
+        if (IsShowingReport || Simulation.CsvPending || Simulation.BookingDue || Simulation.Clock.IsWeekEnd || (speed != 1 && speed != 3 && speed != 10)) return false;
         ClockSpeed = speed;
         return true;
     }
@@ -59,6 +59,9 @@ public sealed class PrototypeSession
 
     public bool TrySave(string path, out string error)
         => GameSave.TryWrite(path, Simulation, IsShowingReport, out error);
+
+    public bool TryResolveCsv(CsvDiscovery report, CsvChoice choice) =>
+        !IsShowingReport && Simulation.TryResolveCsv(report, choice);
 
     public bool TryDecideChange(ChangeDecision decision, out string reason)
     {

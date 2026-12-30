@@ -74,7 +74,7 @@ public sealed partial class HamwareUI
         }
         _lastShownMinute = clock.Hour * 60 + clock.Minute + clock.Day * 1440;
         _timeLabel.text = $"{"月火水木金"[clock.Day]}曜 {clock.Hour:00}:{clock.Minute:00}";
-        _period.text = clock.IsWeekEnd ? "週末" : clock.IsOvertime ? "残業" :
+        _period.text = clock.IsWeekEnd ? "週末" : Game.IsAfterWork ? "終業" : clock.IsOvertime ? "残業" :
             clock.IsLunch ? "昼休み" : clock.Hour < 12 ? "午前" : "午後";
         _period.EnableInClassList("break-time", clock.IsLunch);
         for (int i = 0; i < _dayFills.Length; i++)
@@ -85,12 +85,14 @@ public sealed partial class HamwareUI
         foreach (var option in _speeds)
         {
             int speed = (int)option.userData;
-            option.SetEnabled(speed == 0 || !clock.IsWeekEnd && !Game.BookingDue);
+            option.SetEnabled(speed == 0 || !clock.IsWeekEnd && !Game.BookingDue && !Game.CsvPending);
             option.EnableInClassList("clock-active", speed == Session.ClockSpeed);
         }
-        _skip.text = Game.NextStop == ClockStop.Release ? "公開予約の確認へ" :
+        var next = Game.NextStop;
+        _skip.text = next == ClockStop.Development ? "次の判断へ" :
+            next == ClockStop.Release ? "公開予約の確認へ" :
             clock.IsWeekEnd ? "週を確定へ" :
-            Game.NextStop == ClockStop.Deadline ? "期限の確認へ" : "週末まで進む";
+            next == ClockStop.Deadline ? "期限の確認へ" : "週末まで進む";
     }
 
     private void PauseClock()
@@ -120,6 +122,7 @@ public sealed partial class HamwareUI
     private void HandleStop(ClockStop stop)
     {
         RefreshClock();
+        if (stop == ClockStop.Development) { Render(); return; }
         if (stop == ClockStop.Release) ShowBookingDue();
         if (stop == ClockStop.WeekEnd) ConfirmWeek();
         if (stop != ClockStop.Deadline) return;

@@ -146,12 +146,17 @@ public sealed partial class HamwareUI
             _message = Session.TrySave(ManualPath, out var error)
                 ? $"第{Game.CurrentWeek}週の予定を手動保存したよ。"
                 : error;
-            Render();
+            if (Game.CsvPending) ShowCsvDiscovery(_message);
+            else Render();
         }
         if (!File.Exists(ManualPath)) { Save(); return; }
         var card = Modal("前回の手動保存を上書きしますか？");
         card.Add(ActionButton("上書きする", "confirm-save", Save, "primary"));
-        card.Add(ActionButton("予定に戻る", "close-modal", CloseModal, "quiet"));
+        card.Add(ActionButton("戻る", "close-modal", () =>
+        {
+            if (Game.CsvPending) ShowCsvDiscovery();
+            else CloseModal();
+        }, "quiet"));
     }
 
     private void RememberTaskScroll()

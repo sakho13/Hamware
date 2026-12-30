@@ -35,6 +35,14 @@ public partial class GameSimulation
         return Math.Min(limit, progress);
     }
 
+    private int AvailableSlots(Employee employee, WeekClock next)
+    {
+        var plan = employee.Schedule;
+        int regular = plan.RegularHours - plan.LeaveHours;
+        int extra = Math.Min(next.ExtraSlots - Clock.ExtraSlots, employee.OvertimeHours - plan.SpentExtra);
+        return Math.Min(regular, next.RegularSlots) - Math.Min(regular, Clock.RegularSlots) + extra;
+    }
+
     private void ConsumeUntil(WeekClock next)
     {
         int slots = next.ExtraSlots - Clock.ExtraSlots;
@@ -42,9 +50,8 @@ public partial class GameSimulation
         foreach (var employee in _employees)
         {
             var plan = employee.Schedule;
-            int regular = plan.RegularHours - plan.LeaveHours;
             int extra = Math.Min(slots, employee.OvertimeHours - plan.SpentExtra);
-            int available = Math.Min(regular, next.RegularSlots) - Math.Min(regular, Clock.RegularSlots) + extra;
+            int available = AvailableSlots(employee, next);
             int spent = employee.SpentHours;
             // AllWork と同じ登録順で未消費分を処理。経過済みの空きには後から割り当てない。
             if (available > 0 && employee.PendingHours > 0)

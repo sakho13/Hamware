@@ -342,6 +342,7 @@ public class GameSaveTests
         foreach (var game in new[] { g, control })
         {
             Assert.IsTrue(game.TryAllocateHours(game.Employees[3], game.Tasks[0], 17));
+            CsvTestPlay.ChooseUtf8(game);
             game.AdvanceWeek();
         }
         g = RoundTrip(g, true);
@@ -395,6 +396,7 @@ public class GameSaveTests
         g = RoundTrip(g, false);
         Assert.IsTrue(g.TryAllocateHours(g.Employees[0], g.Tasks[0], 40));
         Assert.IsTrue(g.TryAllocateHours(g.Employees[1], g.Tasks[1], 40));
+        CsvTestPlay.ChooseUtf8(g);
         g.AdvanceWeek();
         Assert.IsTrue(g.TryAddImprovement(TaskType.Testing, out _));
         Assert.IsTrue(g.TryMigrate("node-pg", out _));
@@ -498,6 +500,7 @@ public class GameSaveTests
 
         for (int i = 0; i < 3; ++i)
         {
+            CsvTestPlay.ChooseUtf8(restored);
             restored.AdvanceWeek();
             var copy = RoundTrip(restored, true);
             Assert.AreEqual(restored.CurrentWeek - 1, copy.LastWeekResult.Week);
@@ -614,7 +617,7 @@ public class GameSaveTests
         // v7はAIプランIDを1バイト追加。
         // v8は変更開始週の直後に開発方式を1バイト追加。
         // v10は割当件数の直前に在籍順の残業枠・休暇を各1バイト追加。
-        int schedule = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4;
+        int schedule = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4 + 2; // v16: 旧CSV互換・今週の報告
         int pair = schedule + 2 * game.Employees.Count + 4;
         int draft = pair + pairBytes * 2;
         int clock = draft + 5 + data[draft + 4];
@@ -631,7 +634,7 @@ public class GameSaveTests
             case "draft-count": data[draft] = 255; break;
             case "draft-id": data[draft + 5] = 0; break;
             case "clock": BitConverter.GetBytes(WeekClock.End + 1).CopyTo(data, clock); break;
-            case "checkpoint": data[clock + sizeof(long)] ^= 1; break;
+            case "checkpoint": data[clock + sizeof(long) + 1 + 2 + game.Employees.Count + 1] ^= 1; break;
             case "employee": Array.Clear(data, pair, 16); break;
             case "duplicate": Array.Copy(data, pair, data, pair + pairBytes, 16); break;
             case "count": data[pair - 1] = 127; break;

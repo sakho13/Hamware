@@ -82,6 +82,7 @@ public static class ProductCatalog
         var audit = Add(game, "監査ログの記録", 80, TaskType.Database, roles);
         var search = Add(game, "監査ログの検索画面", 64, TaskType.FrontendImplementation, preview, audit);
 
+        game.TrackCsv(csv);
         game.RegisterFeature("csv", "CSV取込", 2, csv, preview);
         game.RegisterFeature("roles", "権限管理", 3, policy, roles);
         game.RegisterFeature("audit", "監査ログ", 1, audit, search);

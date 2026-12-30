@@ -32,6 +32,7 @@ public class DevelopmentProcessTests
         var g = Create(process, product);
         FinishSteps(g);
         for (int i = 0; i < 2; ++i) Assert.IsTrue(g.TryAllocateHours(g.Employees[i], g.Tasks[i], 40));
+        CsvTestPlay.ChooseUtf8(g);
         g.AdvanceWeek();
         Assert.IsTrue(g.Tasks[0].IsCompleted && g.Tasks[1].IsCompleted);
         Assert.IsFalse(g.TryRelease(g.Features[0].Id, out var reason));
