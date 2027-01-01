@@ -165,6 +165,8 @@ Unity 6000.5.10f1 の `Hamware > Open Playable Prototype` から `Assets/Scenes/
 
 ### 技術構成・習熟と実行基盤（R11・[#26](https://github.com/sakho13/Hamware/issues/26)、R31・[#67](https://github.com/sakho13/Hamware/issues/67)）
 
+[技術アイコンと習熟表 #55](https://github.com/sakho13/Hamware/issues/55)　「技術構成」と「サービスの状況」では、同じ技術を共通の図記号・名称・役割で表示する。基盤の比較欄から下にスクロールすると、なかまごとに技術別の習熟時間と倍率を見比べられる。
+
 第1週の工数割当前に「技術構成」を開く。画面はすべてReact。初期構成は準備済みで構築0h。アプリと実行基盤の組み合わせを選び、運用の手間と拡張性を比べられる。以下はゲーム内の調整値で、実製品の性能や料金を表すものではない。
 
 | アプリ | 実行基盤 | API・DB開発 | 復旧 | 監視導入 | 構築を含む移行 |

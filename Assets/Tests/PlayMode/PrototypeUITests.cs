@@ -417,6 +417,9 @@ public class PrototypeUITests
         Click("load");
         Click("confirm-load");
         yield return AssertOffice(5);
+        Click("technology");
+        yield return CheckPracticeTable(5);
+        Click("close-technology");
         PassMinutes(180);
         Assert.AreEqual("昼休み・もぐもぐ", StaffText(4));
         yield return Capture("day-five.png", 1280, 720);
@@ -1347,6 +1350,57 @@ public class PrototypeUITests
         Assert.IsTrue(_ui.Root.Q("change-card").Query<Label>().ToList().Any(l => l.text.Contains("今週が期限")));
     }
 
+    private IEnumerator CheckPracticeTable(int members)
+    {
+        yield return null;
+        yield return null;
+        var table = _ui.Root.Q("practice-table");
+        var rows = table.Query(className: "practice-row").ToList();
+        Assert.AreEqual(members + 1, rows.Count);
+        Assert.AreEqual(4, rows[0].Query<TechnologyIcon>().ToList().Count);
+        for (int i = 0; i < members; i++)
+        {
+            var row = rows[i + 1];
+            Assert.AreEqual(Game.Employees[i].Name, row.Q<Label>(className: "practice-person").text);
+            Assert.AreEqual(4, row.Query<Label>(className: "practice-cell").ToList().Count);
+        }
+        _ui.Root.Q<ScrollView>("technology-scroll").ScrollTo(table);
+        yield return Capture($"practice-{members}.png", 1280, 720);
+    }
+
+    [UnityTest]
+    public IEnumerator Technology_SameIconsAndRolesOnCardsAndInService()
+    {
+        Click("technology");
+        foreach (var key in new[] { "aws-ec2", "aws-fargate", "firebase-managed" })
+        {
+            var card = _ui.Root.Q("platform-" + key);
+            Assert.IsNotNull(card.Q("tech-React").Q<TechnologyIcon>());
+            if (key == "firebase-managed")
+            {
+                Assert.AreEqual(1, card.Query("tech-Firebase").ToList().Count);
+                Assert.AreEqual("API・DB", card.Q("tech-Firebase").Q<Label>(className: "tech-role").text);
+            }
+            else
+            {
+                Assert.AreEqual("API", card.Q("tech-NodeJs").Q<Label>(className: "tech-role").text);
+                Assert.AreEqual("DB", card.Q("tech-PostgreSql").Q<Label>(className: "tech-role").text);
+            }
+        }
+        StringAssert.Contains("未導入", _ui.Root.Q<Label>("platform-status").text);
+        Click("choose-firebase");
+        Click("service-tab");
+        var service = _ui.Root.Q("operations");
+        Assert.IsNotNull(service.Q("tech-Firebase").Q<TechnologyIcon>());
+        Assert.IsNull(service.Q("tech-NodeJs"));
+        Click("work-tab");
+        Click("technology");
+        Click("add-monitoring");
+        Click("technology");
+        StringAssert.Contains("API監視を導入中", _ui.Root.Q<Label>("platform-status").text);
+        yield return null;
+    }
+
     [UnityTest]
     public IEnumerator Platform_KeepNodeAndPostgresDuringMoveToFargate()
     {
@@ -1373,6 +1427,8 @@ public class PrototypeUITests
         Assert.AreSame(HostingPlatform.Ec2, Game.Platform);
         Assert.IsFalse(_ui.Root.Q<Button>("migrate-firebase").enabledInHierarchy);
         StringAssert.Contains("3/24h", _ui.Root.Q<Label>("platform-status").text);
+        Assert.IsTrue(_ui.Root.Q("platform-aws-ec2").ClassListContains("active-stack"));
+        Assert.IsTrue(_ui.Root.Q("platform-aws-fargate").ClassListContains("planned-stack"));
         yield return Capture("platform-progress.png", 1280, 720);
         Click("close-technology");
         Click("advance");
@@ -1417,6 +1473,9 @@ public class PrototypeUITests
         Click("technology");
         Assert.IsTrue(_ui.Root.Q("platform-aws-fargate").Query<Label>().ToList().Any(l => l.text == "72h"));
         yield return Capture("platform-firebase.png", 1280, 720);
+        yield return CheckPracticeTable(2);
+        Assert.IsTrue(_ui.Root.Q("practice-table").Query<Label>(className: "practiced").ToList()
+            .Any(l => l.text.Contains("40h")));
         Click("migrate-node-pg");
         Click("technology");
         Assert.IsFalse(_ui.Root.Q<Button>("migrate-node-pg").enabledInHierarchy);
@@ -1450,6 +1509,7 @@ public class PrototypeUITests
         Assert.AreEqual(40, Game.Employees[0].TechnologyHours(TechnologyId.Firebase));
         Click("service-tab");
         Assert.IsTrue(_ui.Root.Q("operations").Query<Label>().ToList().Any(l => l.text.Contains("タイムアウト")));
+        StringAssert.Contains("API監視中", _ui.Root.Q<Label>("service-platform-status").text);
         yield return Capture("technology-operations.png", 1280, 720);
     }
 

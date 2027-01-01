@@ -155,8 +155,31 @@ public static class PrototypePresentation
         {
             case TechnologyId.NodeJs: return "Node.js";
             case TechnologyId.PostgreSql: return "PostgreSQL";
-            default: return technology.ToString();
+            case TechnologyId.React:
+            case TechnologyId.Firebase: return technology.ToString();
+            default: return System.Enum.IsDefined(typeof(TechnologyId), technology)
+                ? technology.ToString() : $"未登録の技術 ({(int)technology})";
         }
+    }
+
+    /// <summary>画面・API・DBの順で、同じ技術を使う役割は1行にまとめる。</summary>
+    public static IEnumerable<(TechnologyId Technology, string Role)> StackRoles(TechnologyStack stack)
+    {
+        yield return (TechnologyId.React, "画面");
+        if (stack.Backend == stack.Database)
+            yield return (stack.Backend, "API・DB");
+        else
+        {
+            yield return (stack.Backend, "API");
+            yield return (stack.Database, "DB");
+        }
+    }
+
+    /// <summary>今週の計算に使う確定済みの習熟時間と倍率。</summary>
+    public static string PracticeValue(Employee employee, TechnologyId technology)
+    {
+        int hours = employee.TechnologyHours(technology);
+        return $"{hours}h   ×{TechnologyPractice.Rate(hours):0.##}";
     }
 
     public static string PracticeSummary(Employee employee)
@@ -165,7 +188,7 @@ public static class PrototypePresentation
         foreach (TechnologyId id in System.Enum.GetValues(typeof(TechnologyId)))
         {
             int h = employee.TechnologyHours(id);
-            if (h > 0) lines.Add($"{TechnologyName(id)}   {h}h   ×{TechnologyPractice.Rate(h):0.##}");
+            if (h > 0) lines.Add($"{TechnologyName(id)}   {PracticeValue(employee, id)}");
         }
         return string.Join("\n", lines);
     }
