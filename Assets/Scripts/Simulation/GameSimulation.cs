@@ -247,12 +247,13 @@ public partial class GameSimulation
         var target = Change == null ? change?.Target() : null;
         ValidateNewTasks(additions);
         var migration = prepared.TaskResults.SingleOrDefault(t => t.Purpose == TaskPurpose.Migration && t.CompletedThisWeek);
-        var nextPlatform = migration == null ? Platform : HostingPlatform.Find(migration.SourceId)
+        var nextDeployment = migration == null ? CurrentDeployment : Deployment.Find(migration.SourceId)
             ?? throw new System.InvalidOperationException("移行先が不正です。");
         bool nextMonitoring = Monitoring || prepared.TaskResults.Any(t => t.Purpose == TaskPurpose.Monitoring && t.CompletedThisWeek);
         var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
-            activeStack == null ? null : Platform, activeStack == null ? null : nextPlatform, Monitoring, nextMonitoring,
+            activeStack == null ? null : CurrentDeployment, activeStack == null ? null : nextDeployment,
+            Monitoring, nextMonitoring,
             change, deals, prepared.Ai, Process, process, feedback,
             CsvEvent?.Week == CurrentWeek ? CsvEvent : null,
             _findings.Where(f => f.Week == CurrentWeek || prepared.TaskResults.Any(t => f.RequiredTasks.Contains(t.TaskId))));
@@ -265,7 +266,7 @@ public partial class GameSimulation
         PendingReview = prepared.Ai.PendingAfter;
         CurrentAi = AiPlan.Off;
         _review = nextReview;
-        Platform = nextPlatform;
+        CurrentDeployment = nextDeployment;
         Monitoring = nextMonitoring;
         _tasks.AddRange(additions);
         if (target != null) _features.Add(target);

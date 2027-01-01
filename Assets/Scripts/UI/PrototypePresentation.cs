@@ -155,6 +155,7 @@ public static class PrototypePresentation
         {
             case TechnologyId.NodeJs: return "Node.js";
             case TechnologyId.PostgreSql: return "PostgreSQL";
+            case TechnologyId.MySql: return "MySQL";
             case TechnologyId.React:
             case TechnologyId.Firebase: return technology.ToString();
             default: return System.Enum.IsDefined(typeof(TechnologyId), technology)

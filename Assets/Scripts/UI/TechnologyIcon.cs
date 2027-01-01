@@ -49,6 +49,11 @@ public sealed class TechnologyIcon : VisualElement
                 Fill(0x287451, 1,5, 14,5, 14,1, 23,7, 14,13, 14,9, 1,9);
                 Fill(0x287451, 23,15, 10,15, 10,11, 1,17, 10,23, 10,19, 23,19);
                 break;
+            case TechnologyId.MySql: // 2段のテーブル
+                Fill(0x006e79, 2,3, 22,3, 22,21, 2,21);
+                Fill(paper, 5,9, 19,9, 19,12, 5,12);
+                Fill(paper, 5,15, 19,15, 19,18, 5,18);
+                break;
             case TechnologyId.PostgreSql: // DBのディスク
                 Fill(0x4c5197, 2,5, 12,1, 22,5, 22,19, 12,23, 2,19);
                 for (int y = 6; y <= 12; y += 6)
