@@ -6,6 +6,37 @@ using NUnit.Framework;
 public class PrototypeSessionTests
 {
     [Test]
+    public void Technology_RolesKeepSqlSeparateAndCombineFirebase()
+    {
+        CollectionAssert.AreEqual(new[] { (TechnologyId.React, "画面"), (TechnologyId.NodeJs, "API"),
+            (TechnologyId.PostgreSql, "DB") }, PrototypePresentation.StackRoles(TechnologyStack.Sql));
+        CollectionAssert.AreEqual(new[] { (TechnologyId.React, "画面"), (TechnologyId.Firebase, "API・DB") },
+            PrototypePresentation.StackRoles(TechnologyStack.Firebase));
+    }
+
+    [Test]
+    public void Technology_UnknownIdKeepsLabelAndFallbackIcon()
+    {
+        var unknown = (TechnologyId)999;
+        Assert.AreEqual("未登録の技術 (999)", PrototypePresentation.TechnologyName(unknown));
+        Assert.IsTrue(new TechnologyIcon(unknown).ClassListContains("tech-icon"));
+    }
+
+    [Test]
+    public void Technology_PracticeOnlyChangesAfterWeekIsCommitted()
+    {
+        var game = ProductCatalog.Create("household", 1972);
+        var session = new PrototypeSession(game);
+        var member = game.Employees[0];
+        Assert.IsTrue(session.TrySetHours(member, game.Tasks[0], 40, out _));
+        session.SkipClock();
+        Assert.AreEqual("0h   ×1", PrototypePresentation.PracticeValue(member, TechnologyId.NodeJs));
+        Assert.IsTrue(session.TryAdvanceWeek());
+        Assert.AreEqual($"40h   ×{1.05m:0.##}", PrototypePresentation.PracticeValue(member, TechnologyId.NodeJs));
+        Assert.AreEqual("0h   ×1", PrototypePresentation.PracticeValue(member, TechnologyId.PostgreSql));
+    }
+
+    [Test]
     public void Development_PausesAndRequiresChoiceBeforeWeekEnd()
     {
         var game = ProductCatalog.Create("business", 1972);

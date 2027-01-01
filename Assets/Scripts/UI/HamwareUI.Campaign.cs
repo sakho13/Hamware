@@ -186,8 +186,8 @@ public sealed partial class HamwareUI
         view.Add(ActionButton("リリース履歴", "service-history", () => ShowReleaseHistory(CloseModal), "quiet"));
         view.Add(Text(PrototypePresentation.Incident(Game.Incidents, Game.Releases.Count != 0, Game.Monitoring),
             Game.Incidents.Active ? "warning" : "muted"));
-        view.Add(Text($"React + {Game.Stack.Name}", "growth-note"));
-        view.Add(Text(TechnologyStatus(), "small"));
+        view.Add(StackRoles(Game.Stack));
+        view.Add(PlatformStatus("service-platform-status"));
         DrawChange(view);
         view.Add(Text("機能の公開", "section-title"));
         foreach (var feature in Game.Features)
