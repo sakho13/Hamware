@@ -11,9 +11,9 @@ public sealed partial class HamwareUI
         var monitor = Game.MonitoringTask;
         string status = Game.Monitoring ? "API監視中" : monitor == null ? "API監視は未導入" :
             $"API監視を導入中  {TechnicalProgress(monitor)}";
-        status = $"稼働中　{Game.CurrentDeployment.Name}　／　{status}";
+        status = $"稼働中　{Game.CurrentDeployment.Name}{Game.CurrentDeployment.Upgrades}　／　{status}";
         return Game.Migration == null ? status :
-            $"{status}\n移行先　{Game.PlannedDeployment.Name}　{TechnicalProgress(Game.Migration)}";
+            $"{status}\n移行先　{Game.PlannedDeployment.Name}{Game.PlannedDeployment.Upgrades}　{TechnicalProgress(Game.Migration)}";
     }
 
     private static VisualElement TechnologyLabel(TechnologyId technology)
@@ -158,12 +158,14 @@ public sealed partial class HamwareUI
         }
         else
         {
-            bool removesCache = Game.CurrentDeployment.Redis && !option.Redis;
+            bool needsReview = Game.CurrentDeployment.Redis && !option.Redis ||
+                Game.CurrentDeployment.ApiCount > option.ApiCount ||
+                Game.CurrentDeployment.DatabaseBoost && !option.DatabaseBoost;
             string action = planned ? "移行中　" + TechnicalProgress(Game.Migration)
-                : removesCache ? "撤去を含む変更を確認" : "移行作業を追加";
+                : needsReview ? "変更内容を確認" : "移行作業を追加";
             var migrate = ActionButton(action, "migrate-" + key, () =>
             {
-                if (removesCache)
+                if (needsReview)
                 {
                     OpenArchitecture(option);
                     return;
@@ -198,9 +200,15 @@ public sealed partial class HamwareUI
     {
         if (report.Stack == null) return;
         string status = report.NextDeployment != report.CurrentDeployment ?
-            $"\n翌週から {report.NextDeployment.Application}　／　{report.NextPlatform.Name}" : "";
+            $"\n翌週から {report.NextDeployment.Application}　／　{report.NextPlatform.Name}{report.NextDeployment.Upgrades}" : "";
         string monitoring = report.Monitoring ? "監視中" : report.NextMonitoring ? "翌週から監視開始" : "監視なし";
-        var line = Text($"React + {report.CurrentDeployment.Application}　／　{report.Platform.Name}　／　{monitoring}{status}", "tech-note");
+        var line = Text($"React + {report.CurrentDeployment.Application}　／　{report.Platform.Name}{report.CurrentDeployment.Upgrades}　／　{monitoring}{status}", "tech-note");
+        if (report.Load != null)
+        {
+            var response = Text(WeeklyLoad(report), report.Load.Overloaded ? "warning" : "tech-note");
+            response.name = "load-result";
+            scroll.Add(response);
+        }
         line.name = "stack-result";
         scroll.Add(line);
         foreach (var t in report.Tasks.Where(t => t.Purpose == TaskPurpose.Migration || t.Purpose == TaskPurpose.Monitoring))

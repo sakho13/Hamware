@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v21の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v22の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 21;
+    private const int Version = 22;
     internal const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -80,11 +80,14 @@ internal static class CampaignJournal
         bool legacyCsv = version < 16 || input.ReadBoolean();
         byte passed = version >= 17 ? input.ReadByte() : (byte)0;
         Require((passed & ~30) == 0);
+        int loadStart = version >= 22 ? ReadCount(input, currentWeek) : currentWeek;
+        Require(loadStart >= technologyStart);
         // 第1週の未割当状態は、手動保存後にも初期構成を選び直せる。
         if (prefix != null && prefix.Game.InitialPlatform != initial) prefix = null;
         if (prefix == null)
         {
             prefix = new Prefix(ProductCatalog.Create(id, seed, method));
+            prefix.Game.LoadStartWeek = loadStart;
             prefix.Game.LegacyCsv = legacyCsv;
             prefix.Game.ReadingLegacy = version < 17;
             prefix.Game.LegacyPassed = passed;
@@ -97,6 +100,7 @@ internal static class CampaignJournal
             Require(prefix.Game.GrowthStartWeek == growthStart && prefix.Game.TechnologyStartWeek == technologyStart);
             Require(prefix.Game.ChangeStartWeek == changeStart && prefix.Game.Process.Method == method);
             Require(prefix.Game.LegacyCsv == legacyCsv && prefix.Game.LegacyPassed == passed);
+            Require(prefix.Game.LoadStartWeek == loadStart);
             stream.Position = prefix.Offset;
         }
 
@@ -243,8 +247,11 @@ internal static class CampaignJournal
                         var platform = HostingPlatform.Find(ReadId(input));
                         byte redis = input.ReadByte();
                         Require(redis <= 1);
+                        int apiCount = version >= 22 ? input.ReadByte() : 1;
+                        int flags = version >= 22 ? input.ReadByte() : 0;
+                        Require(flags <= 3 && (game.CurrentWeek >= game.LoadStartWeek || apiCount == 1 && flags == 0));
                         Require(Deployment.TryCreate(platform, TechnologyStack.Find(stack), redis == 1,
-                            out var target, out _));
+                            apiCount, (flags & 1) != 0, (flags & 2) != 0, out var target, out _));
                         Require(game.TryDeploy(target, out _));
                     }
                     else
@@ -384,6 +391,7 @@ internal static class CampaignJournal
         if (version >= 8) output.Write((byte)game.Process.Method);
         if (version >= 16) output.Write(game.LegacyCsv);
         if (version >= 17) output.Write(game.LegacyPassed);
+        if (version >= 22) output.Write(game.LoadStartWeek);
         var findings = game.Findings.ToLookup(f => (f.Week, f.OrderIndex));
         var releases = game.Releases.ToLookup(r => r.Week);
         var improvements = game.WorkOrders.ToLookup(i => i.Week);
@@ -436,6 +444,11 @@ internal static class CampaignJournal
                     WriteId(output, target.Stack.Id);
                     if (version >= 20) WriteId(output, target.Platform.Id);
                     if (version >= 21) output.Write(target.Redis);
+                    if (version >= 22)
+                    {
+                        output.Write((byte)target.ApiCount);
+                        output.Write((byte)((target.DatabaseBoost ? 1 : 0) | (target.Optimized ? 2 : 0)));
+                    }
                 }
                 else WriteId(output, order.SourceId);
             }
@@ -548,6 +561,12 @@ internal static class CampaignJournal
             WriteId(output, game.Stack.Id);
             if (version >= 20) WriteId(output, game.Platform.Id);
             if (version >= 21) output.Write(game.CurrentDeployment.Redis);
+            if (version >= 22)
+            {
+                WriteId(output, game.CurrentDeployment.Id);
+                output.Write(game.LastWeekResult?.Load?.Api.OverloadWeeks ?? 0);
+                output.Write(game.LastWeekResult?.Load?.Database.OverloadWeeks ?? 0);
+            }
             output.Write(game.Monitoring);
             foreach (var employee in game.Employees)
                 foreach (TechnologyId technology in Enum.GetValues(typeof(TechnologyId)))

@@ -239,7 +239,8 @@ public partial class GameSimulation
         var random = new WeekRandom(RandomState, DrawOverride);
         var additions = new List<DevelopmentTask>();
         var incidents = IncidentRules.Prepare(this, prepared, random, additions);
-        var customers = CustomerRules.Prepare(this, prepared, incidents, random, additions);
+        var load = Definition != null && CurrentWeek >= LoadStartWeek ? ForecastLoad(CurrentDeployment) : null;
+        var customers = CustomerRules.Prepare(this, prepared, incidents, random, additions, load);
         var process = PrepareProcess(prepared, additions);
         var feedback = CustomerRules.ProcessFeedback(this, prepared, customers);
         var change = PrepareChange(prepared, additions, process.Phase);
@@ -253,7 +254,7 @@ public partial class GameSimulation
         var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
             activeStack == null ? null : CurrentDeployment, activeStack == null ? null : nextDeployment,
-            Monitoring, nextMonitoring,
+            Monitoring, nextMonitoring, load,
             change, deals, prepared.Ai, Process, process, feedback,
             CsvEvent?.Week == CurrentWeek ? CsvEvent : null,
             _findings.Where(f => f.Week == CurrentWeek || prepared.TaskResults.Any(t => f.RequiredTasks.Contains(t.TaskId))));

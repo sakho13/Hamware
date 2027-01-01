@@ -182,7 +182,10 @@ public class WeeklyScheduleTests
         Assert.IsTrue(game.Employees.All(e => e.Schedule.IsStandard));
         Assert.AreEqual(10m, game.Employees[0].Fatigue);
         Assert.AreEqual(30, game.Employees[1].AssignedHours);
+        Assert.AreEqual(2, game.LoadStartWeek);
+        Assert.IsNull(game.LastWeekResult.Load);
         var expected = Create();
+        expected.LoadStartWeek = 2; // v9の確定済み第1週は負荷判定の対象外。
         expected.TryAllocateHours(expected.Employees[0], expected.Tasks[0], 40);
         expected.AdvanceWeek();
         expected.TryAllocateHours(expected.Employees[1], expected.Tasks[1], 30);

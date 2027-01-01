@@ -128,10 +128,14 @@ public class MilestoneAlbumTests
         Assert.AreEqual(1, restored.Milestones.ReleaseCount);
         Assert.AreEqual(2, Award(restored, "incident").Week);
         Assert.IsNull(restored.LastWeekResult.Releases.Single().ProductVersion);
+        Assert.AreEqual(3, restored.LoadStartWeek);
+        Assert.IsNull(restored.LastWeekResult.Load);
         var expected = FirstRelease(legacy: true);
+        expected.LoadStartWeek = 3; // v8の確定済み2週は負荷判定の対象外。
         expected.AdvanceWeek();
         expected.AdvanceWeek();
         restored.AdvanceWeek();
+        Assert.IsNotNull(restored.LastWeekResult.Load);
         CollectionAssert.AreEqual(CampaignJournal.ValidateForSave(expected, true), CampaignJournal.ValidateForSave(restored, true));
     }
 

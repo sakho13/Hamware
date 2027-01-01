@@ -118,6 +118,19 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .stack-current { -unity-text-align: middle-center; color: rgb(48,108,76); -unity-font-style: bold; }
 .stack-card .primary:disabled { background-color: rgb(227,230,217); color: rgb(77,89,75); }
 .stack-value { color: rgb(36,95,64); font-size: 18px; -unity-font-style: bold; }
+.load-comparison { flex-direction: row; flex-shrink: 0; margin: 2px 0 4px; }
+.load-meter { flex-basis: 0; flex-grow: 1; background-color: #e7f2ea; padding: 8px 16px; border-radius: 12px; margin: 0 3px; }
+.load-heading { color: #154d3c; font-size: 18px; -unity-font-style: bold; margin: 0; }
+.load-reading { color: #365148; font-size: 16px; margin: 0; }
+.load-track { height: 7px; border-radius: 4px; margin: 5px 0; background-color: #ffffff; }
+.load-fill { flex-grow: 1; border-radius: 4px; background-color: #338468; }
+.load-meter.load-warning { background-color: #fff0cf; }
+.load-warning .load-heading { color: #77470a; }
+.load-warning .load-fill { background-color: #c77a13; }
+.load-meter.load-high { background-color: #ffe7db; }
+.load-high .load-heading { color: #963f24; }
+.load-high .load-fill { background-color: #c9452e; }
+.load-message { flex-grow: 1; color: #3d5447; font-size: 17px; background-color: #eeeee6; padding: 9px 14px; border-radius: 10px; }
 .diagram-launch { position: absolute; right: 30px; top: 14px; background-color: #e2efe5; color: #195b44; -unity-font-style: bold; }
 .diagram-panel { width: 1280px; max-width: 96%; padding: 22px 28px; }
 .diagram-panel .modal-title { margin-bottom: 8px; color: #214c3c; }

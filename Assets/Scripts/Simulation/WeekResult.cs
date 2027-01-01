@@ -24,6 +24,7 @@ public sealed class WeekResult
     public HostingPlatform NextPlatform => NextDeployment?.Platform;
     public TechnologyStack Stack => CurrentDeployment?.Stack;
     public TechnologyStack NextStack => NextDeployment?.Stack;
+    public ServiceLoad Load { get; }
     public bool Monitoring { get; }
     public bool NextMonitoring { get; }
     public IReadOnlyList<SalesDeal> Deals { get; }
@@ -38,7 +39,7 @@ public sealed class WeekResult
     internal WeekResult(int week, IEnumerable<EmployeeWeekResult> employees,
         IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
         IEnumerable<Release> releases, IncidentState incidents, CustomerState customers,
-        Deployment deployment, Deployment nextDeployment, bool monitoring, bool nextMonitoring, ChangeRequest change,
+        Deployment deployment, Deployment nextDeployment, bool monitoring, bool nextMonitoring, ServiceLoad load, ChangeRequest change,
         IReadOnlyList<SalesDeal> deals, AiWeek ai, ProcessState process, ProcessState nextProcess, string feedback, CsvDiscovery csvEvent = null,
         IEnumerable<DevelopmentFinding> findings = null)
     {
@@ -47,6 +48,7 @@ public sealed class WeekResult
         Customers = customers;
         CurrentDeployment = deployment;
         NextDeployment = nextDeployment;
+        Load = load;
         Monitoring = monitoring;
         NextMonitoring = nextMonitoring;
         Change = change;
