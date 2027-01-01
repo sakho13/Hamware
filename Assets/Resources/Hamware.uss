@@ -118,6 +118,22 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .stack-current { -unity-text-align: middle-center; color: rgb(48,108,76); -unity-font-style: bold; }
 .stack-card .primary:disabled { background-color: rgb(227,230,217); color: rgb(77,89,75); }
 .stack-value { color: rgb(36,95,64); font-size: 18px; -unity-font-style: bold; }
+.platform-panel { width: 1250px; padding: 24px; }
+.platform-panel .modal-title { color: #214c3c; margin-bottom: 10px; }
+.platform-hint { margin-left: 6px; color: #425b4b; font-size: 17px; }
+.platform-panel .stack-card { padding: 14px 18px; margin-top: 14px; }
+.platform-panel .planned-stack { border-color: #bd853d; background-color: #fff2d8; }
+.platform-heading { flex-direction: row; align-items: center; justify-content: space-between; }
+.platform-provider { color: #55685e; font-size: 16px; -unity-font-style: bold; }
+.platform-badge { padding: 3px 12px; border-radius: 8px; background-color: #e4e7df; color: #495b51; font-size: 15px; }
+.active-stack .platform-badge { background-color: #28654a; color: white; }
+.planned-stack .platform-badge { background-color: #f4c87f; color: #633810; }
+.platform-title { font-size: 22px; -unity-font-style: bold; color: #174b3b; margin-top: 7px; }
+.platform-caption { font-size: 16px; color: #4b6355; padding-bottom: 12px; border-bottom-width: 1px; border-bottom-color: #d6dfd0; margin-bottom: 6px; }
+.platform-panel .stack-value { font-size: 17px; }
+.platform-panel .stack-card .primary { margin-top: 10px; }
+.platform-panel .tech-ops { padding: 12px 18px; }
+.platform-status { color: #204d3c; font-size: 18px; -unity-font-style: bold; margin-bottom: 5px; }
 .tech-ops { flex-direction: row; align-items: center; padding: 10px 18px 18px; background-color: rgb(239,242,237); border-radius: 12px; margin: 0 6px 6px; }
 .tech-ops .employee-info { flex-basis: 0; flex-grow: 1; }
 .tech-note, .practice { color: rgb(47,101,82); font-size: 15px; margin: 3px 0 7px; }

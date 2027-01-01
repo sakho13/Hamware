@@ -186,6 +186,9 @@ public class PrototypeSessionTests
         Assert.IsFalse(session.TryMigrate("node-pg", out var message));
         StringAssert.Contains("ふりかえり", message);
         Assert.IsFalse(session.TryChooseInitialStack("node-pg", out _));
+        Assert.IsFalse(session.TryChoosePlatform(HostingPlatform.Ec2, out _));
+        Assert.IsFalse(session.TryMigrateTo(HostingPlatform.Fargate, out _));
+        Assert.IsNull(game.Migration);
         Assert.IsFalse(session.TryAddMonitoring(out _));
         session.ContinuePlanning();
         Assert.IsTrue(session.TryRelease(game.Features[0].Id, out _));

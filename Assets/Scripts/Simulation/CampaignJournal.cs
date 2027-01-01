@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v19の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v20の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 19;
+    private const int Version = 20;
     internal const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -70,8 +70,9 @@ internal static class CampaignJournal
         int growthStart = version == 1 ? currentWeek : ReadCount(input, currentWeek);
         Require(growthStart >= 1);
         int technologyStart = version >= 4 ? ReadCount(input, currentWeek) : currentWeek;
-        var initial = version >= 4 ? TechnologyStack.Find(ReadId(input)) : TechnologyStack.Sql;
-        Require(technologyStart >= growthStart && initial != null);
+        var stackId = version >= 4 ? ReadId(input) : TechnologyStack.Sql.Id;
+        var initial = version >= 20 ? HostingPlatform.Find(ReadId(input)) : HostingPlatform.DefaultFor(stackId);
+        Require(technologyStart >= growthStart && initial != null && initial.Stack.Id == stackId);
         int changeStart = version >= 5 ? ReadCount(input, currentWeek) : currentWeek;
         Require(changeStart >= technologyStart);
         var method = version >= 8 ? (DevelopmentProcess)input.ReadByte() : DevelopmentProcess.Free;
@@ -80,7 +81,7 @@ internal static class CampaignJournal
         byte passed = version >= 17 ? input.ReadByte() : (byte)0;
         Require((passed & ~30) == 0);
         // 第1週の未割当状態は、手動保存後にも初期構成を選び直せる。
-        if (prefix != null && prefix.Game.InitialStack != initial) prefix = null;
+        if (prefix != null && prefix.Game.InitialPlatform != initial) prefix = null;
         if (prefix == null)
         {
             prefix = new Prefix(ProductCatalog.Create(id, seed, method));
@@ -236,7 +237,9 @@ internal static class CampaignJournal
                     Require(game.TryAddImprovement((TaskType)input.ReadInt32(), out _));
                     break;
                 case TaskPurpose.Migration:
-                    Require(game.TryMigrate(ReadId(input), out _));
+                    var stack = ReadId(input);
+                    if (version >= 20) Require(game.TryMigrate(stack, ReadId(input), out _));
+                    else Require(game.TryMigrate(stack, out _));
                     break;
                 case TaskPurpose.Monitoring:
                     Require(ReadId(input) == game.Stack.Id && game.TryAddMonitoring(out _));
@@ -360,7 +363,8 @@ internal static class CampaignJournal
         if (version >= 4)
         {
             output.Write(game.TechnologyStartWeek);
-            WriteId(output, game.InitialStack.Id);
+            WriteId(output, game.InitialPlatform.Stack.Id);
+            if (version >= 20) WriteId(output, game.InitialPlatform.Id);
         }
 
         if (version >= 5) output.Write(game.ChangeStartWeek);
@@ -413,6 +417,12 @@ internal static class CampaignJournal
                 var order = orders[i];
                 if (version >= 4) output.Write((byte)order.Purpose);
                 if (order.Purpose == TaskPurpose.Improvement) output.Write((int)order.Type);
+                else if (order.Purpose == TaskPurpose.Migration)
+                {
+                    var target = HostingPlatform.Find(order.SourceId);
+                    WriteId(output, target.Stack.Id);
+                    if (version >= 20) WriteId(output, target.Id);
+                }
                 else WriteId(output, order.SourceId);
             }
 
@@ -522,6 +532,7 @@ internal static class CampaignJournal
         if (version >= 4)
         {
             WriteId(output, game.Stack.Id);
+            if (version >= 20) WriteId(output, game.Platform.Id);
             output.Write(game.Monitoring);
             foreach (var employee in game.Employees)
                 foreach (TechnologyId technology in Enum.GetValues(typeof(TechnologyId)))
@@ -594,10 +605,13 @@ internal static class CampaignJournal
         foreach (var t in game.Tasks)
         {
             output.Write(t.Id.ToByteArray());
-            output.Write(t.Name);
+            // v19までは移行先のアプリ名と技術IDが照合対象だった。
+            var legacy = version < 20 && t.Purpose == TaskPurpose.Migration
+                ? HostingPlatform.Find(t.SourceId).Stack : null;
+            output.Write(legacy == null ? t.Name : legacy.Name + " へ移行");
             output.Write((int)t.Type);
             output.Write((int)t.Purpose);
-            output.Write(t.SourceId ?? "");
+            output.Write(legacy?.Id ?? t.SourceId ?? "");
             output.Write(t.RequiredProgressHours);
             output.Write(t.CompletedProgressHours);
             var prerequisites = game.GetPrerequisites(t);

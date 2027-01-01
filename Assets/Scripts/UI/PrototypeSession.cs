@@ -152,6 +152,18 @@ public sealed class PrototypeSession
         return Simulation.TryMigrate(id, out reason);
     }
 
+    public bool TryChoosePlatform(HostingPlatform target, out string reason)
+    {
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
+        return Simulation.TryChooseInitialStack(target?.Stack.Id, target?.Id, out reason);
+    }
+
+    public bool TryMigrateTo(HostingPlatform target, out string reason)
+    {
+        if (IsShowingReport) { reason = ReportOpenMessage; return false; }
+        return Simulation.TryMigrate(target?.Stack.Id, target?.Id, out reason);
+    }
+
     public bool TryAddMonitoring(out string reason)
     {
         if (IsShowingReport) { reason = ReportOpenMessage; return false; }

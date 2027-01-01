@@ -18,8 +18,10 @@ public sealed class WeekResult
     public IReadOnlyList<Release> Releases { get; }
     public IncidentState Incidents { get; }
     public CustomerState Customers { get; }
-    public TechnologyStack Stack { get; }
-    public TechnologyStack NextStack { get; }
+    public HostingPlatform Platform { get; }
+    public HostingPlatform NextPlatform { get; }
+    public TechnologyStack Stack => Platform?.Stack;
+    public TechnologyStack NextStack => NextPlatform?.Stack;
     public bool Monitoring { get; }
     public bool NextMonitoring { get; }
     public IReadOnlyList<SalesDeal> Deals { get; }
@@ -34,15 +36,15 @@ public sealed class WeekResult
     internal WeekResult(int week, IEnumerable<EmployeeWeekResult> employees,
         IEnumerable<TaskWeekResult> tasks, ProductWeekResult product,
         IEnumerable<Release> releases, IncidentState incidents, CustomerState customers,
-        TechnologyStack stack, TechnologyStack nextStack, bool monitoring, bool nextMonitoring, ChangeRequest change,
+        HostingPlatform platform, HostingPlatform nextPlatform, bool monitoring, bool nextMonitoring, ChangeRequest change,
         IReadOnlyList<SalesDeal> deals, AiWeek ai, ProcessState process, ProcessState nextProcess, string feedback, CsvDiscovery csvEvent = null,
         IEnumerable<DevelopmentFinding> findings = null)
     {
         Releases = releases.ToList().AsReadOnly();
         Incidents = incidents;
         Customers = customers;
-        Stack = stack;
-        NextStack = nextStack;
+        Platform = platform;
+        NextPlatform = nextPlatform;
         Monitoring = monitoring;
         NextMonitoring = nextMonitoring;
         Change = change;

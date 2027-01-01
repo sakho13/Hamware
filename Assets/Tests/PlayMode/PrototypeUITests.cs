@@ -1348,6 +1348,52 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Platform_KeepNodeAndPostgresDuringMoveToFargate()
+    {
+        Click("technology");
+        Click("choose-aws-fargate");
+        Assert.AreSame(HostingPlatform.Fargate, Game.Platform);
+        Assert.AreEqual(0, Game.AllocatedHours);
+        Click("technology");
+        Click("choose-node-pg");
+        Assert.AreSame(HostingPlatform.Ec2, Game.Platform);
+        AdvanceAndContinue();
+        Click("technology");
+        Assert.AreEqual(3, _ui.Root.Query(className: "stack-card").ToList().Count);
+        yield return Capture("platform-routes.png", 1280, 720);
+        Click("migrate-aws-fargate");
+        Assert.AreEqual(24, Game.Migration.RequiredProgressHours);
+        Allocate(Game.Employees[0], Game.Migration, 24);
+        Click("close-planner");
+        PassMinutes(180);
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Click("technology");
+        Assert.AreSame(HostingPlatform.Ec2, Game.Platform);
+        Assert.IsFalse(_ui.Root.Q<Button>("migrate-firebase").enabledInHierarchy);
+        StringAssert.Contains("3/24h", _ui.Root.Q<Label>("platform-status").text);
+        yield return Capture("platform-progress.png", 1280, 720);
+        Click("close-technology");
+        Click("advance");
+        Click("confirm-week");
+        Click("report-details");
+        var line = _ui.Root.Q<Label>("stack-result").text;
+        StringAssert.Contains("EC2", line);
+        StringAssert.Contains("Fargate", line);
+        Click("continue");
+        Click("load-auto");
+        Click("confirm-load");
+        Click("continue");
+        Assert.AreSame(HostingPlatform.Fargate, Game.Platform);
+        Assert.AreSame(TechnologyStack.Sql, Game.Stack);
+        Click("technology");
+        StringAssert.Contains("16h", string.Join(" ", _ui.Root.Q("platform-aws-ec2").Query<Label>().ToList().Select(l => l.text)));
+        yield return Capture("platform-live.png", 1280, 720);
+        Click("close-technology");
+    }
+
+    [UnityTest]
     public IEnumerator Technology_CompareMigrateMonitorAndResume()
     {
         Click("technology");
@@ -1369,6 +1415,8 @@ public class PrototypeUITests
         Click("continue");
         Publish("release-" + Game.Features[0].Id);
         Click("technology");
+        Assert.IsTrue(_ui.Root.Q("platform-aws-fargate").Query<Label>().ToList().Any(l => l.text == "72h"));
+        yield return Capture("platform-firebase.png", 1280, 720);
         Click("migrate-node-pg");
         Click("technology");
         Assert.IsFalse(_ui.Root.Q<Button>("migrate-node-pg").enabledInHierarchy);
