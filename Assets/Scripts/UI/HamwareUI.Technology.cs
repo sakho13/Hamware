@@ -11,9 +11,9 @@ public sealed partial class HamwareUI
         var monitor = Game.MonitoringTask;
         string status = Game.Monitoring ? "API監視中" : monitor == null ? "API監視は未導入" :
             $"API監視を導入中  {TechnicalProgress(monitor)}";
-        status = $"稼働中　{Game.Platform.Name}　／　{status}";
+        status = $"稼働中　{Game.CurrentDeployment.Name}　／　{status}";
         return Game.Migration == null ? status :
-            $"{status}\n移行先　{Game.MigrationTarget.Name}　{TechnicalProgress(Game.Migration)}";
+            $"{status}\n移行先　{Game.PlannedDeployment.Name}　{TechnicalProgress(Game.Migration)}";
     }
 
     private static VisualElement TechnologyLabel(TechnologyId technology)
@@ -86,6 +86,7 @@ public sealed partial class HamwareUI
         var panel = Modal("技術構成と実行基盤");
         panel.AddToClassList("tech-panel");
         panel.AddToClassList("platform-panel");
+        panel.Add(ActionButton("構成図を開く", "open-architecture", () => OpenArchitecture(), "diagram-launch"));
         var scroll = new ScrollView { name = "technology-scroll" };
         string hint = Game.CanChooseInitialStack ? "初期構成はどれも構築済み（0h）。おしごとを頼む前なら選び直せるよ。" :
             Game.CurrentWeek == 1 ? "予定が入ったので初期構成は決定。第2週から移行できるよ。" :
@@ -115,31 +116,35 @@ public sealed partial class HamwareUI
 
     private VisualElement PlatformCard(HostingPlatform platform)
     {
-        var stack = platform.Stack;
+        var option = Game.MigrationTarget == platform && Game.Platform != platform
+            ? Game.PlannedDeployment : Game.CurrentDeployment.OnPlatform(platform);
+        var stack = option.Stack;
         var card = Box("stack-card");
         card.name = "platform-" + platform.Id;
         bool current = Game.Platform == platform;
         bool planned = Game.MigrationTarget == platform;
         if (current) card.AddToClassList("active-stack");
-        if (planned) card.AddToClassList("planned-stack");
+        if (planned && !current) card.AddToClassList("planned-stack");
+        string badge = current ? (planned ? "稼働中・変更予定" : "稼働中") : planned ? "移行先" : "候補";
         var heading = Box("platform-heading");
         heading.Add(Text(platform == HostingPlatform.Firebase ? "Google" : "AWS", "platform-provider"));
-        heading.Add(Text(current ? "稼働中" : planned ? "移行先" : "候補", "platform-badge"));
+        heading.Add(Text(badge, "platform-badge"));
         card.Add(heading);
         card.Add(Text(platform.Name, "platform-title"));
         card.Add(Text(platform == HostingPlatform.Ec2 ? "APIとDBを1台にまとめる" :
             platform == HostingPlatform.Fargate ? "APIとDBを別々に増やせる" : "APIとDBで習熟を共有する", "platform-caption"));
         card.Add(StackRoles(stack));
+        if (option.Redis) card.Add(Text("Redis  ／  キャッシュ", "growth-note"));
         StackMetric(card, "運用の手間", platform.Operations);
         StackMetric(card, "拡張性", platform.Scalability);
         StackMetric(card, "API・DB 開発", $"×{N(stack.DevelopmentRate)}");
         StackMetric(card, "障害復旧", $"×{N(stack.RecoveryRate)}");
         StackMetric(card, "API監視の導入", $"{stack.MonitoringHours}h", TechnologyIcon.Monitoring());
-        int hours = platform.MigrationHoursFrom(Game.Platform);
-        StackMetric(card, Game.CurrentWeek == 1 ? "第2週以降の移行" : "構築込みの移行", current ? "不要" : $"{hours}h");
+        int hours = Game.CurrentDeployment.EstimateTo(planned ? Game.PlannedDeployment : option).TotalHours;
+        StackMetric(card, Game.CurrentWeek == 1 ? "第2週以降の移行" : "構築込みの移行", current && !planned ? "不要" : $"{hours}h");
         // 既存2構成の操作名を保ち、同じ技術構成のFargateを別のボタンで選ぶ。
-        string key = platform == HostingPlatform.Fargate ? platform.Id : stack.Id;
-        if (current) card.Add(Text("利用中", "stack-current"));
+        string key = platform == HostingPlatform.Fargate ? platform.Id : platform.Stack.Id;
+        if (current) card.Add(Text(planned ? "変更中　" + TechnicalProgress(Game.Migration) : "利用中", "stack-current"));
         else if (Game.CurrentWeek == 1)
         {
             var choose = ActionButton("初期構成にする", "choose-" + key, () =>
@@ -153,12 +158,20 @@ public sealed partial class HamwareUI
         }
         else
         {
-            var migrate = ActionButton(planned ? "移行中　" + TechnicalProgress(Game.Migration) : "移行作業を追加", "migrate-" + key, () =>
+            bool removesCache = Game.CurrentDeployment.Redis && !option.Redis;
+            string action = planned ? "移行中　" + TechnicalProgress(Game.Migration)
+                : removesCache ? "撤去を含む変更を確認" : "移行作業を追加";
+            var migrate = ActionButton(action, "migrate-" + key, () =>
             {
+                if (removesCache)
+                {
+                    OpenArchitecture(option);
+                    return;
+                }
                 bool ok = Session.TryMigrateTo(platform, out _message);
                 ShowTechnicalWork(ok ? Game.Migration : null);
             }, "primary");
-            migrate.SetEnabled(Game.CanMigrate(stack.Id, platform.Id, out var reason));
+            migrate.SetEnabled(Game.CanDeploy(option, out var reason));
             migrate.tooltip = reason;
             card.Add(migrate);
         }
@@ -184,10 +197,10 @@ public sealed partial class HamwareUI
     private static void DrawTechnologyReport(VisualElement scroll, WeekResult report)
     {
         if (report.Stack == null) return;
-        string status = report.NextPlatform != report.Platform ?
-            $"\n翌週から {report.NextStack.Name}　／　{report.NextPlatform.Name}" : "";
+        string status = report.NextDeployment != report.CurrentDeployment ?
+            $"\n翌週から {report.NextDeployment.Application}　／　{report.NextPlatform.Name}" : "";
         string monitoring = report.Monitoring ? "監視中" : report.NextMonitoring ? "翌週から監視開始" : "監視なし";
-        var line = Text($"React + {report.Stack.Name}　／　{report.Platform.Name}　／　{monitoring}{status}", "tech-note");
+        var line = Text($"React + {report.CurrentDeployment.Application}　／　{report.Platform.Name}　／　{monitoring}{status}", "tech-note");
         line.name = "stack-result";
         scroll.Add(line);
         foreach (var t in report.Tasks.Where(t => t.Purpose == TaskPurpose.Migration || t.Purpose == TaskPurpose.Monitoring))

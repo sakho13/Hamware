@@ -1357,12 +1357,12 @@ public class PrototypeUITests
         var table = _ui.Root.Q("practice-table");
         var rows = table.Query(className: "practice-row").ToList();
         Assert.AreEqual(members + 1, rows.Count);
-        Assert.AreEqual(4, rows[0].Query<TechnologyIcon>().ToList().Count);
+        Assert.AreEqual(5, rows[0].Query<TechnologyIcon>().ToList().Count);
         for (int i = 0; i < members; i++)
         {
             var row = rows[i + 1];
             Assert.AreEqual(Game.Employees[i].Name, row.Q<Label>(className: "practice-person").text);
-            Assert.AreEqual(4, row.Query<Label>(className: "practice-cell").ToList().Count);
+            Assert.AreEqual(5, row.Query<Label>(className: "practice-cell").ToList().Count);
         }
         _ui.Root.Q<ScrollView>("technology-scroll").ScrollTo(table);
         yield return Capture($"practice-{members}.png", 1280, 720);
@@ -1399,6 +1399,88 @@ public class PrototypeUITests
         Click("technology");
         StringAssert.Contains("API監視を導入中", _ui.Root.Q<Label>("platform-status").text);
         yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator Diagram_PreviewCancelAndResumeCombinedMigration()
+    {
+        Click("technology");
+        Click("open-architecture");
+        Assert.IsNull(_ui.Root.Q("node-alb"));
+        Assert.IsNull(_ui.Root.Q("node-redis"));
+        Assert.IsNull(_ui.Root.Q("apply-architecture"));
+        Click("node-db");
+        StringAssert.Contains("同じEC2", _ui.Root.Q<Label>("diagram-detail").text);
+        yield return Capture("diagram-ec2.png", 1280, 720);
+        Click("close-architecture");
+        Click("close-technology");
+        AdvanceAndContinue();
+        Click("technology");
+        Click("open-architecture");
+        Click("select-firebase-managed");
+        Assert.IsNotNull(_ui.Root.Q("node-firebase"));
+        Assert.IsNull(_ui.Root.Q("node-db"));
+        Click("toggle-redis");
+        StringAssert.Contains("Redis", _ui.Root.Q<Label>("diagram-notice").text);
+        Assert.IsNull(_ui.Root.Q("node-redis"));
+        yield return Capture("diagram-firebase.png", 1280, 720);
+        Click("select-aws-fargate");
+        Click("remove-database");
+        StringAssert.Contains("DB", _ui.Root.Q<Label>("diagram-notice").text);
+        Click("select-node-mysql");
+        Click("toggle-redis");
+        Click("node-redis");
+        Assert.IsNotNull(_ui.Root.Q("node-alb"));
+        StringAssert.Contains("60h", _ui.Root.Q<Label>("diagram-total").text);
+        yield return Capture("diagram-preview.png", 1280, 720);
+        Click("diagram-zoom");
+        Assert.IsTrue(_ui.Root.Q("request-path").ClassListContains("zoomed-path"));
+        Assert.IsTrue(_ui.Root.Q("node-redis").ClassListContains("node-selected"));
+        yield return Capture("diagram-zoom.png", 1280, 720);
+        var path = _ui.Root.Q<ScrollView>("request-path");
+        yield return null;
+        yield return null;
+        Assert.LessOrEqual(_ui.Root.Q("node-redis").worldBound.xMax, path.contentViewport.worldBound.xMax + 1);
+        Click("diagram-live");
+        Assert.IsNull(_ui.Root.Q("node-redis"));
+        Assert.IsFalse(_ui.Root.Q<Button>("apply-architecture").enabledInHierarchy);
+        Click("close-architecture");
+        Assert.IsNull(Game.Migration);
+        Click("open-architecture");
+        Click("select-aws-fargate");
+        Click("select-node-mysql");
+        Click("toggle-redis");
+        Click("apply-architecture");
+        Assert.AreEqual(60, Game.Migration.RequiredProgressHours);
+        Allocate(Game.Employees[0], Game.Migration, 40);
+        Allocate(Game.Employees[1], Game.Migration, 20);
+        Click("close-planner");
+        PassMinutes(180);
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Click("technology");
+        Click("open-architecture");
+        Assert.IsNull(_ui.Root.Q("apply-architecture"));
+        Assert.IsTrue(Game.PlannedDeployment.Redis);
+        Assert.IsFalse(Game.CurrentDeployment.Redis);
+        StringAssert.Contains("6/60h", _ui.Root.Q<Label>("diagram-total").text);
+        yield return Capture("diagram-resume.png", 1280, 720);
+        Click("close-architecture");
+        Click("close-technology");
+        Click("advance");
+        Click("confirm-week");
+        Click("report-details");
+        StringAssert.Contains("MySQL + Redis", _ui.Root.Q<Label>("stack-result").text);
+        Click("continue");
+        Click("technology");
+        Click("open-architecture");
+        Assert.IsTrue(Game.CurrentDeployment.Redis);
+        Assert.IsNull(Game.Migration);
+        Click("node-db");
+        yield return Capture("diagram-live.png", 1280, 720);
+        Click("toggle-redis");
+        StringAssert.Contains("4h", _ui.Root.Q<Label>("diagram-total").text);
     }
 
     [UnityTest]

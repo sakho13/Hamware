@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v20の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v21の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 20;
+    private const int Version = 21;
     internal const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -238,8 +238,21 @@ internal static class CampaignJournal
                     break;
                 case TaskPurpose.Migration:
                     var stack = ReadId(input);
-                    if (version >= 20) Require(game.TryMigrate(stack, ReadId(input), out _));
-                    else Require(game.TryMigrate(stack, out _));
+                    if (version >= 21)
+                    {
+                        var platform = HostingPlatform.Find(ReadId(input));
+                        byte redis = input.ReadByte();
+                        Require(redis <= 1);
+                        Require(Deployment.TryCreate(platform, TechnologyStack.Find(stack), redis == 1,
+                            out var target, out _));
+                        Require(game.TryDeploy(target, out _));
+                    }
+                    else
+                    {
+                        Require(stack != TechnologyStack.MySql.Id);
+                        if (version == 20) Require(game.TryMigrate(stack, ReadId(input), out _));
+                        else Require(game.TryMigrate(stack, out _));
+                    }
                     break;
                 case TaskPurpose.Monitoring:
                     Require(ReadId(input) == game.Stack.Id && game.TryAddMonitoring(out _));
@@ -419,9 +432,10 @@ internal static class CampaignJournal
                 if (order.Purpose == TaskPurpose.Improvement) output.Write((int)order.Type);
                 else if (order.Purpose == TaskPurpose.Migration)
                 {
-                    var target = HostingPlatform.Find(order.SourceId);
+                    var target = Deployment.Find(order.SourceId);
                     WriteId(output, target.Stack.Id);
-                    if (version >= 20) WriteId(output, target.Id);
+                    if (version >= 20) WriteId(output, target.Platform.Id);
+                    if (version >= 21) output.Write(target.Redis);
                 }
                 else WriteId(output, order.SourceId);
             }
@@ -533,10 +547,13 @@ internal static class CampaignJournal
         {
             WriteId(output, game.Stack.Id);
             if (version >= 20) WriteId(output, game.Platform.Id);
+            if (version >= 21) output.Write(game.CurrentDeployment.Redis);
             output.Write(game.Monitoring);
             foreach (var employee in game.Employees)
                 foreach (TechnologyId technology in Enum.GetValues(typeof(TechnologyId)))
                 {
+                    // 旧版の照合では当時の4技術だけを、当時の順序で書き出す。
+                    if (version < 21 && technology == TechnologyId.MySql) continue;
                     WriteId(output, technology.ToString());
                     output.Write(employee.TechnologyHours(technology));
                 }

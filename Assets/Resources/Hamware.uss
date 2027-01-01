@@ -118,6 +118,32 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .stack-current { -unity-text-align: middle-center; color: rgb(48,108,76); -unity-font-style: bold; }
 .stack-card .primary:disabled { background-color: rgb(227,230,217); color: rgb(77,89,75); }
 .stack-value { color: rgb(36,95,64); font-size: 18px; -unity-font-style: bold; }
+.diagram-launch { position: absolute; right: 30px; top: 14px; background-color: #e2efe5; color: #195b44; -unity-font-style: bold; }
+.diagram-panel { width: 1280px; max-width: 96%; padding: 22px 28px; }
+.diagram-panel .modal-title { margin-bottom: 8px; color: #214c3c; }
+.diagram-content, .diagram-content ScrollView { flex-shrink: 1; min-height: 0; }
+.diagram-controls { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+.diagram-controls Button { padding: 7px 15px; }
+.diagram-name, .diagram-total { flex-grow: 1; margin: 0 16px; color: #1b5948; font-size: 20px; -unity-font-style: bold; }
+.diagram-total { -unity-text-align: middle-right; }
+.diagram-key { color: #2a5647; margin: 0 10px; -unity-font-style: bold; }
+.diagram-controls .selected-option { background-color: #ffedc6; border-color: #bc7b27; color: #76400a; -unity-font-style: bold; }
+.diagram-content .request-path { margin: 6px 0; border-radius: 14px; background-color: #e9f1e9; flex-shrink: 0; }
+.request-path .unity-scroll-view__content-container { flex-grow: 1; }
+.diagram-route { flex-direction: row; flex-grow: 1; align-items: center; justify-content: center; padding: 10px 14px; }
+.diagram-link { align-self: stretch; flex-shrink: 0; width: 49px; }
+.diagram-node { width: 166px; height: 116px; flex-shrink: 0; margin: 4px; padding: 5px; border-width: 2px; border-radius: 12px; align-items: center; justify-content: center; border-color: #c5d8cd; background-color: #fffef8; }
+.diagram-node:hover, .diagram-node.node-selected { background-color: #fff3d6; border-color: #c8872a; }
+.diagram-node .tech-icon { width: 28px; height: 28px; margin: 0; }
+.node-title { margin: 2px 0 0; font-size: 19px; -unity-font-style: bold; color: #133e32; }
+.node-role { margin: 0; font-size: 16px; color: #3c5b52; }
+.zoomed-path .diagram-node { width: 232px; height: 154px; }
+.zoomed-path .tech-icon { width: 40px; height: 40px; }
+.zoomed-path .node-title { font-size: 27px; }
+.zoomed-path .node-role { font-size: 22px; }
+.diagram-detail, .diagram-notice { margin: 5px 6px 9px; color: #345246; font-size: 17px; }
+.diagram-notice { color: #854619; }
+.diagram-summary { padding: 12px 14px; border-radius: 10px; background-color: #fff0d1; color: #643f12; font-size: 18px; -unity-font-style: bold; margin: 0 0 8px; }
 .platform-panel { width: 1250px; padding: 24px; }
 .platform-panel .modal-title { color: #214c3c; margin-bottom: 10px; }
 .platform-hint { margin-left: 6px; color: #425b4b; font-size: 17px; }

@@ -3,16 +3,18 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>基本スキルや職種とは独立した、実際に使った技術の識別子。</summary>
-public enum TechnologyId { React, NodeJs, PostgreSql, Firebase }
+public enum TechnologyId { React, NodeJs, PostgreSql, Firebase, MySql }
 
 /// <summary>数値はこのゲームのシナリオ用。実際の製品の性能・コストではない。</summary>
 public sealed class TechnologyStack
 {
     public static readonly TechnologyStack Sql = new TechnologyStack("node-pg", "Node.js + PostgreSQL",
         TechnologyId.NodeJs, TechnologyId.PostgreSql, 1m, 1m, 48, 12);
+    public static readonly TechnologyStack MySql = new TechnologyStack("node-mysql", "Node.js + MySQL",
+        TechnologyId.NodeJs, TechnologyId.MySql, 1m, 1m, 48, 12);
     public static readonly TechnologyStack Firebase = new TechnologyStack("firebase", "Firebase",
         TechnologyId.Firebase, TechnologyId.Firebase, 1.2m, 0.8m, 32, 20);
-    public static IReadOnlyList<TechnologyStack> All { get; } = Array.AsReadOnly(new[] { Sql, Firebase });
+    public static IReadOnlyList<TechnologyStack> All { get; } = Array.AsReadOnly(new[] { Sql, Firebase, MySql });
     public static TechnologyStack Find(string id) => All.FirstOrDefault(s => s.Id == id);
 
     public string Id { get; }
@@ -90,9 +92,11 @@ public partial class GameSimulation
 {
     internal int TechnologyStartWeek { get; private set; } = 1;
     internal HostingPlatform InitialPlatform { get; private set; } = HostingPlatform.Ec2;
-    public HostingPlatform Platform { get; private set; } = HostingPlatform.Ec2;
-    public TechnologyStack Stack => Platform.Stack;
-    public HostingPlatform MigrationTarget => HostingPlatform.Find(Migration?.SourceId);
+    public Deployment CurrentDeployment { get; private set; } = Deployment.Find(HostingPlatform.Ec2.Id);
+    public Deployment PlannedDeployment => Deployment.Find(Migration?.SourceId);
+    public HostingPlatform Platform => CurrentDeployment.Platform;
+    public TechnologyStack Stack => CurrentDeployment.Stack;
+    public HostingPlatform MigrationTarget => PlannedDeployment?.Platform;
     public bool Monitoring { get; private set; }
     public DevelopmentTask Migration => _tasks.FirstOrDefault(t => t.Purpose == TaskPurpose.Migration && !t.IsCompleted);
     public DevelopmentTask MonitoringTask => _tasks.FirstOrDefault(t => t.Purpose == TaskPurpose.Monitoring && !t.IsCompleted);
@@ -103,7 +107,8 @@ public partial class GameSimulation
     {
         if (CurrentWeek != 1 || week < 1 || initial == null) throw new InvalidOperationException("構成の初期条件が不正です。");
         TechnologyStartWeek = week;
-        InitialPlatform = Platform = initial;
+        InitialPlatform = initial;
+        CurrentDeployment = Deployment.Find(initial.Id);
     }
 
     public bool TryChooseInitialStack(string id, out string reason) =>
@@ -125,38 +130,65 @@ public partial class GameSimulation
         if (!CanChooseInitialStack) reason = "初期構成は第1週に、おしごとや監視の予定を入れる前に選んでね。";
         else if (MatchesStack(id, target, out reason))
         {
-            InitialPlatform = Platform = target;
+            InitialPlatform = target;
+            CurrentDeployment = Deployment.Find(target.Id);
             reason = null;
             return true;
         }
         return false;
     }
 
-    private string DefaultMigrationId(string id) =>
-        id == Stack.Id ? Platform.Id : HostingPlatform.DefaultFor(id)?.Id;
+    private string DefaultMigrationId(string id)
+    {
+        if (id == TechnologyStack.Firebase.Id) return HostingPlatform.Firebase.Id;
+        if (id == TechnologyStack.Sql.Id || id == TechnologyStack.MySql.Id)
+            return Platform == HostingPlatform.Firebase ? HostingPlatform.Ec2.Id : Platform.Id;
+        return null;
+    }
+
+    private bool ResolveMigration(string id, string platformId, out Deployment target, out string reason)
+    {
+        var platform = HostingPlatform.Find(platformId);
+        var stack = TechnologyStack.Find(id);
+        return Deployment.TryCreate(platform, stack, CurrentDeployment.Redis && platform != HostingPlatform.Firebase,
+            out target, out reason);
+    }
 
     public bool CanMigrate(string id, out string reason) => CanMigrate(id, DefaultMigrationId(id), out reason);
 
-    public bool CanMigrate(string id, string platformId, out string reason)
+    public bool CanMigrate(string id, string platformId, out string reason) =>
+        ResolveMigration(id, platformId, out var target, out reason) && CanDeploy(target, out reason);
+
+    public bool CanDeploy(Deployment target, out string reason)
     {
-        var target = HostingPlatform.Find(platformId);
-        if (!MatchesStack(id, target, out reason)) return false;
         if (Definition == null || CurrentWeek < TechnologyStartWeek) reason = "技術構成を利用できません。";
-        else if (target == Platform) reason = "現在の構成です。";
+        else if (target == null) reason = "移行先が不正です。";
         else if (CurrentWeek == 1) reason = "移行は第2週から追加できます。";
         else if (Migration != null) reason = "移行作業が進行中です。";
+        else if (target == CurrentDeployment) reason = "現在の構成です。";
         else reason = null;
         return reason == null;
     }
 
     public bool TryMigrate(string id, out string reason) => TryMigrate(id, DefaultMigrationId(id), out reason);
 
-    /// <summary>アプリ変更と基盤構築を1件の移行として登録する。稼働先は週末の確定まで維持する。</summary>
-    public bool TryMigrate(string id, string platformId, out string reason)
+    public bool TryMigrate(string id, string platformId, out string reason) =>
+        ResolveMigration(id, platformId, out var target, out reason) && TryDeploy(target, out reason);
+
+    /// <summary>変更全体を再検証して1件の移行にする。週末の確定までは現構成を維持する。</summary>
+    public bool TryDeploy(Deployment target, out string reason)
     {
-        if (!CanMigrate(id, platformId, out reason)) return false;
-        var target = HostingPlatform.Find(platformId);
-        AddTask(new DevelopmentTask(NextId(), target.Name + " へ移行", target.MigrationHoursFrom(Platform),
+        if (!CanDeploy(target, out reason)) return false;
+        var estimate = CurrentDeployment.EstimateTo(target);
+        string title = target.Name + " へ移行";
+        if (target.Platform == Platform)
+        {
+            string database = target.Stack == TechnologyStack.MySql ? "MySQL" : "PostgreSQL";
+            string cache = target.Redis ? "Redisを追加" : "Redisを撤去";
+            title = estimate.DatabaseHours == 0 ? cache : database + "へ移行" +
+                (estimate.RedisHours > 0 ? "・" + cache : "");
+        }
+        AddTask(new DevelopmentTask(NextId(), title, estimate.TotalHours,
             TaskType.Architecture, TaskPurpose.Migration, target.Id));
         return true;
     }
