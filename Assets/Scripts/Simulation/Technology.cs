@@ -89,52 +89,74 @@ public sealed class TechnologyPractice
 public partial class GameSimulation
 {
     internal int TechnologyStartWeek { get; private set; } = 1;
-    internal TechnologyStack InitialStack { get; private set; } = TechnologyStack.Sql;
-    public TechnologyStack Stack { get; private set; } = TechnologyStack.Sql;
+    internal HostingPlatform InitialPlatform { get; private set; } = HostingPlatform.Ec2;
+    public HostingPlatform Platform { get; private set; } = HostingPlatform.Ec2;
+    public TechnologyStack Stack => Platform.Stack;
+    public HostingPlatform MigrationTarget => HostingPlatform.Find(Migration?.SourceId);
     public bool Monitoring { get; private set; }
     public DevelopmentTask Migration => _tasks.FirstOrDefault(t => t.Purpose == TaskPurpose.Migration && !t.IsCompleted);
     public DevelopmentTask MonitoringTask => _tasks.FirstOrDefault(t => t.Purpose == TaskPurpose.Monitoring && !t.IsCompleted);
     public bool CanChooseInitialStack => Definition != null && CurrentWeek == 1 && AllocatedHours == 0
         && Migration == null && MonitoringTask == null;
 
-    internal void SetTechnologyForReplay(int week, TechnologyStack initial)
+    internal void SetTechnologyForReplay(int week, HostingPlatform initial)
     {
         if (CurrentWeek != 1 || week < 1 || initial == null) throw new InvalidOperationException("構成の初期条件が不正です。");
         TechnologyStartWeek = week;
-        InitialStack = Stack = initial;
+        InitialPlatform = Platform = initial;
     }
 
-    public bool TryChooseInitialStack(string id, out string reason)
+    public bool TryChooseInitialStack(string id, out string reason) =>
+        TryChooseInitialStack(id, HostingPlatform.DefaultFor(id)?.Id, out reason);
+
+    private static bool MatchesStack(string id, HostingPlatform target, out string reason)
     {
-        var target = TechnologyStack.Find(id);
+        if (TechnologyStack.Find(id) == null) reason = "未定義の技術構成です。";
+        else if (target == null) reason = "未定義の実行基盤です。";
+        else if (target.Stack.Id != id) reason = $"{target.Name} には {target.Stack.Name} が必要です。";
+        else reason = null;
+        return reason == null;
+    }
+
+    /// <summary>第1週の割当前だけ、準備済みのアプリと基盤を一緒に選び直す。</summary>
+    public bool TryChooseInitialStack(string id, string platformId, out string reason)
+    {
+        var target = HostingPlatform.Find(platformId);
         if (!CanChooseInitialStack) reason = "初期構成は第1週に、おしごとや監視の予定を入れる前に選んでね。";
-        else if (target == null) reason = "未定義の技術構成です。";
-        else
+        else if (MatchesStack(id, target, out reason))
         {
-            InitialStack = Stack = target;
+            InitialPlatform = Platform = target;
             reason = null;
             return true;
         }
         return false;
     }
 
-    public bool CanMigrate(string id, out string reason)
+    private string DefaultMigrationId(string id) =>
+        id == Stack.Id ? Platform.Id : HostingPlatform.DefaultFor(id)?.Id;
+
+    public bool CanMigrate(string id, out string reason) => CanMigrate(id, DefaultMigrationId(id), out reason);
+
+    public bool CanMigrate(string id, string platformId, out string reason)
     {
-        var target = TechnologyStack.Find(id);
+        var target = HostingPlatform.Find(platformId);
+        if (!MatchesStack(id, target, out reason)) return false;
         if (Definition == null || CurrentWeek < TechnologyStartWeek) reason = "技術構成を利用できません。";
-        else if (target == null) reason = "未定義の技術構成です。";
-        else if (target == Stack) reason = "現在の構成です。";
+        else if (target == Platform) reason = "現在の構成です。";
         else if (CurrentWeek == 1) reason = "移行は第2週から追加できます。";
         else if (Migration != null) reason = "移行作業が進行中です。";
         else reason = null;
         return reason == null;
     }
 
-    public bool TryMigrate(string id, out string reason)
+    public bool TryMigrate(string id, out string reason) => TryMigrate(id, DefaultMigrationId(id), out reason);
+
+    /// <summary>アプリ変更と基盤構築を1件の移行として登録する。稼働先は週末の確定まで維持する。</summary>
+    public bool TryMigrate(string id, string platformId, out string reason)
     {
-        if (!CanMigrate(id, out reason)) return false;
-        var target = TechnologyStack.Find(id);
-        AddTask(new DevelopmentTask(NextId(), target.Name + " へ移行", target.MigrationHours,
+        if (!CanMigrate(id, platformId, out reason)) return false;
+        var target = HostingPlatform.Find(platformId);
+        AddTask(new DevelopmentTask(NextId(), target.Name + " へ移行", target.MigrationHoursFrom(Platform),
             TaskType.Architecture, TaskPurpose.Migration, target.Id));
         return true;
     }

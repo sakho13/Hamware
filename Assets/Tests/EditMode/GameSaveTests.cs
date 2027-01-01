@@ -593,6 +593,7 @@ public class GameSaveTests
     [TestCase("clock")]
     [TestCase("recruitment")]
     [TestCase("stack")]
+    [TestCase("platform")]
     [TestCase("process")]
     [TestCase("overtime")]
     [TestCase("leave")]
@@ -614,14 +615,19 @@ public class GameSaveTests
         const int pairBytes = 16 + 16 + 4;
         // v4では成長開始週の後に技術開始週と長さ付きの初期構成IDが入る。
         int stack = 4 + 4 + 1 + data[8] + 4 + 1 + 4 + 4 + 4;
+        // v20は初期構成IDの直後に長さ付きの実行基盤IDを追加。
+        int platform = stack + 1 + data[stack];
+        int changeStart = platform + 1 + data[platform];
+        Assert.AreEqual("aws-ec2", System.Text.Encoding.UTF8.GetString(data, platform + 1, data[platform]));
         // v5は変更開始週と当週の決定ビットを追加。
         // v6は営業の決定ビットを追加。
         // v7はAIプランIDを1バイト追加。
         // v8は変更開始週の直後に開発方式を1バイト追加。
         // v10は割当件数の直前に在籍順の残業枠・休暇を各1バイト追加。
-        int schedule = stack + 1 + data[stack] + 4 + 1 + 1 + 1 + 1 + 4 + 4 + 2 + 2; // v16の2バイトとv17の通過種別・報告数
+        int schedule = changeStart + 4 + 1 + 1 + 1 + 1 + 4 + 4 + 2 + 2; // v16の2バイトとv17の通過種別・報告数
         int pair = schedule + 2 * game.Employees.Count + 4;
         int draft = pair + pairBytes * 2;
+        Assert.AreEqual("entry", System.Text.Encoding.UTF8.GetString(data, draft + 5, data[draft + 4]));
         int clock = draft + 5 + data[draft + 4];
         switch (problem)
         {
@@ -630,7 +636,8 @@ public class GameSaveTests
             case "both": data[schedule] = data[schedule + 1] = 1; break;
             case "overbooked": data[schedule + 1] = 40; break;
             case "version": data[4]++; break;
-            case "process": data[stack + 1 + data[stack] + 4] = 255; break;
+            case "process": data[changeStart + 4] = 255; break;
+            case "platform": data[platform + 1] = 0; break;
             case "stack": data[stack + 1] = 0; break;
             case "recruitment": data[data.Length - checksumLength - 1] ^= 1; break;
             case "draft-count": data[draft] = 255; break;
