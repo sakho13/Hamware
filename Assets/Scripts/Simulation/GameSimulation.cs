@@ -251,10 +251,13 @@ public partial class GameSimulation
         var nextDeployment = migration == null ? CurrentDeployment : Deployment.Find(migration.SourceId)
             ?? throw new System.InvalidOperationException("移行先が不正です。");
         bool nextMonitoring = Monitoring || prepared.TaskResults.Any(t => t.Purpose == TaskPurpose.Monitoring && t.CompletedThisWeek);
+        var infrastructure = CurrentWeek >= BillingStartWeek && load?.Metrics != null
+            ? new InfrastructureCost(CurrentDeployment, Monitoring, load.Metrics.BillableUnits(ServiceMetrics.End))
+            : null;
         var result = new WeekResult(CurrentWeek, prepared.EmployeeResults, prepared.TaskResults,
             prepared.ProductResult, Releases.Where(r => r.Week == CurrentWeek), incidents, customers,
             activeStack == null ? null : CurrentDeployment, activeStack == null ? null : nextDeployment,
-            Monitoring, nextMonitoring, load,
+            Monitoring, nextMonitoring, load, infrastructure,
             change, deals, prepared.Ai, Process, process, feedback,
             CsvEvent?.Week == CurrentWeek ? CsvEvent : null,
             _findings.Where(f => f.Week == CurrentWeek || prepared.TaskResults.Any(t => f.RequiredTasks.Contains(t.TaskId))));

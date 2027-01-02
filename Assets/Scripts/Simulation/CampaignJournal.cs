@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 /// <summary>
-/// v1〜v23の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
+/// v1〜v24の保存形式。順序付きの操作記録を別のゲーム上で再生し、末尾の照合用データと一致した場合だけ採用する。
 /// ルール・シナリオ・データ配置の変更で再生結果が変わる場合はバージョンを更新する。
 /// </summary>
 internal static class CampaignJournal
 {
     private const int Magic = 0x534D5748; // HWMS
-    private const int Version = 23;
+    private const int Version = 24;
     internal const int MaxWeeks = 10000;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
@@ -84,6 +84,8 @@ internal static class CampaignJournal
         Require(loadStart >= technologyStart);
         int metricsStart = version >= 23 ? ReadCount(input, currentWeek) : currentWeek;
         Require(metricsStart >= loadStart);
+        int billingStart = version >= 24 ? ReadCount(input, currentWeek) : currentWeek;
+        Require(billingStart >= metricsStart);
         // 第1週の未割当状態は、手動保存後にも初期構成を選び直せる。
         if (prefix != null && prefix.Game.InitialPlatform != initial) prefix = null;
         if (prefix == null)
@@ -91,6 +93,7 @@ internal static class CampaignJournal
             prefix = new Prefix(ProductCatalog.Create(id, seed, method));
             prefix.Game.LoadStartWeek = loadStart;
             prefix.Game.MetricsStartWeek = metricsStart;
+            prefix.Game.BillingStartWeek = billingStart;
             prefix.Game.LegacyCsv = legacyCsv;
             prefix.Game.ReadingLegacy = version < 17;
             prefix.Game.LegacyPassed = passed;
@@ -104,6 +107,7 @@ internal static class CampaignJournal
             Require(prefix.Game.ChangeStartWeek == changeStart && prefix.Game.Process.Method == method);
             Require(prefix.Game.LegacyCsv == legacyCsv && prefix.Game.LegacyPassed == passed);
             Require(prefix.Game.LoadStartWeek == loadStart && prefix.Game.MetricsStartWeek == metricsStart);
+            Require(prefix.Game.BillingStartWeek == billingStart);
             stream.Position = prefix.Offset;
         }
 
@@ -396,6 +400,7 @@ internal static class CampaignJournal
         if (version >= 17) output.Write(game.LegacyPassed);
         if (version >= 22) output.Write(game.LoadStartWeek);
         if (version >= 23) output.Write(game.MetricsStartWeek);
+        if (version >= 24) output.Write(game.BillingStartWeek);
         var findings = game.Findings.ToLookup(f => (f.Week, f.OrderIndex));
         var releases = game.Releases.ToLookup(r => r.Week);
         var improvements = game.WorkOrders.ToLookup(i => i.Week);
@@ -571,6 +576,7 @@ internal static class CampaignJournal
                 output.Write(game.LastWeekResult?.Load?.Api.OverloadWeeks ?? 0);
                 output.Write(game.LastWeekResult?.Load?.Database.OverloadWeeks ?? 0);
             }
+            if (version >= 24) output.Write(game.LastWeekResult?.Infrastructure?.Total ?? 0L);
             output.Write(game.Monitoring);
             foreach (var employee in game.Employees)
                 foreach (TechnologyId technology in Enum.GetValues(typeof(TechnologyId)))

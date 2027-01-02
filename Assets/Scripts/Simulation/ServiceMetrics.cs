@@ -98,11 +98,52 @@ public sealed class ServiceMetrics
     private static readonly int[] Household = { 32, 22, 14, 10, 10, 16, 35, 67, 88, 100, 79, 83, 112, 96, 74, 72, 86, 111, 112, 109, 103, 88, 70, 47 };
     private static readonly int[] Business = { 6, 5, 4, 4, 5, 6, 10, 20, 53, 119, 128, 105, 51, 93, 109, 104, 112, 126, 78, 47, 28, 19, 13, 9 };
 
-    private decimal Factor(decimal minute)
+    // 時間帯係数の累計。5分ごとの画面更新や長いセーブの再生で全サンプルの生成を繰り返さない。
+    private static readonly decimal[] HouseholdMinutes = CumulativeMinutes(false);
+    private static readonly decimal[] BusinessMinutes = CumulativeMinutes(true);
+
+    private static decimal[] CumulativeMinutes(bool business)
+    {
+        var totals = new decimal[(End - Start) / Interval + 1];
+        for (int i = 1; i < totals.Length; i++)
+            totals[i] = totals[i - 1] + Interval * Factor(Start + (i - 1) * Interval, business);
+        return totals;
+    }
+
+    private decimal WeightedMinutes(decimal minute)
+    {
+        int i = (int)(minute - Start) / Interval;
+        return (_business ? BusinessMinutes : HouseholdMinutes)[i] + minute % Interval * Factor(minute, _business);
+    }
+
+    // 1処理量は毎秒1/12件。公開が重なった場合も各区間の開始時に有効だった条件だけを使う。
+    internal (decimal Api, decimal Db) BillableUnits(int until)
+    {
+        if (until < Start || until > End) throw new ArgumentOutOfRangeException(nameof(until));
+        decimal api = 0, db = 0;
+        for (int i = 0; i < _changes.Count && _changes[i].From < until; i++)
+        {
+            var (from, load) = _changes[i];
+            decimal to = i + 1 < _changes.Count ? Math.Min(until, _changes[i + 1].From) : until;
+            decimal units = (WeightedMinutes(to) - WeightedMinutes(from)) * 60m / 12m;
+            api += load.Api.Demand * units;
+            db += load.Database.Demand * units;
+        }
+        return (api, db);
+    }
+
+    internal (decimal Api, decimal Db) FullWeekUnits()
+    {
+        var basis = _changes[_changes.Count - 1].Load;
+        decimal units = WeightedMinutes(End) * 60m / 12m;
+        return (basis.Api.Demand * units, basis.Database.Demand * units);
+    }
+
+    private static decimal Factor(decimal minute, bool business)
     {
         int index = (int)(minute / Interval);
         int hour = index / 12 % 24;
-        var levels = _business ? Business : Household;
+        var levels = business ? Business : Household;
         int step = index % 12;
         int level = levels[hour] * (12 - step) + levels[(hour + 1) % 24] * step;
         // 小さな波も速度や再描画に依存させない。毎正時は基準値に一致する。
@@ -113,7 +154,7 @@ public sealed class ServiceMetrics
     {
         var basis = _changes[_changes.Count - 1].Load;
         decimal now = Time(clock);
-        return new ServiceLoad(basis, new MetricSample(basis, now, 0, Factor(now), _incident));
+        return new ServiceLoad(basis, new MetricSample(basis, now, 0, Factor(now, _business), _incident));
     }
 
     /// <summary>月曜0時起算の指定区間 [from, until) を再現する。未来の公開予約は含まない。</summary>
@@ -126,7 +167,7 @@ public sealed class ServiceMetrics
             while (i + 1 < _changes.Count && _changes[i + 1].From <= at) i++;
             decimal next = Math.Min(until, at - at % Interval + Interval);
             if (i + 1 < _changes.Count) next = Math.Min(next, _changes[i + 1].From);
-            yield return new MetricSample(_changes[i].Load, at, next - at, Factor(at), _incident);
+            yield return new MetricSample(_changes[i].Load, at, next - at, Factor(at, _business), _incident);
             at = next;
         }
     }

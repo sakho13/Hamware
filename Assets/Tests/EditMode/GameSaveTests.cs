@@ -595,6 +595,7 @@ public class GameSaveTests
     [TestCase("stack")]
     [TestCase("platform")]
     [TestCase("process")]
+    [TestCase("billing-start")]
     [TestCase("metrics-start")]
     [TestCase("load-start")]
     [TestCase("overtime")]
@@ -630,13 +631,16 @@ public class GameSaveTests
         Assert.AreEqual(1, BitConverter.ToInt32(data, loadStart)); // v22の負荷計算開始週
         int metricsStart = loadStart + sizeof(int);
         Assert.AreEqual(1, BitConverter.ToInt32(data, metricsStart));
-        int schedule = metricsStart + sizeof(int) + 1 + 4 + 4 + 2 + 2;
+        int billingStart = metricsStart + sizeof(int);
+        Assert.AreEqual(1, BitConverter.ToInt32(data, billingStart));
+        int schedule = billingStart + sizeof(int) + 1 + 4 + 4 + 2 + 2;
         int pair = schedule + 2 * game.Employees.Count + 4;
         int draft = pair + pairBytes * 2;
         Assert.AreEqual("entry", System.Text.Encoding.UTF8.GetString(data, draft + 5, data[draft + 4]));
         int clock = draft + 5 + data[draft + 4];
         switch (problem)
         {
+            case "billing-start": data[billingStart] = 0; break;
             case "metrics-start": data[metricsStart] = 0; break;
             case "load-start": data[loadStart] = 0; break;
             case "overtime": data[schedule] = 9; break;

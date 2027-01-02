@@ -168,10 +168,12 @@ public partial class GameSimulation
         else if (CurrentWeek == 1) reason = "移行は第2週から追加できます。";
         else if (Migration != null) reason = "移行作業が進行中です。";
         else if (target == CurrentDeployment) reason = "現在の構成です。";
-        else if (CurrentDeployment.Optimized && !target.Optimized ||
-            CurrentDeployment.DatabaseBoost && !target.DatabaseBoost && target.Platform != HostingPlatform.Firebase ||
-            CurrentDeployment.ApiCount > target.ApiCount && target.Platform == HostingPlatform.Fargate)
-            reason = "適用済みの増強・最適化は維持してください。";
+        else if (CurrentDeployment.Optimized && !target.Optimized)
+            reason = "適用済みのクエリ最適化は維持してください。";
+        else if (CurrentWeek < BillingStartWeek &&
+            (CurrentDeployment.DatabaseBoost && !target.DatabaseBoost && target.Platform != HostingPlatform.Firebase ||
+             CurrentDeployment.ApiCount > target.ApiCount && target.Platform == HostingPlatform.Fargate))
+            reason = "旧版の計画では縮小できません。";
         else reason = null;
         return reason == null;
     }
@@ -198,8 +200,9 @@ public partial class GameSimulation
         {
             var changes = new List<string>();
             if (estimate.PlatformHours + estimate.DatabaseHours + estimate.RedisHours > 0) changes.Add(title);
-            if (estimate.ApiHours > 0) changes.Add($"APIを{target.ApiCount}台に増設");
-            if (estimate.BoostHours > 0) changes.Add("DBを増強");
+            if (estimate.ApiHours > 0) changes.Add($"APIを{target.ApiCount}台に" +
+                (target.ApiCount > CurrentDeployment.ApiCount ? "増設" : "減設"));
+            if (estimate.BoostHours > 0) changes.Add(target.DatabaseBoost ? "DBを増強" : "DB増強を解除");
             if (estimate.QueryHours > 0) changes.Add("クエリを最適化");
             title = string.Join("・", changes);
         }

@@ -86,12 +86,12 @@ public sealed class ServiceLoadTests
         Assert.AreEqual(8, game.Migration.RequiredProgressHours);
         Assert.IsTrue(game.TryAllocateHours(game.Employees[0], game.Migration, 8));
         game.AdvanceWeek();
-        Assert.IsFalse(game.TryDeploy(Plan(ec2), out _));
+        Assert.IsTrue(game.CanDeploy(Plan(ec2), out _));
         Assert.IsFalse(game.TryDeploy(game.CurrentDeployment, out _));
         Assert.IsTrue(game.CurrentDeployment.OnPlatform(HostingPlatform.Fargate).DatabaseBoost);
     }
 
-    private static GameSimulation Launch(int minutesBeforeClose = 0, string product = "household")
+    internal static GameSimulation Launch(int minutesBeforeClose = 0, string product = "household")
     {
         var game = ProductCatalog.Create(product, 1972);
         var offer = game.Deals[1];

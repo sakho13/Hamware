@@ -79,8 +79,9 @@ public sealed partial class HamwareUI
                     {
                         var moved = draft.OnPlatform(platform);
                         Change(platform, moved.Stack, moved.Redis,
-                            platform == HostingPlatform.Fargate ? Math.Max(current.ApiCount, moved.ApiCount) : 1,
-                            platform != HostingPlatform.Firebase && (current.DatabaseBoost || moved.DatabaseBoost));
+                            platform == current.Platform && platform != draft.Platform ? current.ApiCount : moved.ApiCount,
+                            draft.Platform == HostingPlatform.Firebase && platform != HostingPlatform.Firebase
+                                ? current.DatabaseBoost : moved.DatabaseBoost);
                     }, draft.Platform == platform ? "selected-option" : null));
                 }
                 choices.Add(Text("DB", "diagram-key"));
@@ -97,22 +98,22 @@ public sealed partial class HamwareUI
                 upgrades.Add(Text("負荷対策", "diagram-key"));
                 if (draft.Platform == HostingPlatform.Fargate)
                 {
-                    int original = current.Platform == draft.Platform ? current.ApiCount : 1;
-                    int next = draft.ApiCount < Deployment.MaxApiCount ? draft.ApiCount + 1 : original;
-                    string caption = draft.ApiCount < Deployment.MaxApiCount
-                        ? $"API {draft.ApiCount}→{next}台  +8h" : original == Deployment.MaxApiCount
-                            ? $"API {draft.ApiCount}台（上限）" : $"API {original}台に戻す";
-                    var scale = ActionButton(caption, "scale-api", () =>
-                        Change(draft.Platform, draft.Stack, draft.Redis, count: next));
-                    scale.SetEnabled(next != draft.ApiCount);
+                    var scale = ActionButton($"API {draft.ApiCount}台 ＋", "scale-api", () =>
+                        Change(draft.Platform, draft.Stack, draft.Redis, count: draft.ApiCount + 1));
+                    scale.SetEnabled(draft.ApiCount < Deployment.MaxApiCount);
                     upgrades.Add(scale);
+                    var down = ActionButton("− 1台", "reduce-api", () =>
+                        Change(draft.Platform, draft.Stack, draft.Redis, count: draft.ApiCount - 1));
+                    down.SetEnabled(draft.ApiCount > 1);
+                    upgrades.Add(down);
                 }
                 if (draft.Platform != HostingPlatform.Firebase)
                 {
-                    var db = ActionButton(current.DatabaseBoost ? "DB増強済み" : draft.DatabaseBoost ? "DB増強を取り消す" :
-                        "DB増強  8h", "boost-db", () => Change(draft.Platform, draft.Stack, draft.Redis,
+                    string boostLabel = current.DatabaseBoost
+                        ? draft.DatabaseBoost ? "DB増強を解除  4h" : "解除を取り消す"
+                        : draft.DatabaseBoost ? "DB増強を取り消す" : "DB増強  8h";
+                    var db = ActionButton(boostLabel, "boost-db", () => Change(draft.Platform, draft.Stack, draft.Redis,
                             boost: !draft.DatabaseBoost), draft.DatabaseBoost ? "selected-option" : null);
-                    db.SetEnabled(!current.DatabaseBoost);
                     upgrades.Add(db);
                 }
                 var query = ActionButton(current.Optimized ? "最適化済み" : draft.Optimized ? "最適化を取り消す" :
@@ -134,6 +135,7 @@ public sealed partial class HamwareUI
             changes.name = "diagram-summary";
             scroll.Add(changes);
 
+            content.Add(CostComparison(shown));
             var actions = Box("diagram-controls");
             actions.Add(ActionButton(editable ? "取り消して戻る" : "技術構成に戻る", "close-architecture", OpenTechnology));
             var total = Text(Game.Migration != null ? "移行中　" + TechnicalProgress(Game.Migration) :
@@ -142,11 +144,13 @@ public sealed partial class HamwareUI
             actions.Add(total);
             if (editable)
             {
-                var apply = ActionButton("移行作業を追加", "apply-architecture", () =>
+                void Apply()
                 {
                     if (Session.TryDeploy(draft, out var reason)) ShowTechnicalWork(Game.Migration);
-                    else note.text = reason;
-                }, "primary");
+                    else { _message = reason; Render(); }
+                }
+                var apply = ActionButton("移行作業を追加", "apply-architecture", () =>
+                    CheckBudget(Game.EstimateInfrastructure(draft), Apply, () => OpenArchitecture(draft)), "primary");
                 apply.SetEnabled(preview && Game.CanDeploy(draft, out _));
                 actions.Add(apply);
             }
@@ -172,7 +176,8 @@ public sealed partial class HamwareUI
         if (current.ApiCount != draft.ApiCount)
             changes.Add($"API {current.ApiCount}→{draft.ApiCount}台  {estimate.ApiHours}h");
         if (current.DatabaseBoost != draft.DatabaseBoost)
-            changes.Add(draft.DatabaseBoost ? $"DB増強  {estimate.BoostHours}h" : "DB増強を解除");
+            changes.Add(draft.DatabaseBoost ? $"DB増強  {estimate.BoostHours}h" :
+                estimate.BoostHours > 0 ? $"DB増強を解除  {estimate.BoostHours}h" : "DB増強を解除（基盤移行に含む）");
         if (estimate.QueryHours > 0) changes.Add($"クエリ最適化  {estimate.QueryHours}h");
         return "変更内容　" + string.Join("　／　", changes);
     }

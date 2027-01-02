@@ -104,8 +104,11 @@ public sealed partial class HamwareUI
         if (!Game.Monitoring && Game.MonitoringTask == null)
             ops.Add(ActionButton($"監視導入を追加   {Game.Stack.MonitoringHours}h", "add-monitoring", () =>
             {
-                bool ok = Session.TryAddMonitoring(out _message);
-                ShowTechnicalWork(ok ? Game.MonitoringTask : null);
+                CheckBudget(Game.EstimateInfrastructure(Game.CurrentDeployment, true), () =>
+                {
+                    bool ok = Session.TryAddMonitoring(out _message);
+                    ShowTechnicalWork(ok ? Game.MonitoringTask : null);
+                }, OpenTechnology);
             }));
         scroll.Add(ops);
         scroll.Add(PracticeTable());
@@ -135,6 +138,8 @@ public sealed partial class HamwareUI
             platform == HostingPlatform.Fargate ? "APIとDBを別々に増やせる" : "APIとDBで習熟を共有する", "platform-caption"));
         card.Add(StackRoles(stack));
         if (option.Redis) card.Add(Text("Redis  ／  キャッシュ", "growth-note"));
+        var monthly = Game.EstimateInfrastructure(planned ? Game.PlannedDeployment : option).FourWeeks;
+        StackMetric(card, "月額試算（仮想）", Yen(monthly));
         StackMetric(card, "運用の手間", platform.Operations);
         StackMetric(card, "拡張性", platform.Scalability);
         StackMetric(card, "API・DB 開発", $"×{N(stack.DevelopmentRate)}");
@@ -170,8 +175,11 @@ public sealed partial class HamwareUI
                     OpenArchitecture(option);
                     return;
                 }
-                bool ok = Session.TryMigrateTo(platform, out _message);
-                ShowTechnicalWork(ok ? Game.Migration : null);
+                CheckBudget(Game.EstimateInfrastructure(option), () =>
+                {
+                    bool ok = Session.TryMigrateTo(platform, out _message);
+                    ShowTechnicalWork(ok ? Game.Migration : null);
+                }, OpenTechnology);
             }, "primary");
             migrate.SetEnabled(Game.CanDeploy(option, out var reason));
             migrate.tooltip = reason;
@@ -214,6 +222,7 @@ public sealed partial class HamwareUI
         }
         line.name = "stack-result";
         scroll.Add(line);
+        AddCostReport(scroll, report);
         foreach (var t in report.Tasks.Where(t => t.Purpose == TaskPurpose.Migration || t.Purpose == TaskPurpose.Monitoring))
             scroll.Add(Text($"{t.Name}   {t.ProgressAfter:0}/{t.RequiredProgress}h" + (t.CompletedThisWeek ? "   完了" : "   作業中"), "small"));
         foreach (var employee in report.Employees)

@@ -120,8 +120,11 @@ public sealed class MigrationEstimate
         if (current.Stack != target.Stack && current.Stack != TechnologyStack.Firebase && target.Stack != TechnologyStack.Firebase)
             DatabaseHours = 24;
         if (current.Redis != target.Redis) RedisHours = target.Redis ? 12 : 4;
-        ApiHours = Math.Max(0, target.ApiCount - current.ApiCount) * 8;
-        BoostHours = target.DatabaseBoost && !current.DatabaseBoost ? 8 : 0;
+        // ECSを離れる場合とFirebaseへの移行では、撤去は基盤移行に含む。
+        int delta = target.ApiCount - current.ApiCount;
+        ApiHours = delta >= 0 ? delta * 8 : target.Platform == HostingPlatform.Fargate ? -delta * 4 : 0;
+        BoostHours = target.DatabaseBoost == current.DatabaseBoost ? 0 :
+            target.DatabaseBoost ? 8 : target.Platform == HostingPlatform.Firebase ? 0 : 4;
         QueryHours = target.Optimized && !current.Optimized ? 24 : 0;
     }
 }
