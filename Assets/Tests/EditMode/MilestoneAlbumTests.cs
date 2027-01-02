@@ -131,7 +131,7 @@ public class MilestoneAlbumTests
         Assert.AreEqual(3, restored.LoadStartWeek);
         Assert.IsNull(restored.LastWeekResult.Load);
         var expected = FirstRelease(legacy: true);
-        expected.MetricsStartWeek = expected.LoadStartWeek = 3; // v8の確定済み2週は負荷判定の対象外。
+        expected.BillingStartWeek = expected.MetricsStartWeek = expected.LoadStartWeek = 3; // v8の確定済み2週は負荷判定の対象外。
         expected.AdvanceWeek();
         expected.AdvanceWeek();
         restored.AdvanceWeek();

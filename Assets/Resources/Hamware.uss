@@ -590,3 +590,28 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .metric-reading { height: 36px; color: #133c31; -unity-font-style: bold; font-size: 23px; margin: 1px 0 5px; }
 .metric-chart { flex-grow: 1; min-height: 60px; }
 #metrics-cursor { margin: 4px 14px; height: 32px; }
+
+.cost-panel { width: 1160px; max-width: 95%; padding: 24px 32px; }
+.cost-panel .modal-title { margin-bottom: 12px; color: #183f33; }
+.cost-strip, .cost-compare, .cost-row { flex-direction: row; align-items: center; flex-shrink: 0; }
+.cost-tile { flex-grow: 1; flex-basis: 0; margin: 0 4px; padding: 12px 18px; border-radius: 12px; background-color: #e7f3e9; }
+.cost-key { font-size: 17px; color: #385449; }
+.cost-value { font-size: 27px; -unity-font-style: bold; color: #18523c; }
+.cost-track { height: 10px; background-color: #e4e9df; border-radius: 5px; margin: 14px 4px 5px; flex-shrink: 0; }
+.cost-bar { height: 10px; background-color: #318260; border-radius: 5px; }
+.cost-explain { color: #445e54; margin: 4px 6px 10px; font-size: 17px; }
+.cost-row { padding: 6px 16px; border-bottom-width: 1px; border-bottom-color: #e0e4db; }
+.cost-row Label { margin: 0; min-height: 36px; font-size: 18px; color: #23483a; }
+.cost-heading { background-color: #edf1e9; -unity-font-style: bold; }
+.cost-resource { width: 27%; }
+.cost-price { width: 29%; }
+.cost-number { width: 21%; -unity-text-align: middle-right; }
+.cost-spacer { flex-grow: 1; margin: 0 12px; color: #1d533c; -unity-font-style: bold; font-size: 18px; }
+.cost-launch, .cost-compare { background-color: #e4f2e8; color: #194e39; padding: 9px 16px; border-radius: 10px; margin: 4px 0; }
+.cost-launch { -unity-text-align: middle-left; white-space: normal; -unity-font-style: bold; }
+.cost-caution { background-color: #ffedc4; color: #735004; }
+.cost-over { background-color: #ffe2d5; color: #9c3717; }
+.cost-caution Label { color: #735004; }
+.cost-over Label { color: #9c3717; }
+.cost-bar.cost-caution { background-color: #ce870f; }
+.cost-bar.cost-over { background-color: #cd5435; }

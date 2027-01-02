@@ -1401,8 +1401,7 @@ public class PrototypeUITests
         yield return null;
     }
 
-    [UnityTest]
-    public IEnumerator Load_CompareMonitoringAndScalingDuringLargeContract()
+    private void LaunchGroupContract()
     {
         var id = Game.Deals[1].Id;
         foreach (var employee in Game.Employees)
@@ -1416,6 +1415,103 @@ public class PrototypeUITests
             AdvanceAndContinue();
         }
         Assert.IsTrue(_ui.Session.TryRelease(id, out _));
+    }
+
+    [UnityTest]
+    public IEnumerator Budget_ConfirmOrCancelOverspendAndSeeNextWeekRates()
+    {
+        LaunchGroupContract();
+        Click("technology");
+        Click("add-monitoring");
+        Allocate(Game.Employees[0], Game.MonitoringTask, 12);
+        Click("close-planner");
+        AdvanceAndContinue();
+        Click("service-tab");
+        StringAssert.Contains("14,152円", _ui.Root.Q<Button>("service-budget").text);
+        PassMinutes(180);
+        Click("service-budget");
+        Assert.AreEqual("0円", _ui.Root.Q("cost-paid").Q<Label>(className: "cost-value").text);
+        Assert.AreEqual("1,333円", _ui.Root.Q("cost-running").Q<Label>(className: "cost-value").text);
+        StringAssert.Contains("14,152円", _ui.Root.Q("cost-forecast").Q<Label>(className: "cost-value").text);
+        yield return Capture("cost-overview.png", 1280, 720);
+        Click("budget-architecture");
+        Click("boost-db");
+        Assert.IsTrue(_ui.Root.Q("diagram-cost").ClassListContains("cost-caution"));
+        StringAssert.Contains("18,152", _ui.Root.Q("diagram-cost").Q<Label>().text);
+        yield return Capture("cost-boost.png", 1280, 720);
+        Click("boost-db");
+        Click("optimize-query");
+        StringAssert.Contains("12,780", _ui.Root.Q("diagram-cost").Q<Label>().text);
+        yield return Capture("cost-query.png", 1280, 720);
+        Click("optimize-query");
+        Click("select-aws-fargate");
+        Assert.IsTrue(_ui.Root.Q("diagram-cost").ClassListContains("cost-over"));
+        Click("apply-architecture");
+        Assert.IsNull(Game.Migration);
+        yield return Capture("cost-warning.png", 1280, 720);
+        Click("cost-cancel");
+        Assert.IsNull(Game.Migration);
+        Assert.AreEqual(0, Game.PreviewBudget().Confirmed);
+        Click("close-architecture");
+        Click("migrate-aws-fargate");
+        Assert.IsNotNull(_ui.Root.Q("cost-confirm"));
+        Click("cost-accept");
+        Allocate(Game.Employees[0], Game.Migration, 24);
+        Click("close-planner");
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Click("advance");
+        Click("confirm-week");
+        Click("report-details");
+        StringAssert.Contains("3,538円", _ui.Root.Q<Label>("cost-result").text);
+        Click("continue");
+        Click("service-tab");
+        Click("service-budget");
+        StringAssert.Contains("3,538円", _ui.Root.Q("cost-paid").Q<Label>(className: "cost-value").text);
+        yield return Capture("cost-moved.png", 1280, 720);
+        Click("close-budget");
+        Click("advance");
+        Click("confirm-week");
+        Click("report-details");
+        StringAssert.Contains("RDS", _ui.Root.Q<Label>("cost-result").text);
+        StringAssert.Contains("EC2", _ui.Root.Q<Label>("cost-result").text);
+    }
+
+    [UnityTest]
+    public IEnumerator Budget_DownsizingNeedsWorkBeforeReducingFixedCost()
+    {
+        Click("technology");
+        Click("choose-aws-fargate");
+        AdvanceAndContinue();
+        Click("technology");
+        Click("open-architecture");
+        Click("scale-api");
+        Click("boost-db");
+        Click("apply-architecture");
+        Allocate(Game.Employees[0], Game.Migration, 16);
+        Click("close-planner");
+        AdvanceAndContinue();
+        Click("technology");
+        Click("open-architecture");
+        Click("reduce-api");
+        Click("boost-db");
+        Assert.IsFalse(_ui.Root.Q<Button>("reduce-api").enabledInHierarchy);
+        StringAssert.Contains("8h", _ui.Root.Q<Label>("diagram-total").text);
+        StringAssert.Contains("−7,000円", _ui.Root.Q("diagram-cost").Q<Label>().text);
+        yield return Capture("cost-downsize.png", 1280, 720);
+        Click("apply-architecture");
+        Assert.AreEqual(17000, Game.EstimateInfrastructure(Game.CurrentDeployment).FourWeeks);
+        Allocate(Game.Employees[0], Game.Migration, 8);
+        Click("close-planner");
+        AdvanceAndContinue();
+        Assert.AreEqual(10000, Game.EstimateInfrastructure(Game.CurrentDeployment).FourWeeks);
+    }
+
+    [UnityTest]
+    public IEnumerator Load_CompareMonitoringAndScalingDuringLargeContract()
+    {
+        LaunchGroupContract();
         Click("technology");
         Click("open-architecture");
         Assert.IsNull(_ui.Root.Q("load-db"));

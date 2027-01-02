@@ -183,6 +183,9 @@ public sealed partial class HamwareUI
         var view = new ScrollView { name = "operations" };
         view.AddToClassList("operations");
         view.Add(Text($"サービスの状況　{ProductionLabel}", "section-title"));
+        var budget = ActionButton("", "service-budget", OpenBudget, "cost-launch");
+        RefreshBudget(budget);
+        view.Add(budget);
         view.Add(ActionButton("リリース履歴", "service-history", () => ShowReleaseHistory(CloseModal), "quiet"));
         view.Add(Text(PrototypePresentation.Incident(Game.Incidents, Game.Releases.Count != 0, Game.Monitoring),
             Game.Incidents.Active ? "warning" : "muted"));
