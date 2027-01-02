@@ -1420,6 +1420,7 @@ public class PrototypeUITests
         Click("open-architecture");
         Assert.IsNull(_ui.Root.Q("load-db"));
         StringAssert.Contains("応答が遅れ", _ui.Root.Q("load-comparison").Q<Label>().text);
+        Assert.IsNull(_ui.Root.Q("diagram-metrics"));
         yield return Capture("load-symptom.png", 1280, 720);
         Click("close-architecture");
         Click("add-monitoring");
@@ -1435,6 +1436,17 @@ public class PrototypeUITests
         Assert.IsFalse(_ui.Root.Q("load-db").ClassListContains("load-high"));
         StringAssert.Contains("8h", _ui.Root.Q<Label>("diagram-total").text);
         yield return Capture("load-upgrade.png", 1280, 720);
+        Click("diagram-metrics");
+        Assert.AreEqual(9, _ui.Root.Query(className: "metric-card").ToList().Count);
+        Assert.IsNull(Game.Migration);
+        var cursor = _ui.Root.Q<SliderInt>("metrics-cursor");
+        Assert.AreEqual(1259, cursor.highValue);
+        cursor.value = 36;
+        StringAssert.Contains("12:00", _ui.Root.Q<Label>("metrics-time").text);
+        StringAssert.Contains("→", _ui.Root.Q("metric-db-memory").Q<Label>(className: "metric-reading").text);
+        yield return Capture("metrics-compare.png", 1280, 720);
+        Click("close-metrics");
+        StringAssert.Contains("8h", _ui.Root.Q<Label>("diagram-total").text);
         Click("boost-db");
         Click("optimize-query");
         StringAssert.Contains("24h", _ui.Root.Q<Label>("diagram-total").text);
@@ -1461,11 +1473,31 @@ public class PrototypeUITests
         Click("service-tab");
         StringAssert.Contains("DB", _ui.Root.Q<Label>("service-load").text);
         yield return Capture("load-live.png", 1280, 720);
+        Click("service-metrics");
+        Assert.IsNull(_ui.Root.Q("metrics-cursor"));
+        Click("metrics-previous");
+        Assert.AreEqual(1259, _ui.Root.Q<SliderInt>("metrics-cursor").highValue);
+        yield return Capture("metrics-previous.png", 1280, 720);
+        Click("close-metrics");
+        Game.AdvanceClock(System.TimeSpan.FromSeconds(25), 1);
+        Click("service-metrics");
+        Assert.AreEqual(89, _ui.Root.Q<SliderInt>("metrics-cursor").highValue);
+        yield return Capture("metrics-day.png", 1280, 720);
+        var graph = _ui.Root.Q("metric-p95").Q(className: "metric-chart");
+        Assert.Greater(graph.resolvedStyle.height, 40);
+        Assert.Less(graph.worldBound.yMax, _ui.Root.Q("metrics-cursor").worldBound.yMin);
+        Click("metrics-week");
+        Click("close-metrics");
         Click("advance");
         if (_ui.Root.Q("deadline-stop") != null) Click("clock-weekend");
         Click("confirm-week");
         Click("report-details");
         StringAssert.Contains("解消", _ui.Root.Q<Label>("load-result").text);
+        StringAssert.Contains("過負荷 累計 0分", _ui.Root.Q<Label>("load-result").text);
+        Click("report-metrics");
+        yield return Capture("metrics-report.png", 1280, 720);
+        Click("close-metrics");
+        Assert.IsNotNull(_ui.Root.Q("load-result"));
     }
 
     [UnityTest]

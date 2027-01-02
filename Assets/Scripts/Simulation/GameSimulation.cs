@@ -239,7 +239,7 @@ public partial class GameSimulation
         var random = new WeekRandom(RandomState, DrawOverride);
         var additions = new List<DevelopmentTask>();
         var incidents = IncidentRules.Prepare(this, prepared, random, additions);
-        var load = Definition != null && CurrentWeek >= LoadStartWeek ? ForecastLoad(CurrentDeployment) : null;
+        var load = WeeklyServiceLoad();
         var customers = CustomerRules.Prepare(this, prepared, incidents, random, additions, load);
         var process = PrepareProcess(prepared, additions);
         var feedback = CustomerRules.ProcessFeedback(this, prepared, customers);

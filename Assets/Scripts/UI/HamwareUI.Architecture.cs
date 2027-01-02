@@ -31,6 +31,9 @@ public sealed partial class HamwareUI
                 tabs.Add(ActionButton(planned, "diagram-draft", () => { preview = true; Display(); },
                     preview ? "primary" : "quiet"));
             tabs.Add(Text(shown.Name + shown.Upgrades, "diagram-name"));
+            if (Game.Monitoring)
+                tabs.Add(ActionButton(preview ? "グラフ比較" : "負荷予測", "diagram-metrics",
+                    () => OpenMetrics(shown, () => OpenArchitecture(draft)), "quiet"));
             tabs.Add(ActionButton(enlarged ? "全体表示" : "拡大", "diagram-zoom",
                 () =>
                 {

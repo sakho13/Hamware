@@ -91,9 +91,9 @@ public sealed class ServiceLoadTests
         Assert.IsTrue(game.CurrentDeployment.OnPlatform(HostingPlatform.Fargate).DatabaseBoost);
     }
 
-    private static GameSimulation Launch()
+    private static GameSimulation Launch(int minutesBeforeClose = 0, string product = "household")
     {
-        var game = ProductCatalog.Create("household", 1972);
+        var game = ProductCatalog.Create(product, 1972);
         var offer = game.Deals[1];
         foreach (var employee in game.Employees)
             Assert.IsTrue(game.TrySetSalesHours(employee, offer.Id, 28, out _));
@@ -104,6 +104,11 @@ public sealed class ServiceLoadTests
             foreach (var task in game.Tasks.Where(t => t.Purpose == TaskPurpose.Contract && !t.IsCompleted))
                 Assert.IsTrue(game.TryAllocateHours(game.Employees[task.Id == game.Contract.CoreId ? 0 : 1], task, 40));
             game.AdvanceWeek();
+        }
+        if (minutesBeforeClose > 0)
+        {
+            long ticks = TimeSpan.FromSeconds(150).Ticks - (minutesBeforeClose * TimeSpan.TicksPerSecond + 17) / 18;
+            game.AdvanceClock(TimeSpan.FromTicks(ticks), 1);
         }
         Assert.IsTrue(game.TryRelease(offer.Id, out var error), error);
         return game;
@@ -120,7 +125,7 @@ public sealed class ServiceLoadTests
         var saved = Copy(game);
         var target = Plan(HostingPlatform.Fargate, 2, true, true);
         var expected = saved.ForecastLoad(target);
-        Assert.AreEqual(2, saved.ForecastLoad(saved.CurrentDeployment).Database.OverloadWeeks);
+        Assert.AreEqual(2, saved.WeeklyServiceLoad().Database.OverloadWeeks);
         Assert.IsTrue(saved.TryDeploy(target, out _));
         Assert.AreEqual(64, saved.Migration.RequiredProgressHours);
         foreach (var employee in saved.Employees)
@@ -183,4 +188,162 @@ public sealed class ServiceLoadTests
         Assert.AreEqual(13, g.AdvanceWeek().Load.Users);
         Assert.IsNull(Copy(g).History[1].Load);
     }
+
+    [TestCase(1)]
+    [TestCase(3)]
+    [TestCase(10)]
+    public void Metrics_ClockSkipAndReloadMatchFiveMinuteHistory(int speed)
+    {
+        var game = Launch();
+        var copy = Copy(game);
+        var before = game.RandomState;
+        game.AdvanceClock(TimeSpan.FromSeconds(13), speed);
+        game = Copy(game);
+        var history = game.MetricsFor(game.CurrentDeployment);
+        var samples = history.Samples(ServiceMetrics.Start, game.ServiceMinute).ToArray();
+        Assert.AreEqual(game.ServiceMinute - ServiceMetrics.Start, samples.Sum(p => p.Minutes));
+        Assert.IsTrue(samples.All(p => p.Minutes <= 5 && p.Minutes > 0));
+        Assert.AreEqual(before, game.RandomState);
+        game.AdvanceClock(TimeSpan.FromSeconds(150), speed);
+        copy.SkipToNextStop();
+        var a = game.AdvanceWeek().Load;
+        var b = copy.AdvanceWeek().Load;
+        var week = a.Metrics.Samples(ServiceMetrics.Start, ServiceMetrics.End).ToArray();
+        Assert.AreEqual(1260, week.Length);
+        Assert.AreEqual(week.Sum(s => s.DbPercent >= 100 || s.PoolFull ? s.Minutes : 0), a.Database.OverloadMinutes);
+        Assert.Greater(week[36].Requests, week[24].Requests); // 昼も稼働
+        Assert.Greater(week[180].Requests, 0); // 火曜0時
+        Assert.AreEqual(a.Database.PeakMinute, b.Database.PeakMinute);
+        Assert.AreEqual(a.Database.OverloadMinutes, b.Database.OverloadMinutes);
+        CollectionAssert.AreEqual(week, b.Metrics.Samples(ServiceMetrics.Start, ServiceMetrics.End));
+        Assert.AreEqual(game.RandomState, copy.RandomState);
+        CollectionAssert.AreEqual(CampaignJournal.ValidateForSave(copy, false), CampaignJournal.ValidateForSave(game, false));
+    }
+
+    [Test]
+    public void Metrics_ProductProfileHasDifferentBusyHours()
+    {
+        MetricSample[] Morning(string product)
+        {
+            var game = Launch(product: product);
+            return game.MetricsFor(game.CurrentDeployment).Buckets(540, 1080);
+        }
+        var household = Morning("household");
+        var business = Morning("business");
+        Assert.Greater(household[36].Requests, household[12].Requests);
+        Assert.Less(business[36].Requests, business[12].Requests);
+        Assert.Less(business[36].Requests, business[96].Requests);
+    }
+
+    [Test]
+    public void Metrics_ReleaseSplitsBucketWithoutRetroactiveRequests()
+    {
+        var game = Launch(54); // 金曜 17:06
+        var metrics = game.MetricsFor(game.CurrentDeployment);
+        var rows = metrics.Buckets(ServiceMetrics.End - 60, ServiceMetrics.End);
+        Assert.AreEqual(0, rows[0].Requests);
+        Assert.AreEqual(0, rows[0].P95Ms);
+        Assert.AreEqual(5, rows[1].Minutes);
+        Assert.AreEqual(decimal.Round(rows[1].ApiDemand / 12 * 240), rows[1].Requests);
+        Assert.AreEqual(0, game.ForecastLoad(game.CurrentDeployment).Database.OverloadWeeks);
+        CollectionAssert.AreEqual(rows, Copy(game).MetricsFor(game.CurrentDeployment)
+            .Buckets(ServiceMetrics.End - 60, ServiceMetrics.End));
+    }
+
+    [TestCase(60, 60, 1)]
+    [TestCase(54, 54, 0)]
+    public void Metrics_FridayPublicationOnlyCountsAfterRelease(int remaining, int maxMinutes, int streak)
+    {
+        var game = Launch(remaining);
+        var summary = Copy(game).AdvanceWeek().Load;
+        var samples = summary.Metrics.Samples(ServiceMetrics.Start, ServiceMetrics.End).ToArray();
+        var first = samples.First(s => s.ApiDemand > 0);
+        Assert.AreEqual(game.ServiceMinute, first.Minute);
+        Assert.AreEqual(maxMinutes, decimal.Round(samples.Where(s => s.Minutes > 0 && s.ApiDemand > 0).Sum(s => s.Minutes), 4));
+        Assert.AreEqual(maxMinutes, decimal.Round(summary.Database.OverloadMinutes, 4));
+        Assert.AreEqual(streak, summary.Database.OverloadWeeks);
+        Assert.AreEqual(0, summary.SatisfactionPenalty(false));
+    }
+
+    [Test]
+    public void Metrics_PoolCanFillBeforeCpuAndOptimizingFreesConnections()
+    {
+        var ec2 = HostingPlatform.Ec2;
+        MetricSample Sample(Deployment target, bool incident = false) =>
+            new MetricSample(new ServiceLoad(target, 270, 0, 2, 1, null), 720, 5, 1, incident);
+        var busy = Sample(Plan(ec2));
+        var fixedDb = Sample(Plan(ec2, optimized: true));
+        Assert.IsTrue(busy.PoolFull);
+        Assert.Less(busy.DbCpu, 80);
+        Assert.IsFalse(fixedDb.PoolFull);
+        Assert.Greater(fixedDb.DbFreeMb, busy.DbFreeMb);
+        Assert.AreEqual(busy.ApiFreeMb, fixedDb.ApiFreeMb);
+        Assert.AreEqual(busy.Requests, fixedDb.Requests);
+        Assert.AreEqual(busy.RequestsPerSecond * 300, busy.Requests);
+        Assert.Greater(busy.P95Ms, fixedDb.P95Ms);
+        Assert.Greater(busy.ErrorPercent, fixedDb.ErrorPercent);
+        Assert.Greater(Sample(Plan(ec2), true).ErrorPercent, busy.ErrorPercent);
+        var ecs = Sample(Plan(HostingPlatform.Fargate));
+        var scaled = Sample(Plan(HostingPlatform.Fargate, 2));
+        Assert.AreEqual(ecs.ApiCpu / 2, scaled.ApiCpu);
+        Assert.Greater(scaled.ApiFreeMb, ecs.ApiFreeMb);
+        Assert.AreEqual(ecs.Connections, scaled.Connections);
+        Assert.AreEqual(ecs.DbCpu, scaled.DbCpu);
+    }
+
+    [Test]
+    public void Metrics_StreakUsesCumulativeMinutesPerResource()
+    {
+        var basis = new ServiceLoad(Plan(HostingPlatform.Ec2), 500, 0, 1, 0, null);
+        var metrics = Launch().MetricsFor(Plan(HostingPlatform.Ec2));
+        var db = new MetricPeak();
+        var normal = new MetricPeak();
+        db.Add(600, 35, 500, 104, false);
+        db.Add(780, 24.99m, 500, 104, false);
+        ServiceLoad Week(MetricPeak apiPeak, MetricPeak dbPeak, ServiceLoad previous) =>
+            new ServiceLoad(basis, metrics, apiPeak, dbPeak, previous);
+        Assert.AreEqual(0, Week(normal, db, null).Database.OverloadWeeks);
+        db.Add(805, .01m, 390, 81, true);
+        var first = Week(normal, db, null);
+        Assert.AreEqual(1, first.Database.OverloadWeeks);
+        Assert.AreEqual(0, Week(db, normal, first).SatisfactionPenalty(false));
+        Assert.AreEqual(2, Week(normal, db, first).SatisfactionPenalty(false));
+        Assert.AreEqual(0, Week(normal, db, first).SatisfactionPenalty(true));
+    }
+
+    [Test]
+    public void Metrics_V22FridayClosePreservesOldReportAndStartsFreshStreak()
+    {
+        // PR #108 ff2084c。金曜18時の公開を旧ルールで過負荷と判定した週。
+        const string encoded =
+            "H4sIAAAAAAACCr1Wz28TRxRer3+sY6hUoYCCGlWWeqhV1SggISFxCSAQLUoVGlVFPdXYI9uS7TVrh5ADKPaS4DQhgcqFBic0tE1J" +
+            "WgiBBBAkcOLKXzHsrn3iygkx453dzE52145UMdKs5s3O+9689755Myd/7BvYw3FcR0ocLICUmEmsCRzn8aMpD+lCTkyAaD4pxIYK" +
+            "URA/gOfIry2NJz/4piSsYRGPA5TcTf63WkNZCX2Sj0nFHJCiSUkczLuaC5hauhyxMSfYrLFpnjbhGRX//n09+3rwiNn2pWxS4Lbd" +
+            "It3+fzGYDwsEQjdhhf8clleg/B+UN6B8Uxl92Bi5BeU5WP4byqtQrgjEEdaBNtTo5bth+RmUb0O5ply7DkvX1d+ntLWVM4KVBfN7" +
+            "rbJdojqgPA3lea26osfQLgkGD31E10t1H+WQ10a3h7cmZn5Loqytv8V/tnVvc/0rZv0hRubt46M8nXOPD0di4aFi5SNxwXg7SHwi" +
+            "3Mdt/3d82DrEmQMD3v89iMWLeBT4Dq39toBTGuoXC8WkBAbOZfCf4Im0BM7GCqCp0DdMpnXVyKYq17ZqM8jmUcynM2LxlJZ952FK" +
+            "Wiv3P91GaDHYJCWfIt1aEB6/TnSzhZU9/ezx7kSfTofCTpPOR0j13qN33H6iD9EWf0MURQ1ru5TpKbX6AJaWtZn1xuSjI/3fmHpO" +
+            "dOXZgmRiKKMLyi81rbremPuTawXjZWC66o/WtdqyUllASOpsRb13p1Ebqy9WTM97XW4IGsnHIiM0DIvL7BKUf8P409Nomw6VZ9NN" +
+            "do+s635G/lqPwA9nYPlXtfpMuXH57UZFebig3l+DpQlYHlfGrupL3m6Mm5Z+dgmym/VtXiQewgErR5tB7b1wcZMuQR2yrWuHs8Xs" +
+            "QjNdNk4FGcyv3DeM8oT4qLxcUm/eNe6uUDoXTydArhg96HReOxgrh5WRCZR+pXZbu18Nn44ehPK6UlnSqov1kdHwF/vDjVuzyvKq" +
+            "OlPGFB67Wl/6p35nUh2faMyPdRjXHVILONgLMfa+PHHk9JsXs2rlGjLUAhtT9TOXNZ0ONrGeH0VBGt7ZJln88RRKUdCB2OyR4Qcv" +
+            "GNxmOW5NtdOjhqUPlTcrQNDmSOkT4R7rResU/yatjtrUBZw0lgw76cy7Rd5E8ZEUBzKxwVw8hcWIO2/D6PQro/caNyYCyMWhYkrf" +
+            "pREBjNDbDvNhebFZsDbCsHRX3yosTWozz7XqH0EJxMXzQBrWsRMglsikc0AnRwKcLeo+D4FMXMyS6SKIZclISot6Ec7F8mY1xj0I" +
+            "ckmEA6TgcTIgryD1r2WP+c7TY2m+iSnZT8le5m3EU2PHxuezfH+f8fRafcIzRnnGKG9jVDCcocjJuxqNF/hjA8Ro48qUlzHqZYx6" +
+            "bYzuoF5+vKUMObQPyo/euvoNAAA=";
+        using var source = new MemoryStream(Convert.FromBase64String(encoded));
+        using var gzip = new GZipStream(source, CompressionMode.Decompress);
+        using var bytes = new MemoryStream();
+        gzip.CopyTo(bytes);
+        var game = CampaignJournal.Restore(bytes.ToArray(), out var open);
+        Assert.IsTrue(open);
+        Assert.AreEqual(5, game.MetricsStartWeek);
+        Assert.IsNull(game.LastWeekResult.Load.Metrics);
+        Assert.AreEqual(1, game.LastWeekResult.Load.Database.OverloadWeeks);
+        Assert.IsTrue(game.Releases.Single().PublishedAt.Value.IsWeekEnd);
+        var next = Copy(game).AdvanceWeek().Load;
+        Assert.IsNotNull(next.Metrics);
+        Assert.AreEqual(1, next.Database.OverloadWeeks);
+    }
+
 }

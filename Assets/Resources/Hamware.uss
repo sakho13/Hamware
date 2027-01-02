@@ -571,3 +571,22 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .csv-option .primary { width: 228px; }
 .csv-copy { flex-grow: 1; flex-basis: 0; margin-left: 22px; }
 .csv-impact { -unity-font-style: bold; font-size: 18px; }
+
+.metrics-panel { width: 1320px; max-width: 96%; padding: 20px 30px; }
+.metrics-panel .modal-title { margin-bottom: 4px; color: #17483b; }
+.metrics-body { min-height: 0; flex-shrink: 1; }
+.metric-tabs, .metric-head { flex-direction: row; align-items: center; flex-shrink: 0; }
+.metric-tabs { margin: 4px 0; }
+.metric-tabs Button { padding: 6px 18px; }
+.metric-period { flex-grow: 1; color: #51645f; font-size: 17px; margin: 0 14px; }
+.metric-legend, .metric-plan, .metric-time { font-size: 18px; -unity-font-style: bold; color: #1d795e; margin: 0 8px; }
+.metric-plan { color: #ae4c10; }
+.metric-time { color: #244337; }
+.metric-grid { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin: 6px 0; }
+.metric-card { width: 32.5%; margin: 5px 0.4%; height: 168px; padding: 10px 15px 14px; background-color: #f0f5ee; border-radius: 13px; }
+.metric-head { height: 30px; }
+.metric-key { flex-grow: 1; color: #274a40; font-size: 18px; -unity-font-style: bold; }
+.metric-range { color: #4a665e; font-size: 16px; }
+.metric-reading { height: 36px; color: #133c31; -unity-font-style: bold; font-size: 23px; margin: 1px 0 5px; }
+.metric-chart { flex-grow: 1; min-height: 60px; }
+#metrics-cursor { margin: 4px 14px; height: 32px; }

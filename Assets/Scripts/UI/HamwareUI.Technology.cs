@@ -196,7 +196,7 @@ public sealed partial class HamwareUI
         FocusTask(added.Id);
     }
 
-    private static void DrawTechnologyReport(VisualElement scroll, WeekResult report)
+    private void DrawTechnologyReport(VisualElement scroll, WeekResult report)
     {
         if (report.Stack == null) return;
         string status = report.NextDeployment != report.CurrentDeployment ?
@@ -208,6 +208,9 @@ public sealed partial class HamwareUI
             var response = Text(WeeklyLoad(report), report.Load.Overloaded ? "warning" : "tech-note");
             response.name = "load-result";
             scroll.Add(response);
+            if (report.Monitoring && report.Load.Metrics != null)
+                scroll.Add(ActionButton("週のメトリクスを見る", "report-metrics",
+                    () => OpenMetrics(null, () => ShowReport(Session.IsShowingReport, true), report), "quiet"));
         }
         line.name = "stack-result";
         scroll.Add(line);
