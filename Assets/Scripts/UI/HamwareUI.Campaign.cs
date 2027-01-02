@@ -188,6 +188,12 @@ public sealed partial class HamwareUI
             Game.Incidents.Active ? "warning" : "muted"));
         view.Add(StackRoles(Game.Stack));
         view.Add(PlatformStatus("service-platform-status"));
+        var response = Text("");
+        response.name = "service-load";
+        RefreshServiceLoad(response);
+        view.Add(response);
+        if (Game.Monitoring)
+            view.Add(ActionButton("メトリクスを見る", "service-metrics", () => OpenMetrics(), "quiet"));
         DrawChange(view);
         view.Add(Text("機能の公開", "section-title"));
         foreach (var feature in Game.Features)

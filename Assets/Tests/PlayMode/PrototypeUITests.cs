@@ -1402,6 +1402,105 @@ public class PrototypeUITests
     }
 
     [UnityTest]
+    public IEnumerator Load_CompareMonitoringAndScalingDuringLargeContract()
+    {
+        var id = Game.Deals[1].Id;
+        foreach (var employee in Game.Employees)
+            Assert.IsTrue(_ui.Session.TrySetSalesHours(employee, id, 28, out _));
+        AdvanceAndContinue();
+        Assert.IsTrue(_ui.Session.TryAcceptDeal(id, out _));
+        for (int i = 0; i < 5 && (!Game.Contract.UxDone || Game.Contract.CoreProgress < Game.Contract.CoreHours); i++)
+        {
+            foreach (var task in Game.Tasks.Where(t => t.Purpose == TaskPurpose.Contract && !t.IsCompleted))
+                Assert.IsTrue(_ui.Session.TrySetHours(Game.Employees[task.Id == Game.Contract.CoreId ? 0 : 1], task, 40, out _));
+            AdvanceAndContinue();
+        }
+        Assert.IsTrue(_ui.Session.TryRelease(id, out _));
+        Click("technology");
+        Click("open-architecture");
+        Assert.IsNull(_ui.Root.Q("load-db"));
+        StringAssert.Contains("応答が遅れ", _ui.Root.Q("load-comparison").Q<Label>().text);
+        Assert.IsNull(_ui.Root.Q("diagram-metrics"));
+        yield return Capture("load-symptom.png", 1280, 720);
+        Click("close-architecture");
+        Click("add-monitoring");
+        Allocate(Game.Employees[0], Game.MonitoringTask, 12);
+        Click("close-planner");
+        AdvanceAndContinue();
+        Click("technology");
+        Click("open-architecture");
+        Assert.IsTrue(_ui.Root.Q("load-db").ClassListContains("load-high"));
+        Assert.IsNull(_ui.Root.Q("scale-api"));
+        yield return Capture("load-current.png", 1280, 720);
+        Click("boost-db");
+        Assert.IsFalse(_ui.Root.Q("load-db").ClassListContains("load-high"));
+        StringAssert.Contains("8h", _ui.Root.Q<Label>("diagram-total").text);
+        yield return Capture("load-upgrade.png", 1280, 720);
+        Click("diagram-metrics");
+        Assert.AreEqual(9, _ui.Root.Query(className: "metric-card").ToList().Count);
+        Assert.IsNull(Game.Migration);
+        var cursor = _ui.Root.Q<SliderInt>("metrics-cursor");
+        Assert.AreEqual(1259, cursor.highValue);
+        cursor.value = 36;
+        StringAssert.Contains("12:00", _ui.Root.Q<Label>("metrics-time").text);
+        StringAssert.Contains("→", _ui.Root.Q("metric-db-memory").Q<Label>(className: "metric-reading").text);
+        yield return Capture("metrics-compare.png", 1280, 720);
+        Click("close-metrics");
+        StringAssert.Contains("8h", _ui.Root.Q<Label>("diagram-total").text);
+        Click("boost-db");
+        Click("optimize-query");
+        StringAssert.Contains("24h", _ui.Root.Q<Label>("diagram-total").text);
+        yield return Capture("load-query.png", 1280, 720);
+        Click("select-aws-fargate");
+        string db = _ui.Root.Q("load-db").Q<Label>().text;
+        Click("scale-api");
+        Assert.AreEqual(db, _ui.Root.Q("load-db").Q<Label>().text);
+        StringAssert.Contains("56h", _ui.Root.Q<Label>("diagram-total").text);
+        yield return Capture("load-ecs.png", 1280, 720);
+        Click("close-architecture");
+        Assert.IsNull(Game.Migration);
+        Click("open-architecture");
+        Click("boost-db");
+        Click("apply-architecture");
+        Allocate(Game.Employees[0], Game.Migration, 8);
+        Click("close-planner");
+        Click("save");
+        Click("load");
+        Click("confirm-load");
+        Assert.IsFalse(Game.CurrentDeployment.DatabaseBoost);
+        Assert.IsTrue(Game.PlannedDeployment.DatabaseBoost);
+        AdvanceAndContinue();
+        Click("service-tab");
+        StringAssert.Contains("DB", _ui.Root.Q<Label>("service-load").text);
+        yield return Capture("load-live.png", 1280, 720);
+        Click("service-metrics");
+        Assert.IsNull(_ui.Root.Q("metrics-cursor"));
+        Click("metrics-previous");
+        Assert.AreEqual(1259, _ui.Root.Q<SliderInt>("metrics-cursor").highValue);
+        yield return Capture("metrics-previous.png", 1280, 720);
+        Click("close-metrics");
+        Game.AdvanceClock(System.TimeSpan.FromSeconds(25), 1);
+        Click("service-metrics");
+        Assert.AreEqual(89, _ui.Root.Q<SliderInt>("metrics-cursor").highValue);
+        yield return Capture("metrics-day.png", 1280, 720);
+        var graph = _ui.Root.Q("metric-p95").Q(className: "metric-chart");
+        Assert.Greater(graph.resolvedStyle.height, 40);
+        Assert.Less(graph.worldBound.yMax, _ui.Root.Q("metrics-cursor").worldBound.yMin);
+        Click("metrics-week");
+        Click("close-metrics");
+        Click("advance");
+        if (_ui.Root.Q("deadline-stop") != null) Click("clock-weekend");
+        Click("confirm-week");
+        Click("report-details");
+        StringAssert.Contains("解消", _ui.Root.Q<Label>("load-result").text);
+        StringAssert.Contains("過負荷 累計 0分", _ui.Root.Q<Label>("load-result").text);
+        Click("report-metrics");
+        yield return Capture("metrics-report.png", 1280, 720);
+        Click("close-metrics");
+        Assert.IsNotNull(_ui.Root.Q("load-result"));
+    }
+
+    [UnityTest]
     public IEnumerator Diagram_PreviewCancelAndResumeCombinedMigration()
     {
         Click("technology");

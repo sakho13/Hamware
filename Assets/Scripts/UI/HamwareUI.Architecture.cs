@@ -30,7 +30,10 @@ public sealed partial class HamwareUI
             if (Game.CurrentWeek > 1)
                 tabs.Add(ActionButton(planned, "diagram-draft", () => { preview = true; Display(); },
                     preview ? "primary" : "quiet"));
-            tabs.Add(Text(shown.Name, "diagram-name"));
+            tabs.Add(Text(shown.Name + shown.Upgrades, "diagram-name"));
+            if (Game.Monitoring)
+                tabs.Add(ActionButton(preview ? "グラフ比較" : "負荷予測", "diagram-metrics",
+                    () => OpenMetrics(shown, () => OpenArchitecture(draft)), "quiet"));
             tabs.Add(ActionButton(enlarged ? "全体表示" : "拡大", "diagram-zoom",
                 () =>
                 {
@@ -44,6 +47,7 @@ public sealed partial class HamwareUI
             content.Add(scroll);
             var detail = Text("図の中の項目を選ぶと、役割と関連するおしごとが分かるよ。", "diagram-detail");
             detail.name = "diagram-detail";
+            scroll.Add(LoadComparison(shown));
             scroll.Add(RequestPath(shown, detail, enlarged, focusedNode));
             scroll.Add(detail);
 
@@ -51,9 +55,11 @@ public sealed partial class HamwareUI
             note.name = "diagram-notice";
             if (editable)
             {
-                void Change(HostingPlatform platform, TechnologyStack stack, bool redis)
+                void Change(HostingPlatform platform, TechnologyStack stack, bool redis,
+                    int? count = null, bool? boost = null, bool? optimized = null)
                 {
-                    if (!Deployment.TryCreate(platform, stack, redis, out var option, out var reason))
+                    if (!Deployment.TryCreate(platform, stack, redis, count ?? draft.ApiCount,
+                        boost ?? draft.DatabaseBoost, optimized ?? draft.Optimized, out var option, out var reason))
                     {
                         note.text = reason;
                         return;
@@ -71,9 +77,10 @@ public sealed partial class HamwareUI
                         platform == HostingPlatform.Fargate ? "ECS" : "Firebase";
                     choices.Add(ActionButton(name, "select-" + platform.Id, () =>
                     {
-                        draft = draft.OnPlatform(platform);
-                        preview = true;
-                        Display();
+                        var moved = draft.OnPlatform(platform);
+                        Change(platform, moved.Stack, moved.Redis,
+                            platform == HostingPlatform.Fargate ? Math.Max(current.ApiCount, moved.ApiCount) : 1,
+                            platform != HostingPlatform.Firebase && (current.DatabaseBoost || moved.DatabaseBoost));
                     }, draft.Platform == platform ? "selected-option" : null));
                 }
                 choices.Add(Text("DB", "diagram-key"));
@@ -86,9 +93,37 @@ public sealed partial class HamwareUI
                 choices.Add(ActionButton(draft.Redis ? "Redisを撤去" : "Redisを追加", "toggle-redis",
                     () => Change(draft.Platform, draft.Stack, !draft.Redis)));
                 scroll.Add(choices);
+                var upgrades = Box("diagram-controls");
+                upgrades.Add(Text("負荷対策", "diagram-key"));
+                if (draft.Platform == HostingPlatform.Fargate)
+                {
+                    int original = current.Platform == draft.Platform ? current.ApiCount : 1;
+                    int next = draft.ApiCount < Deployment.MaxApiCount ? draft.ApiCount + 1 : original;
+                    string caption = draft.ApiCount < Deployment.MaxApiCount
+                        ? $"API {draft.ApiCount}→{next}台  +8h" : original == Deployment.MaxApiCount
+                            ? $"API {draft.ApiCount}台（上限）" : $"API {original}台に戻す";
+                    var scale = ActionButton(caption, "scale-api", () =>
+                        Change(draft.Platform, draft.Stack, draft.Redis, count: next));
+                    scale.SetEnabled(next != draft.ApiCount);
+                    upgrades.Add(scale);
+                }
+                if (draft.Platform != HostingPlatform.Firebase)
+                {
+                    var db = ActionButton(current.DatabaseBoost ? "DB増強済み" : draft.DatabaseBoost ? "DB増強を取り消す" :
+                        "DB増強  8h", "boost-db", () => Change(draft.Platform, draft.Stack, draft.Redis,
+                            boost: !draft.DatabaseBoost), draft.DatabaseBoost ? "selected-option" : null);
+                    db.SetEnabled(!current.DatabaseBoost);
+                    upgrades.Add(db);
+                }
+                var query = ActionButton(current.Optimized ? "最適化済み" : draft.Optimized ? "最適化を取り消す" :
+                    "クエリ最適化  24h", "optimize-query", () => Change(draft.Platform, draft.Stack, draft.Redis,
+                        optimized: !draft.Optimized), draft.Optimized ? "selected-option" : null);
+                query.SetEnabled(!current.Optimized);
+                upgrades.Add(query);
+                scroll.Add(upgrades);
                 note.text = draft.Platform == HostingPlatform.Firebase
                     ? "Firebaseは専用のAPI・DBです。Redisは使えません。"
-                    : "基盤・DB・Redisを選ぶと変更案を更新します。";
+                    : "DB増強で処理能力＋50%、最適化でDB負荷−30%、Redisで読み取り負荷−40%。API増設はECSで選べます。";
             }
             else note.text = Game.Migration == null
                 ? "第1週は技術構成で初期基盤を選べます。個別の変更は第2週から。"
@@ -134,6 +169,11 @@ public sealed partial class HamwareUI
         }
         if (estimate.RedisHours > 0)
             changes.Add($"Redis{(draft.Redis ? "追加" : "撤去")}  {estimate.RedisHours}h");
+        if (current.ApiCount != draft.ApiCount)
+            changes.Add($"API {current.ApiCount}→{draft.ApiCount}台  {estimate.ApiHours}h");
+        if (current.DatabaseBoost != draft.DatabaseBoost)
+            changes.Add(draft.DatabaseBoost ? $"DB増強  {estimate.BoostHours}h" : "DB増強を解除");
+        if (estimate.QueryHours > 0) changes.Add($"クエリ最適化  {estimate.QueryHours}h");
         return "変更内容　" + string.Join("　／　", changes);
     }
 
@@ -197,7 +237,7 @@ public sealed partial class HamwareUI
             route.Add(Node("alb", "ALB", "負荷分散", "APIへのリクエストをECSに振り分けます。"));
             route.Add(Arrow());
         }
-        route.Add(Node("api", "Node.js", ecs ? "ECS · API" : "EC2 · API",
+        route.Add(Node("api", "Node.js", ecs ? $"ECS · API {shown.ApiCount}台" : "EC2 · API",
             shown.Redis ? "キャッシュにないデータはDBから読みます。" : "リクエストを処理し、DBを読み書きします。",
             TechnologyId.NodeJs));
         route.Add(Arrow(shown.Redis));

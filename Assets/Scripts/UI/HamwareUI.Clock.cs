@@ -74,7 +74,11 @@ public sealed partial class HamwareUI
             _lastWorkHour = hour;
             RefreshWork();
         }
-        _lastShownMinute = clock.Hour * 60 + clock.Minute + clock.Day * 1440;
+        int minute = clock.Hour * 60 + clock.Minute + clock.Day * 1440;
+        if (_lastShownMinute / ServiceMetrics.Interval != minute / ServiceMetrics.Interval &&
+            Root.Q<Label>("service-load") is Label response)
+            RefreshServiceLoad(response);
+        _lastShownMinute = minute;
         _timeLabel.text = $"{"月火水木金"[clock.Day]}曜 {clock.Hour:00}:{clock.Minute:00}";
         _period.text = clock.IsWeekEnd ? "週末" : Game.IsAfterWork ? "終業" : clock.IsOvertime ? "残業" :
             clock.IsLunch ? "昼休み" : clock.Hour < 12 ? "午前" : "午後";

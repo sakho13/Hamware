@@ -595,6 +595,8 @@ public class GameSaveTests
     [TestCase("stack")]
     [TestCase("platform")]
     [TestCase("process")]
+    [TestCase("metrics-start")]
+    [TestCase("load-start")]
     [TestCase("overtime")]
     [TestCase("leave")]
     [TestCase("both")]
@@ -624,13 +626,19 @@ public class GameSaveTests
         // v7はAIプランIDを1バイト追加。
         // v8は変更開始週の直後に開発方式を1バイト追加。
         // v10は割当件数の直前に在籍順の残業枠・休暇を各1バイト追加。
-        int schedule = changeStart + 4 + 1 + 1 + 1 + 1 + 4 + 4 + 2 + 2; // v16の2バイトとv17の通過種別・報告数
+        int loadStart = changeStart + 4 + 1 + 1 + 1;
+        Assert.AreEqual(1, BitConverter.ToInt32(data, loadStart)); // v22の負荷計算開始週
+        int metricsStart = loadStart + sizeof(int);
+        Assert.AreEqual(1, BitConverter.ToInt32(data, metricsStart));
+        int schedule = metricsStart + sizeof(int) + 1 + 4 + 4 + 2 + 2;
         int pair = schedule + 2 * game.Employees.Count + 4;
         int draft = pair + pairBytes * 2;
         Assert.AreEqual("entry", System.Text.Encoding.UTF8.GetString(data, draft + 5, data[draft + 4]));
         int clock = draft + 5 + data[draft + 4];
         switch (problem)
         {
+            case "metrics-start": data[metricsStart] = 0; break;
+            case "load-start": data[loadStart] = 0; break;
             case "overtime": data[schedule] = 9; break;
             case "leave": data[schedule + 1] = 41; break;
             case "both": data[schedule] = data[schedule + 1] = 1; break;

@@ -11,7 +11,7 @@ internal static class CustomerRules
     private const int FaqHours = 20;
 
     internal static CustomerState Prepare(GameSimulation game, PreparedWeek week, IncidentState incidents,
-        WeekRandom random, List<DevelopmentTask> additions)
+        WeekRandom random, List<DevelopmentTask> additions, ServiceLoad load)
     {
         if (game.Definition == null || game.Releases.Count == 0) return CustomerState.Empty;
 
@@ -24,8 +24,9 @@ internal static class CustomerRules
         decimal quality = week.ProductResult.QualityAfter;
         int service = quality >= 70m ? 1 : quality < 50m ? -1 : 0;
         int outage = incidents.Active ? -4 : incidents.Recovered ? 1 : 0;
+        int penalty = load?.SatisfactionPenalty(incidents.Active) ?? 0;
         decimal satisfaction = Math.Min(100m, Math.Max(0m,
-            previous.Satisfaction + service + outage + answered * 3 - delay));
+            previous.Satisfaction + service + outage + answered * 3 - delay - penalty));
 
         // 公開条件を満たした機能だけが継続的な流入を生む。離脱対象は既存の顧客に限る。
         long benefit = game.Releases.Sum(r => (long)r.Benefit);
@@ -42,6 +43,7 @@ internal static class CustomerRules
         string summary = $"公開機能による獲得 +{count - previous.Count + lost}{unit}、離脱 {lost}{unit}。" +
             $"満足度 {previous.Satisfaction} → {satisfaction}（品質 {service:+0;-0;0}、" +
             $"{(incidents.Recovered ? "復旧" : "障害")} {outage:+0;-0;0}、個別回答 {answered * 3:+0;-0;0}、滞留 {-delay:+0;-0;0}）";
+        if (penalty > 0) summary += $" 応答遅延の継続 −{penalty}。";
         foreach (var faq in faqs.Where(t => completed.Contains(t.Id)))
             summary += $" 「{faq.SourceId}」のFAQ完成。今後の発生率は1/4。";
         return new CustomerState(count, satisfaction, summary, inquiries);

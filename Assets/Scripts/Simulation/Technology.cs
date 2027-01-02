@@ -150,8 +150,10 @@ public partial class GameSimulation
     {
         var platform = HostingPlatform.Find(platformId);
         var stack = TechnologyStack.Find(id);
-        return Deployment.TryCreate(platform, stack, CurrentDeployment.Redis && platform != HostingPlatform.Firebase,
-            out target, out reason);
+        bool redis = CurrentDeployment.Redis && platform != HostingPlatform.Firebase;
+        if (!Deployment.TryCreate(platform, stack, redis, out target, out reason)) return false;
+        target = CurrentDeployment.Configure(platform, stack, redis);
+        return true;
     }
 
     public bool CanMigrate(string id, out string reason) => CanMigrate(id, DefaultMigrationId(id), out reason);
@@ -166,6 +168,10 @@ public partial class GameSimulation
         else if (CurrentWeek == 1) reason = "移行は第2週から追加できます。";
         else if (Migration != null) reason = "移行作業が進行中です。";
         else if (target == CurrentDeployment) reason = "現在の構成です。";
+        else if (CurrentDeployment.Optimized && !target.Optimized ||
+            CurrentDeployment.DatabaseBoost && !target.DatabaseBoost && target.Platform != HostingPlatform.Firebase ||
+            CurrentDeployment.ApiCount > target.ApiCount && target.Platform == HostingPlatform.Fargate)
+            reason = "適用済みの増強・最適化は維持してください。";
         else reason = null;
         return reason == null;
     }
@@ -187,6 +193,15 @@ public partial class GameSimulation
             string cache = target.Redis ? "Redisを追加" : "Redisを撤去";
             title = estimate.DatabaseHours == 0 ? cache : database + "へ移行" +
                 (estimate.RedisHours > 0 ? "・" + cache : "");
+        }
+        if (estimate.ApiHours + estimate.BoostHours + estimate.QueryHours > 0)
+        {
+            var changes = new List<string>();
+            if (estimate.PlatformHours + estimate.DatabaseHours + estimate.RedisHours > 0) changes.Add(title);
+            if (estimate.ApiHours > 0) changes.Add($"APIを{target.ApiCount}台に増設");
+            if (estimate.BoostHours > 0) changes.Add("DBを増強");
+            if (estimate.QueryHours > 0) changes.Add("クエリを最適化");
+            title = string.Join("・", changes);
         }
         AddTask(new DevelopmentTask(NextId(), title, estimate.TotalHours,
             TaskType.Architecture, TaskPurpose.Migration, target.Id));

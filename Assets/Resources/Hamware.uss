@@ -118,6 +118,19 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .stack-current { -unity-text-align: middle-center; color: rgb(48,108,76); -unity-font-style: bold; }
 .stack-card .primary:disabled { background-color: rgb(227,230,217); color: rgb(77,89,75); }
 .stack-value { color: rgb(36,95,64); font-size: 18px; -unity-font-style: bold; }
+.load-comparison { flex-direction: row; flex-shrink: 0; margin: 2px 0 4px; }
+.load-meter { flex-basis: 0; flex-grow: 1; background-color: #e7f2ea; padding: 8px 16px; border-radius: 12px; margin: 0 3px; }
+.load-heading { color: #154d3c; font-size: 18px; -unity-font-style: bold; margin: 0; }
+.load-reading { color: #365148; font-size: 16px; margin: 0; }
+.load-track { height: 7px; border-radius: 4px; margin: 5px 0; background-color: #ffffff; }
+.load-fill { flex-grow: 1; border-radius: 4px; background-color: #338468; }
+.load-meter.load-warning { background-color: #fff0cf; }
+.load-warning .load-heading { color: #77470a; }
+.load-warning .load-fill { background-color: #c77a13; }
+.load-meter.load-high { background-color: #ffe7db; }
+.load-high .load-heading { color: #963f24; }
+.load-high .load-fill { background-color: #c9452e; }
+.load-message { flex-grow: 1; color: #3d5447; font-size: 17px; background-color: #eeeee6; padding: 9px 14px; border-radius: 10px; }
 .diagram-launch { position: absolute; right: 30px; top: 14px; background-color: #e2efe5; color: #195b44; -unity-font-style: bold; }
 .diagram-panel { width: 1280px; max-width: 96%; padding: 22px 28px; }
 .diagram-panel .modal-title { margin-bottom: 8px; color: #214c3c; }
@@ -558,3 +571,22 @@ Button:focus { border-color: rgb(42, 111, 79); border-width: 2px; }
 .csv-option .primary { width: 228px; }
 .csv-copy { flex-grow: 1; flex-basis: 0; margin-left: 22px; }
 .csv-impact { -unity-font-style: bold; font-size: 18px; }
+
+.metrics-panel { width: 1320px; max-width: 96%; padding: 20px 30px; }
+.metrics-panel .modal-title { margin-bottom: 4px; color: #17483b; }
+.metrics-body { min-height: 0; flex-shrink: 1; }
+.metric-tabs, .metric-head { flex-direction: row; align-items: center; flex-shrink: 0; }
+.metric-tabs { margin: 4px 0; }
+.metric-tabs Button { padding: 6px 18px; }
+.metric-period { flex-grow: 1; color: #51645f; font-size: 17px; margin: 0 14px; }
+.metric-legend, .metric-plan, .metric-time { font-size: 18px; -unity-font-style: bold; color: #1d795e; margin: 0 8px; }
+.metric-plan { color: #ae4c10; }
+.metric-time { color: #244337; }
+.metric-grid { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin: 6px 0; }
+.metric-card { width: 32.5%; margin: 5px 0.4%; height: 168px; padding: 10px 15px 14px; background-color: #f0f5ee; border-radius: 13px; }
+.metric-head { height: 30px; }
+.metric-key { flex-grow: 1; color: #274a40; font-size: 18px; -unity-font-style: bold; }
+.metric-range { color: #4a665e; font-size: 16px; }
+.metric-reading { height: 36px; color: #133c31; -unity-font-style: bold; font-size: 23px; margin: 1px 0 5px; }
+.metric-chart { flex-grow: 1; min-height: 60px; }
+#metrics-cursor { margin: 4px 14px; height: 32px; }
